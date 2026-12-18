@@ -2,7 +2,7 @@
 const FALLBACK_PLANS=[
   {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,max_stores:3,export_price:1000,free_exports_per_month:0,sort_order:1},
   {id:'plus',name_ar:'تاجر بلس',subscription_price:1500,max_stores:15,export_price:500,free_exports_per_month:0,sort_order:2},
-  {id:'pro',name_ar:'تاجر برو',subscription_price:4000,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
+  {id:'pro',name_ar:'تاجر برو',subscription_price:4500,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
 ];
 
 let plansStarted=false;
@@ -164,6 +164,12 @@ function renderPlansCardsHtml(opts){
       cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(P.startBtn||'Get started')}</a>`;
     }
 
+    const aiTxt=id==='merchant'?(P.aiLocked||'—'):(id==='plus'?(P.aiPlus||'100% / day'):(P.aiPro||'Unlimited'));
+    const extrasList=(P.perks&&Array.isArray(P.perks[id]))?P.perks[id]:[];
+    const extrasHtml=extrasList.length
+      ?`<ul class="plan-perks">${extrasList.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
+      :'';
+
     return `<article class="panel stack plan-card${isCur?' plan-current':''}${id==='plus'?' plan-featured':''}">
       <div class="dhead">
         <h3 style="margin:0">${esc(name)}</h3>
@@ -173,9 +179,11 @@ function renderPlansCardsHtml(opts){
       <ul class="list plan-feats">
         <li><span>${esc(P.featStores||'Stores')}</span><strong>${esc(storesTxt)}</strong></li>
         <li><span>${esc(P.featProds||'Products')}</span><strong>${esc(prodsTxt)}</strong></li>
+        <li><span>${esc(P.featAi||'AI Builder')}</span><strong>${esc(aiTxt)}</strong></li>
         <li><span>${esc(P.featExport||'ZIP Export')}</span><strong>${esc(expTxt)}</strong></li>
         <li><span>${esc(P.featHost||'Live link + Dashboard')}</span><strong>✓</strong></li>
       </ul>
+      ${extrasHtml}
       ${isCur?'':cta}
     </article>`;
   }).join('');

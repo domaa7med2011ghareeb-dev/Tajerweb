@@ -29,7 +29,7 @@
   const plansRows=[
     {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,max_stores:3,export_price:1000,free_exports_per_month:0,sort_order:1},
     {id:'plus',name_ar:'تاجر بلس',subscription_price:1500,max_stores:15,export_price:500,free_exports_per_month:0,sort_order:2},
-    {id:'pro',name_ar:'تاجر برو',subscription_price:4000,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
+    {id:'pro',name_ar:'تاجر برو',subscription_price:4500,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
   ];
   const adminExports=[
     {id:'55555555-5555-5555-5555-555555555555',user_id:uid,store_id:D.store.id,plan:'merchant',price:1000,is_free:false,status:'pending',created_at:new Date().toISOString(),download_count:0}
@@ -243,6 +243,17 @@
       return {data:null,error:null};
     }
     if(name==='slug_available') return {data:true,error:null};
+    if(name==='ai_quota_status'){
+      if(!session||!session.user) return {data:{allowed:false,reason:'auth',plan:'merchant',unlimited:false,daily_limit:0,used:0,remaining:0,pct:0},error:null};
+      if(session.user.is_anonymous) return {data:{allowed:false,reason:'demo',plan:'merchant',unlimited:false,daily_limit:0,used:0,remaining:0,pct:0},error:null};
+      const curPlan=(adminUsers[0]&&adminUsers[0].plan)||CFG.userPlan||'merchant';
+      if(curPlan==='pro') return {data:{allowed:true,reason:'ok',plan:'pro',tier_mode:'architect',unlimited:true,daily_limit:null,used:0,remaining:null,pct:100},error:null};
+      if(curPlan==='plus') return {data:{allowed:true,reason:'ok',plan:'plus',tier_mode:'standard',unlimited:false,daily_limit:15,used:3,remaining:12,pct:80},error:null};
+      return {data:{allowed:false,reason:'plan_locked',plan:'merchant',tier_mode:'locked',unlimited:false,daily_limit:0,used:0,remaining:0,pct:0},error:null};
+    }
+    if(name==='get_ai_workspace'){
+      return {data:{project:null,files:[],messages:[]},error:null};
+    }
     if(name==='place_order'){
       ordersExtra.push(args);
       const oid='00000000-0000-0000-0000-'+String(100+ordersExtra.length).padStart(12,'0');

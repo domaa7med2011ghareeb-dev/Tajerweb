@@ -130,6 +130,16 @@ function dockIconSvg(k){
   return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[k]||''}</svg>`;
 }
 
+function langNavHtml(){
+  const L=T[state.lang];
+  return `<div class="lang-dd">
+    <button type="button" class="dock-lang" id="langTrigger" data-act="langToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu" aria-label="${esc(L.langLbl)}">${esc(state.lang.toUpperCase())}</button>
+    <div id="langMenu" class="acct-menu lang-menu" role="menu" aria-labelledby="langTrigger" hidden>
+      ${Object.keys(LANG_NAMES).map(k=>`<button type="button" class="acct-item lang-opt" role="menuitemradio" aria-checked="${state.lang===k?'true':'false'}" data-act="setLang" data-v="${esc(k)}"><span>${esc(LANG_NAMES[k])}</span>${state.lang===k?'<strong>✓</strong>':''}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
 function header(){const L=T[state.lang];
 const mobOpen=!!state.mobNavOpen;
 return `<header class="top" aria-label="${esc(L.brand)}">
@@ -143,8 +153,8 @@ return `<header class="top" aria-label="${esc(L.brand)}">
       <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-lbl">${esc(L.how)}</span></button>
       <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.plansLink)}</span></button>
       <a class="dock-item" data-tone="slate" href="#about"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.aboutLink)}</span></a>
+      <a class="dock-item" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
       <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-lbl">${esc(L.contact)}</span></a>
-      <a class="dock-item dock-mob-only" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
       <a class="dock-item dock-mob-only" data-tone="slate" href="#privacy"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.privacy)}</span></a>
     </nav>
     <div class="dock-actions">
@@ -152,7 +162,7 @@ return `<header class="top" aria-label="${esc(L.brand)}">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         <span>${esc(L.mobMenuLbl)}</span>
       </button>
-      <button type="button" class="dock-lang" data-act="cycleLang" aria-label="${esc(L.langLbl)}">${esc(state.lang.toUpperCase())}</button>
+      ${langNavHtml()}
       ${a11yNavHtml()}
       ${accountNavHtml()}
     </div>

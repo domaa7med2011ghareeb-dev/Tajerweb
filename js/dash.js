@@ -42,6 +42,7 @@ function selectDashStore(id){
   const keepTab=state.dash.tab||'summary';
   const keepPeriod=state.dash.period||'week';
   state.dash=createEmptyDash();
+  if(typeof createEmptyAiState==='function') state.ai=createEmptyAiState();
   state.dash.storeId=id;
   state.dash.tab=keepTab;
   state.dash.period=keepPeriod;
@@ -50,7 +51,7 @@ function selectDashStore(id){
 }
 
 function setDashTab(tab){
-  if(!['summary','products','orders','expenses','sales','profile','plans'].includes(tab)) return;
+  if(!['summary','ai','products','orders','expenses','sales','profile','plans'].includes(tab)) return;
   state.dash.tab=tab;
   state.dash.prodFormErr='';
   state.dash.prodFormOk='';
@@ -90,6 +91,7 @@ function ensureDashTabLoaded(force){
   else if(tab==='orders'&&typeof loadDashOrders==='function') loadDashOrders(force);
   else if(tab==='expenses'&&typeof loadDashExpenses==='function') loadDashExpenses(force);
   else if(tab==='sales'&&typeof loadDashSales==='function') loadDashSales(force);
+  else if(tab==='ai'&&typeof loadAiStudioState==='function') loadAiStudioState(force);
   else if(tab==='plans'){
     if(typeof loadPlans==='function') loadPlans(force);
     if(typeof loadMyExports==='function') loadMyExports(force);
@@ -293,13 +295,14 @@ function renderDashWorkspace(stores){
   const linkCard=renderStoreLinkCard(store,{allowChange:!demoMode,statusId:'copySlugHeader'});
 
   const tab=state.dash.tab||'summary';
-  const tabKeys=['summary','products','orders','expenses','sales','profile','plans'];
+  const tabKeys=['summary','ai','products','orders','expenses','sales','profile','plans'];
   const tabsHtml=`<div class="dash-tabs" role="tablist">${tabKeys.map(k=>
-    `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k])}</button>`
+    `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}${k==='ai'?' tab-ai':''}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k]||k)}</button>`
   ).join('')}</div>`;
 
   let panelHtml='';
   if(tab==='summary') panelHtml=renderDashSummaryTab(store);
+  else if(tab==='ai'&&typeof renderAiStudioTab==='function') panelHtml=renderAiStudioTab(store);
   else if(tab==='products'&&typeof renderDashProductsTab==='function') panelHtml=renderDashProductsTab(store);
   else if(tab==='orders'&&typeof renderDashOrdersTab==='function') panelHtml=renderDashOrdersTab(store);
   else if(tab==='expenses'&&typeof renderDashExpensesTab==='function') panelHtml=renderDashExpensesTab(store);

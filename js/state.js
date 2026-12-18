@@ -19,7 +19,7 @@ function createEmptyDash(){
 function createEmptyAdmin(){
   return {loading:false,error:'',overview:null,stores:[],storesTotal:0,storesQuery:'',users:[],usersTotal:0,usersQuery:'',exports:[],errors:[],tab:'stores',msg:'',err:'',loaded:false};
 }
-const state={lang:'ar',cur:'EGP',theme:'light',fontScale:'normal',highContrast:false,reduceMotion:false,sound:true,a11yOpen:false,logoutModal:null,oauthErr:'',demo:{},last:null,authReady:false,session:null,profile:null,profileError:false,recoveryMode:false,templates:null,plans:null,myStores:null,myStoresUid:null,myStoresLoading:false,myStoresError:false,storeView:null,cart:[],storeOrderLast:null,slugManual:false,slugAvailState:'',slugSuggestion:'',dash:createEmptyDash(),admin:createEmptyAdmin()};
+const state={lang:'ar',cur:'EGP',theme:'light',fontScale:'normal',highContrast:false,reduceMotion:false,sound:true,a11yOpen:false,logoutModal:null,oauthErr:'',demo:{},last:null,authReady:false,session:null,profile:null,profileError:false,recoveryMode:false,templates:null,plans:null,myStores:null,myStoresUid:null,myStoresLoading:false,myStoresError:false,storeView:null,cart:[],storeOrderLast:null,slugManual:false,slugAvailState:'',slugSuggestion:'',dash:createEmptyDash(),admin:createEmptyAdmin(),ai:null};
 try{
   const s=JSON.parse(localStorage.getItem('tw_prefs')||'{}');
   if(s&&typeof s==='object'&&!Array.isArray(s)){
