@@ -1201,9 +1201,9 @@ Object.assign(T.fr,{
 Object.assign(T.ar,{
   brandWord1:'تاجر',brandWord2:'ويب',plansLink:'الباقات',
   plansUi:{
-    title:'باقات تاجر ويب — اختر ما يناسب مشروعك',
-    sub:'ابدأ مجانًا، ورقّي باقتك أو حمّل موقع متجرك كملف ZIP جاهز للرفع في أي وقت بعد تأكيد الدفع.',
-    currentBadge:'باقتك الحالية',freeForever:'مجانًا',perSub:'/ اشتراك',
+    title:'باقات تاجر ويب — شفافية كاملة بدون رسوم شهرية',
+    sub:'إنشاء متجرك وتطبيق أي من القوالب الـ 10 مجانًا 100% بدون عمولة على المبيعات. الباقات التالية ترقيات اختيارية لمرة واحدة فقط (بدون اشتراك شهري متكرر) إذا احتجت متاجر ومنتجات أكثر أو تصدير كود موقعك كملف ZIP مستقل.',
+    currentBadge:'باقتك الحالية',freeForever:'0 ج.م — مجانًا للأبد',perSub:'/ دفعة لمرة واحدة',
     unlimited:'غير محدود',unlimitedProds:'منتجات غير محدودة',prods15:'حتى 15 منتجًا',
     storesWord:'متاجر',freePerMonth:'مجاني/شهر',thenLbl:'ثم',
     featStores:'عدد المتاجر',featProds:'حد المنتجات',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
@@ -1216,9 +1216,9 @@ Object.assign(T.ar,{
 Object.assign(T.en,{
   brandWord1:'Tajer',brandWord2:'Web',plansLink:'Plans',
   plansUi:{
-    title:'Tajer Web Plans — Pick What Fits Your Business',
-    sub:'Start free, and upgrade anytime or export your customized store as a ready-to-deploy ZIP package after payment approval.',
-    currentBadge:'Current plan',freeForever:'Free',perSub:'/ plan',
+    title:'Tajer Web Pricing — Transparent One-Time Plans',
+    sub:'Creating your store and using all 10 templates is 100% free with zero sales commission. Optional upgrades and standalone ZIP exports below are one-time payments — no recurring monthly fees.',
+    currentBadge:'Current plan',freeForever:'Free forever',perSub:'/ one-time',
     unlimited:'Unlimited',unlimitedProds:'Unlimited products',prods15:'Up to 15 products',
     storesWord:'stores',freePerMonth:'free/mo',thenLbl:'then',
     featStores:'Stores limit',featProds:'Products limit',featExport:'Website export (ZIP)',featHost:'Live storefront + Dashboard',
@@ -1231,9 +1231,9 @@ Object.assign(T.en,{
 Object.assign(T.de,{
   brandWord1:'Tajer',brandWord2:'Web',plansLink:'Pakete',
   plansUi:{
-    title:'Tajer Web Pakete — Passend für Ihr Geschäft',
-    sub:'Kostenlos starten und jederzeit upgraden oder Ihren angepassten Shop nach Zahlungsfreigabe als ZIP-Website exportieren.',
-    currentBadge:'Aktuelles Paket',freeForever:'Kostenlos',perSub:'/ Paket',
+    title:'Tajer Web Preise — Transparent ohne Monatsgebühr',
+    sub:'Ihr Shop und alle 10 Vorlagen sind zu 100 % kostenlos und ohne Verkaufsprovision. Upgrades und ZIP-Exporte sind einmalige Zahlungen ohne laufendes Abo.',
+    currentBadge:'Aktuelles Paket',freeForever:'Für immer kostenlos',perSub:'/ einmalig',
     unlimited:'Unbegrenzt',unlimitedProds:'Unbegrenzte Produkte',prods15:'Bis zu 15 Produkte',
     storesWord:'Shops',freePerMonth:'gratis/Monat',thenLbl:'danach',
     featStores:'Shop-Limit',featProds:'Produkt-Limit',featExport:'Website-Export (ZIP)',featHost:'Live-Shop + Dashboard',
@@ -1246,9 +1246,9 @@ Object.assign(T.de,{
 Object.assign(T.fr,{
   brandWord1:'Tajer',brandWord2:'Web',plansLink:'Forfaits',
   plansUi:{
-    title:'Forfaits Tajer Web — Choisissez votre formule',
-    sub:'Démarrez gratuitement et passez à la formule supérieure ou exportez votre boutique complète en ZIP après validation.',
-    currentBadge:'Forfait actuel',freeForever:'Gratuit',perSub:'/ forfait',
+    title:'Tarifs Tajer Web — Transparents, sans abonnement mensuel',
+    sub:'La création de votre boutique et les 10 modèles sont 100 % gratuits et sans commission. Les formules ci-dessous sont des paiements uniques optionnels pour plus de capacité ou l’export ZIP.',
+    currentBadge:'Forfait actuel',freeForever:'Gratuit à vie',perSub:'/ paiement unique',
     unlimited:'Illimité',unlimitedProds:'Produits illimités',prods15:'Jusqu’à 15 produits',
     storesWord:'boutiques',freePerMonth:'gratuits/mois',thenLbl:'puis',
     featStores:'Nombre de boutiques',featProds:'Limite de produits',featExport:'Export site (ZIP)',featHost:'Boutique en ligne + Tableau',
@@ -1514,66 +1514,87 @@ Object.assign(T.fr,{
   }
 });
 
-// سياسة الخصوصية الكاملة (الخليجي بيتعرض بالعربي لحد ما تتراجع ترجمته)
+Object.assign(T.ar,{
+  pageTitle:'تاجر ويب — متجرك وإدارة أرباحك مجانًا بدون عمولة',
+  mobMenuLbl:'القائمة',
+  tplIncluded:'مشمول مجانًا في متجرك',
+  buildWithTplBtn:'استخدم القالب مجانًا في متجرك',
+  customBuildNote:'أو اطلب تفصيل موقع مستقل مخصّص يبدأ من',
+  plansFreeRule:'إنشاء المتجر + القوالب الـ 10 + السلة + لوحة الأرباح = مجانًا 100% بدون عمولة.',
+  privacyTitle:'سياسة الخصوصية والشروط',
+  privacyAgree:'بمتابعة التسجيل فأنت توافق على',
+  privacyLinkLbl:'سياسة الخصوصية وشروط الاستخدام'
+});
+Object.assign(T.en,{
+  pageTitle:'Tajer Web — Free Store Builder & Net Profit Dashboard',
+  mobMenuLbl:'Menu',
+  tplIncluded:'Included free in your store',
+  buildWithTplBtn:'Use this template free',
+  customBuildNote:'Or order a custom standalone website build from',
+  plansFreeRule:'Storefront + All 10 Templates + WhatsApp Cart + Profit Dashboard = 100% Free, 0% Commission.',
+  privacyTitle:'Privacy Policy & Terms',
+  privacyAgree:'By creating an account, you agree to our',
+  privacyLinkLbl:'Privacy Policy & Terms'
+});
+Object.assign(T.de,{
+  pageTitle:'Tajer Web — Kostenloser Online-Shop & Gewinnzentrale',
+  mobMenuLbl:'Menü',
+  tplIncluded:'Kostenlos im Shop enthalten',
+  buildWithTplBtn:'Vorlage kostenlos nutzen',
+  customBuildNote:'Oder individuelle Website-Erstellung ab',
+  plansFreeRule:'Online-Shop + alle 10 Vorlagen + WhatsApp-Warenkorb + Gewinn-Dashboard = 100 % kostenlos.',
+  privacyTitle:'Datenschutz & Bedingungen',
+  privacyAgree:'Mit der Registrierung akzeptieren Sie unsere',
+  privacyLinkLbl:'Datenschutz- & Nutzungsbedingungen'
+});
+Object.assign(T.fr,{
+  pageTitle:'Tajer Web — Boutique gratuite & tableau des bénéfices',
+  mobMenuLbl:'Menu',
+  tplIncluded:'Inclus gratuitement',
+  buildWithTplBtn:'Utiliser ce modèle gratuitement',
+  customBuildNote:'Ou commander une création sur mesure dès',
+  plansFreeRule:'Boutique + 10 modèles + panier WhatsApp + bénéfice net = 100 % gratuit, 0 % commission.',
+  privacyTitle:'Confidentialité & Conditions',
+  privacyAgree:'En créant un compte, vous acceptez nos',
+  privacyLinkLbl:'Politique de confidentialité & conditions'
+});
+
+// سياسة الخصوصية والشروط الكاملة
 const POLICY={
-ar:{title:'سياسة الخصوصية',updated:'آخر تحديث: نوفمبر 2026',sections:[
- {h:'مين إحنا',p:'تاجر ويب بيبيع قوالب مواقع جاهزة للشركات والمحلات والمشاريع الصغيرة. الموقع ده هو الواجهة اللي بتشوف فيها القوالب وتطلب منها.'},
- {h:'إيه اللي بنجمعه',p:'لما تبعت طلب: الاسم، ورقم الواتساب (إجباري)، والإيميل (اختياري)، والقالب، وطريقة الدفع، وأي تفاصيل تكتبها.'},
- {h:'العدادات العامة',p:'الموقع بيسجل عدادات عامة: عدد الزيارات لكل صفحة، وعدد مرات فتح كل ديمو. العدادات دي مش مرتبطة بيك، ومفيهاش اسم ولا رقم ولا إيميل.'},
- {h:'تفضيلاتك',p:'اللغة والعملة والثيم والصوت بتتحفظ على جهازك بس، عشان الموقع يفتكرها في زيارتك الجاية. دي مابتتبعتش لينا.'},
- {h:'ليه بنجمع البيانات دي',p:'الطلبات: عشان نتواصل معاك، ونجهز الموقع ونسلمه، ونرد على استفساراتك. العدادات: عشان نعرف أي قالب الناس بتهتم بيه، ونحسن الموقع.'},
- {h:'مين بيشوف بياناتك',p:'صاحب الموقع بس. مش بنبيع البيانات، ومش بنشاركها مع أي شركة إعلانات.'},
- {h:'فين بتتحفظ',p:'الطلبات بتتسجل في قاعدة بيانات Supabase المؤمّنة. الموقع مستضاف على Vercel، والاستضافة بتسجل بيانات تقنية تلقائياً (زي عنوان الـ IP) لأغراض التشغيل والأمان، وده بيتم حسب سياسة الشركة دي.'},
- {h:'إلى إمتى بنحتفظ بيها',p:'الطلبات بتتحفظ طول ما فيه تعامل، أو لحد ما تطلب حذفها. العدادات العامة مالهاش علاقة بيك شخصياً.'},
- {h:'حقوقك',p:'تقدر في أي وقت تطلب تشوف بياناتك، أو تعدلها، أو تحذفها. كلمنا على واتساب +20 100 826 1916 أو على الإيميل domaahmedghareebmo7ammed@gmail.com، وهنرد عليك في أقرب وقت.'},
- {h:'الكوكيز',p:'الموقع مابيستخدمش كوكيز ولا بيتابعك بإعلانات. بيستخدم التخزين المحلي على جهازك للتفضيلات بس.'},
- {h:'خدمات تانية',p:'الموقع بيحمّل خط من Google Fonts عشان الشكل. ورابط واتساب بيفتح تطبيق واتساب على جهازك لما تضغطه.'},
- {h:'المواقع التجريبية',p:'كل الديمو بيانات وهمية للعرض بس، ومابيتسجلش فيها أي بيانات منك.'},
- {h:'التغييرات',p:'لو غيرنا السياسة، هنحدّث الصفحة دي وتاريخ آخر تحديث.'}
+ar:{title:'سياسة الخصوصية وشروط الاستخدام',updated:'آخر تحديث: ديسمبر 2026',sections:[
+ {h:'مين إحنا',p:'تاجر ويب منصّة مجانية للتجار الصغيرين والأسر المنتجة لإنشاء متجر إلكتروني بهوية خاصة ومتابعة الطلبات والمخزون والمصاريف وصافي الربح الحقيقي بدون عمولة على المبيعات.'},
+ {h:'البيانات اللي بنحفظها',p:'عند إنشاء حساب تاجر: الاسم، البريد الإلكتروني (للدخول أو تأكيد الرمز أو جوجل OAuth)، وبيانات متجرك ومنتجاتك وطلبات زبائنك ومصاريفك داخل حسابك.'},
+ {h:'عزل البيانات وحمايتها (RLS)',p:'كل تاجر لا يرى إلا بيانات متاجره هو فقط عبر سياسات Row Level Security في قاعدة بيانات PostgreSQL (Supabase). الزوار والزبائن لا يرون سوى واجهة المتجر العامة بدون سعر التكلفة أو بيانات المالك.'},
+ {h:'وضع التجربة بدون تسجيل',p:'جلسة التجربة تنشئ متجرًا تجريبيًا معزولًا ببيانات افتراضية وتُحذف تلقائيًا بعد 7 أيام أو فور ضغطك على «إنهاء التجربة».'},
+ {h:'التتبع ومراقبة الأخطاء',p:'نحفظ عدادات زيارات عامة ومعلومات أعطال تقنية مختصرة (بدون أي كلمات مرور أو أسماء أو هواتف) فقط لتحسين استقرار الموقع، ولا نستخدم إعلانات أو بيع بيانات لأي طرف ثالث.'},
+ {h:'الباقات وتصدير ZIP (الشروط البسيطة)',p:'الباقة المجانية (حتى 3 متاجر و15 منتجًا للمتجر) مجانية للأبد بدون عمولة. الترقيات المدفوعة وطلبات تصدير كود المتجر (.zip) هي رسوم لمرة واحدة وتُفعَّل بعد تأكيد التحويل عبر واتساب. كل تاجر مسؤول عن صحة منتجاته وأسعاره وتعاملاته مع عملائه.'},
+ {h:'التواصل وحذف البيانات',p:'تقدر في أي وقت تطلب الاطلاع على بياناتك أو حذف حسابك نهائيًا عبر واتساب +20 100 826 1916 أو البريد الإلكتروني tajerweb1@gmail.com.'}
 ]},
-en:{title:'Privacy Policy',updated:'Last updated: November 2026',sections:[
- {h:'Who we are',p:'Tajer Web sells ready-made website templates for businesses, shops and small projects. This site is where you browse the templates and place orders.'},
- {h:'What we collect',p:'When you place an order: your name, WhatsApp number (required), email (optional), the template you picked, the payment method and any details you write.'},
- {h:'Anonymous counters',p:'The site records general counters: how many times each page was visited and how many times each demo was opened. These counters are not linked to you and contain no name, number or email.'},
- {h:'Your preferences',p:'Language, currency, theme and sound are saved on your device only, so the site remembers them on your next visit. They are not sent to us.'},
- {h:'Why we collect this',p:'Orders: so we can contact you, build and deliver your site, and answer your questions. Counters: so we know which templates people care about and can improve the site.'},
- {h:'Who can see your data',p:'Only the site owner. We do not sell data and we do not share it with any advertising company.'},
- {h:'Where it is stored',p:'Orders are recorded in a secured Supabase PostgreSQL database. The site is hosted on Vercel, which automatically logs basic technical data (such as IP address) for operation and security, under its own policy.'},
- {h:'How long we keep it',p:'Orders are kept as long as there is a working relationship, or until you ask us to delete them. General counters are not linked to you personally.'},
- {h:'Your rights',p:'You can ask at any time to see, correct or delete your data. Contact us on WhatsApp at +20 100 826 1916 or by email at domaahmedghareebmo7ammed@gmail.com and we will reply as soon as possible.'},
- {h:'Cookies',p:'The site does not use cookies and does not track you for advertising. It uses local storage on your device for preferences only.'},
- {h:'Other services',p:'The site loads a font from Google Fonts for its look. The WhatsApp link opens the WhatsApp app on your device when you tap it.'},
- {h:'Demo sites',p:'All demo sites use fake data for display only. Nothing you enter in them is recorded.'},
- {h:'Changes',p:'If we change this policy, we will update this page and the date above.'}
+en:{title:'Privacy Policy & Simple Terms',updated:'Last updated: December 2026',sections:[
+ {h:'Who we are',p:'Tajer Web is a free commission-free store builder and profit dashboard designed for small merchants and home businesses.'},
+ {h:'Data we store',p:'When you create an account: your name, email address (via Email OTP or Google OAuth), plus the stores, products, orders, expenses, and sales you manage in your dashboard.'},
+ {h:'Data isolation (RLS)',p:'Every merchant account is strictly isolated using PostgreSQL Row Level Security (RLS) on Supabase. Storefront visitors only see public product and store info — never your cost price or private owner data.'},
+ {h:'Guest demo mode',p:'Demo sessions create an isolated sample workspace with mock data that is automatically cleaned up after 7 days or immediately when you exit Demo mode.'},
+ {h:'Telemetry & error monitoring',p:'We log anonymous page counters and brief sanitized client crash messages (never passwords, names, or phones) strictly to keep the app reliable. We never sell user data or run ad trackers.'},
+ {h:'Plans, ZIP export & terms',p:'The standard merchant tier (up to 3 stores, 15 products/store) is free forever with 0% commission. Optional plan upgrades and standalone ZIP exports are one-time payments activated upon manual payment confirmation. Merchants are responsible for their own listings, prices, and customer fulfillment.'},
+ {h:'Your rights & contact',p:'You can request export or deletion of your account data anytime via WhatsApp (+20 100 826 1916) or email at tajerweb1@gmail.com.'}
 ]},
-de:{title:'Datenschutzerklärung',updated:'Letzte Aktualisierung: November 2026',sections:[
- {h:'Wer wir sind',p:'Tajer Web verkauft fertige Website-Vorlagen für Unternehmen, Geschäfte und kleine Projekte. Auf dieser Seite sehen Sie die Vorlagen und können bestellen.'},
- {h:'Was wir erfassen',p:'Bei einer Bestellung: Name, WhatsApp-Nummer (Pflicht), E-Mail (optional), die gewählte Vorlage, die Zahlungsart und Ihre Angaben.'},
- {h:'Anonyme Zähler',p:'Die Seite erfasst allgemeine Zähler: wie oft jede Seite besucht und jede Demo geöffnet wurde. Diese Zähler sind nicht mit Ihnen verknüpft und enthalten weder Name, Nummer noch E-Mail.'},
- {h:'Ihre Einstellungen',p:'Sprache, Währung, Design und Ton werden nur auf Ihrem Gerät gespeichert. Sie werden nicht an uns übermittelt.'},
- {h:'Warum wir das erfassen',p:'Bestellungen: um Sie zu kontaktieren, Ihre Seite zu erstellen und Fragen zu beantworten. Zähler: um zu sehen, welche Vorlagen gefragt sind, und die Seite zu verbessern.'},
- {h:'Wer Zugriff hat',p:'Nur der Seitenbetreiber. Wir verkaufen keine Daten und geben sie nicht an Werbeunternehmen weiter.'},
- {h:'Wo sie gespeichert werden',p:'Bestellungen werden in einer gesicherten Supabase-PostgreSQL-Datenbank gespeichert. Die Seite läuft auf Vercel, das technische Daten wie die IP-Adresse aus Betriebs- und Sicherheitsgründen automatisch protokolliert, nach eigener Richtlinie.'},
- {h:'Speicherdauer',p:'Bestellungen werden so lange aufbewahrt, wie eine Zusammenarbeit besteht, oder bis Sie die Löschung verlangen. Allgemeine Zähler sind nicht persönlich zuordenbar.'},
- {h:'Ihre Rechte',p:'Sie können jederzeit Auskunft, Berichtigung oder Löschung Ihrer Daten verlangen. Schreiben Sie uns per WhatsApp an +20 100 826 1916 oder per E-Mail an domaahmedghareebmo7ammed@gmail.com.'},
- {h:'Cookies',p:'Die Seite verwendet keine Cookies und verfolgt Sie nicht für Werbung. Sie speichert Einstellungen nur im lokalen Speicher Ihres Geräts.'},
- {h:'Andere Dienste',p:'Die Seite lädt eine Schrift von Google Fonts. Der WhatsApp-Link öffnet beim Antippen die WhatsApp-App auf Ihrem Gerät.'},
- {h:'Demo-Seiten',p:'Alle Demos verwenden Fake-Daten nur zur Anzeige. Eingaben dort werden nicht gespeichert.'},
- {h:'Änderungen',p:'Bei Änderungen dieser Richtlinie aktualisieren wir diese Seite und das Datum oben.'}
+de:{title:'Datenschutz & Nutzungsbedingungen',updated:'Stand: Dezember 2026',sections:[
+ {h:'Wer wir sind',p:'Tajer Web ist eine kostenlose Plattform für Kleinunternehmen und Heimgewerbe zur Erstellung von Online-Shops und zur Gewinnkontrolle ohne Verkaufsprovision.'},
+ {h:'Gespeicherte Daten',p:'Bei Registrierung: Name, E-Mail-Adresse (E-Mail-Code oder Google OAuth) sowie Ihre Shop-, Produkt-, Bestell-, Ausgaben- und Verkaufsdaten.'},
+ {h:'Datentrennung (RLS)',p:'Jedes Händlerkonto ist in Supabase PostgreSQL über Row Level Security (RLS) strikt isoliert. Besucher sehen niemals Einkaufspreise oder Kontodaten.'},
+ {h:'Demo-Modus',p:'Der Gast-Demo-Bereich nutzt isolierte Beispieldaten und wird nach 7 Tagen oder beim Beenden der Demo automatisch gelöscht.'},
+ {h:'Fehlerprotokollierung & keine Werbung',p:'Es werden nur anonyme Zähler und bereinigte technische Fehlermeldungen gespeichert (keine Passwörter oder Kontaktdaten). Keine Weitergabe oder Verkauf an Dritte.'},
+ {h:'Pakete & einfache Bedingungen',p:'Der Standard-Tarif ist dauerhaft kostenlos ohne Provision. Optionale Upgrades und ZIP-Exporte sind Einmalzahlungen. Händler verantworten ihre Produkte und Preise selbst.'},
+ {h:'Kontakt & Löschung',p:'Auskunft oder Löschung können Sie jederzeit über WhatsApp (+20 100 826 1916) oder per E-Mail an tajerweb1@gmail.com anfordern.'}
 ]},
-fr:{title:'Politique de confidentialité',updated:'Dernière mise à jour : novembre 2026',sections:[
- {h:'Qui nous sommes',p:'Tajer Web vend des modèles de sites prêts à l’emploi pour les entreprises, les commerces et les petits projets. Ce site vous permet de parcourir les modèles et de passer commande.'},
- {h:'Ce que nous collectons',p:'Lors d’une commande : nom, numéro WhatsApp (obligatoire), e-mail (facultatif), le modèle choisi, le mode de paiement et les détails que vous saisissez.'},
- {h:'Compteurs anonymes',p:'Le site enregistre des compteurs généraux : le nombre de visites de chaque page et d’ouvertures de chaque démo. Ces compteurs ne sont liés à aucune personne et ne contiennent ni nom, ni numéro, ni e-mail.'},
- {h:'Vos préférences',p:'La langue, la devise, le thème et le son sont enregistrés uniquement sur votre appareil. Ils ne nous sont pas envoyés.'},
- {h:'Pourquoi nous collectons ces données',p:'Commandes : pour vous contacter, créer et livrer votre site, et répondre à vos questions. Compteurs : pour savoir quels modèles intéressent et améliorer le site.'},
- {h:'Qui peut voir vos données',p:'Uniquement le propriétaire du site. Nous ne vendons pas les données et ne les partageons avec aucune société publicitaire.'},
- {h:'Où elles sont conservées',p:'Les commandes sont enregistrées dans une base de données Supabase PostgreSQL sécurisée. Le site est hébergé sur Vercel, qui enregistre automatiquement des données techniques (comme l’adresse IP) pour le fonctionnement et la sécurité, selon sa propre politique.'},
- {h:'Durée de conservation',p:'Les commandes sont conservées tant qu’une relation existe, ou jusqu’à ce que vous demandiez leur suppression. Les compteurs généraux ne sont pas liés à vous personnellement.'},
- {h:'Vos droits',p:'Vous pouvez à tout moment demander à voir, corriger ou supprimer vos données. Écrivez-nous sur WhatsApp au +20 100 826 1916 ou à domaahmedghareebmo7ammed@gmail.com.'},
- {h:'Cookies',p:'Le site n’utilise pas de cookies et ne vous suit pas à des fins publicitaires. Il utilise seulement le stockage local de votre appareil pour les préférences.'},
- {h:'Autres services',p:'Le site charge une police depuis Google Fonts. Le lien WhatsApp ouvre l’application WhatsApp de votre appareil lorsque vous le touchez.'},
- {h:'Sites de démonstration',p:'Toutes les démos utilisent des données fictives à titre d’affichage. Rien de ce que vous y saisissez n’est enregistré.'},
- {h:'Modifications',p:'Si nous modifions cette politique, nous mettrons à jour cette page et la date ci-dessus.'}
+fr:{title:'Politique de confidentialité & Conditions',updated:'Dernière mise à jour : décembre 2026',sections:[
+ {h:'Qui nous sommes',p:'Tajer Web est une plateforme gratuite et sans commission permettant aux petits commerçants et artisans de créer leur boutique en ligne et suivre leur bénéfice net.'},
+ {h:'Données enregistrées',p:'Lors de la création d’un compte : nom, e-mail (code OTP ou Google OAuth), ainsi que vos boutiques, produits, commandes, frais et ventes.'},
+ {h:'Isolation des données (RLS)',p:'Chaque commerçant est isolé par Row Level Security (RLS) sous PostgreSQL (Supabase). Les visiteurs publics ne voient jamais vos coûts d’achat ni vos données privées.'},
+ {h:'Mode démo invité',p:'La session démo crée un espace isolé avec des données fictives supprimées après 7 jours ou dès que vous quittez la démo.'},
+ {h:'Télémétrie & fiabilité',p:'Nous enregistrons uniquement des compteurs anonymes et des erreurs techniques nettoyées (sans données personnelles). Aucune revente ni suivi publicitaire.'},
+ {h:'Forfaits & conditions simples',p:'La formule commerçant est gratuite à vie sans commission. Les options supérieures et l’export ZIP sont des paiements uniques. Chaque marchand est responsable de ses articles et livraisons.'},
+ {h:'Vos droits & contact',p:'Pour consulter ou supprimer vos données, contactez-nous sur WhatsApp (+20 100 826 1916) ou par e-mail à tajerweb1@gmail.com.'}
 ]}
 };

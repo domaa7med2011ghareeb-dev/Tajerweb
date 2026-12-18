@@ -148,7 +148,7 @@ function fmtChartVal(v){
   const n=roundMoney(v);
   if(Math.abs(n)>=10000){
     const c=CURS.find(x=>x.code===state.cur)||CURS[0];
-    const loc=state.lang==='ar'?'ar-EG':'en-US';
+    const loc=state.lang==='ar'?'ar-EG-u-nu-latn':'en-US';
     return new Intl.NumberFormat(loc,{notation:'compact',maximumFractionDigits:1}).format(n/c.rate);
   }
   return fmt(n);

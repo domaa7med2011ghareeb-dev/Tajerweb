@@ -62,11 +62,11 @@ function isSessionExpiredErr(err){
 }
 function fmt(egp){
   const c=CURS.find(x=>x.code===state.cur)||CURS[0];
-  const loc=state.lang==='ar'?'ar-EG':'en-US';
+  const loc=state.lang==='ar'?'ar-EG-u-nu-latn':'en-US';
   return new Intl.NumberFormat(loc,{style:'currency',currency:c.code,minimumFractionDigits:0,maximumFractionDigits:2}).format((Number(egp)||0)/c.rate);
 }
 function validPhone(p){return /^\+?[0-9\s-]+$/.test(p) && p.replace(/\D/g,'').length>=8}
-const RESERVED_SLUGS=new Set(['admin','api','app','www','tajer','tajerweb','dashboard','login','register','settings','account','templates','how','home','demo','order','store','thanks','support','help','about']);
+const RESERVED_SLUGS=new Set(['admin','api','app','www','tajer','tajerweb','dashboard','login','register','settings','account','templates','how','home','demo','order','store','thanks','support','help','about','privacy']);
 function isReservedSlug(s){
   const v=String(s||'').trim().toLowerCase();
   return RESERVED_SLUGS.has(v)||/^(template|demo|order|store)-/.test(v);

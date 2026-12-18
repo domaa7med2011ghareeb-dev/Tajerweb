@@ -131,22 +131,27 @@ function dockIconSvg(k){
 }
 
 function header(){const L=T[state.lang];
+const mobOpen=!!state.mobNavOpen;
 return `<header class="top" aria-label="${esc(L.brand)}">
   <div class="dock-shell">
     <a class="dock-brand" href="#" aria-label="${esc(L.brand)}">
       <img class="dock-brand-img" src="images/brand-logo.jpg" alt="" width="34" height="34">
       <span class="dock-brand-txt">${esc(L.brand)}</span>
     </a>
-    <nav class="dock-nav" aria-label="${esc(L.home)}">
-      <a class="dock-item" data-tone="gold" href="#" aria-label="${esc(L.home)}"><span class="dock-ico">${dockIconSvg('home')}</span><span class="dock-tip">${esc(L.home)}</span></a>
-      <button type="button" class="dock-item" data-tone="amber" data-act="scroll" data-target="templates" aria-label="${esc(L.templates)}"><span class="dock-ico">${dockIconSvg('templates')}</span><span class="dock-tip">${esc(L.templates)}</span></button>
-      <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how" aria-label="${esc(L.how)}"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-tip">${esc(L.how)}</span></button>
-      <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans" aria-label="${esc(L.plansLink)}"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-tip">${esc(L.plansLink)}</span></button>
-      <a class="dock-item" data-tone="slate" href="#about" aria-label="${esc(L.aboutLink)}"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-tip">${esc(L.aboutLink)}</span></a>
-      <a class="dock-item" data-tone="stone" href="#settings" aria-label="${esc(L.settings)}"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-tip">${esc(L.settings)}</span></a>
-      <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(L.contact)}"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-tip">${esc(L.contact)}</span></a>
+    <nav id="dockNav" class="dock-nav${mobOpen?' mob-open':''}" aria-label="${esc(L.home)}">
+      <button type="button" class="dock-item" data-tone="amber" data-act="scroll" data-target="templates"><span class="dock-ico">${dockIconSvg('templates')}</span><span class="dock-lbl">${esc(L.templates)}</span></button>
+      <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-lbl">${esc(L.how)}</span></button>
+      <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.plansLink)}</span></button>
+      <a class="dock-item" data-tone="slate" href="#about"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.aboutLink)}</span></a>
+      <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-lbl">${esc(L.contact)}</span></a>
+      <a class="dock-item dock-mob-only" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
+      <a class="dock-item dock-mob-only" data-tone="slate" href="#privacy"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.privacy)}</span></a>
     </nav>
     <div class="dock-actions">
+      <button type="button" class="dock-mob-btn" id="mobNavBtn" data-act="mobNavToggle" aria-expanded="${mobOpen?'true':'false'}" aria-controls="dockNav" aria-label="${esc(L.mobMenuLbl)}">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        <span>${esc(L.mobMenuLbl)}</span>
+      </button>
       <button type="button" class="dock-lang" data-act="cycleLang" aria-label="${esc(L.langLbl)}">${esc(state.lang.toUpperCase())}</button>
       ${a11yNavHtml()}
       ${accountNavHtml()}
@@ -156,7 +161,7 @@ return `<header class="top" aria-label="${esc(L.brand)}">
 
 function footer(){const L=T[state.lang];return `<footer class="foot"><div class="wrap fgrid">
   <div class="brand">${logo()}<span>${L.brand}</span></div>
-  <div><p>${L.footer}</p><div class="contact-lines"><span dir="ltr">+20 100 826 1916</span><span dir="ltr">tajerweb1@gmail.com</span><a href="${esc(safeUrl('https://www.instagram.com/'+IG+'/'))}" target="_blank" rel="noopener noreferrer" dir="ltr"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/></svg>Instagram: @${IG}</a><a href="#about">${esc(L.aboutLink)}</a></div></div>
+  <div><p>${L.footer}</p><div class="contact-lines"><span dir="ltr">+20 100 826 1916</span><span dir="ltr">tajerweb1@gmail.com</span><a href="${esc(safeUrl('https://www.instagram.com/'+IG+'/'))}" target="_blank" rel="noopener noreferrer" dir="ltr"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/></svg>Instagram: @${IG}</a><div class="row" style="gap:14px"><a href="#about">${esc(L.aboutLink)}</a><a href="#privacy">${esc(L.privacy)}</a><a href="#settings">${esc(L.settings)}</a></div></div></div>
   <a class="btn" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer">${L.contact}</a>
 </div></footer>`}
 
@@ -176,7 +181,7 @@ function card(t){const L=T[state.lang];
   return `<article class="card" style="--c1:${c1};--c2:${c2}">
   <div class="prev has-img" style="background-image:url('${esc(img)}')"></div>
   <h3>${esc(n.n)}</h3><p>${esc(n.d)}</p>
-  <div class="price">${L.from} ${fmt(t.egp||2500)}</div>
+  <div class="price price-free">${esc(L.tplIncluded)}</div>
   <div class="row">${hasDemo?`<a class="btn ghost" href="#template-${esc(t.id)}">${L.details}</a><a class="btn ghost" href="/demos/${esc(t.id)}/" target="_blank" rel="noopener noreferrer" data-demo="${esc(t.id)}">${L.demo}</a>`:''}</div>
 </article>`}
 
@@ -286,7 +291,7 @@ return `
   </div>
   <div class="hook-waste" aria-label="${esc(HK.waste+' '+HK.timeWord+'؟')}">
     <span>${esc(HK.waste)}</span>
-    <span class="hook-qrow">${esc(HK.timeWord)}<span class="q-mark">؟</span><span class="q-trail" aria-hidden="true">؟؟؟؟؟؟؟؟؟؟؟؟</span></span>
+    <span class="hook-qrow">${esc(HK.timeWord)}<span class="q-mark">${state.lang==='ar'?'؟':'?'}</span><span class="q-trail" aria-hidden="true"></span></span>
   </div>
 </section>
 
@@ -305,6 +310,7 @@ return `
     <h2>${esc(P.title||'')}</h2>
     <p class="muted">${esc(P.sub||'')}</p>
   </div>
+  <div class="banner plans-free-rule">${esc(L.plansFreeRule)}</div>
   ${plansHtml}
 </section>
 
@@ -333,11 +339,11 @@ return `
   </div>
 </section>`}
 
-function vTemplate(id){const L=T[state.lang];const t=TPL.find(x=>x.id===id);if(!t)return vHome();const n=L.tpl[id];return `
+function vTemplate(id){const L=T[state.lang];const t=TPL.find(x=>x.id===id);if(!t)return vHome();const n=L.tpl[id];const startHref=state.session?'#dashboard':'#register';return `
 <section class="tplhero" style="--c1:${t.c1};--c2:${t.c2}">
   <div><h1>${n.n}</h1><p class="lead">${n.d}</p>
-    <div class="specs"><span class="price">${L.from} ${fmt(t.egp)}</span></div>
-    <div class="row"><a class="btn ghost" href="/demos/${id}/" target="_blank" rel="noopener noreferrer" data-demo="${id}">${L.demo}</a><a class="btn" href="#order-${id}">${L.order}</a></div>
+    <div class="specs"><span class="badge-st badge-ok">${esc(L.tplIncluded)}</span><span class="note">${esc(L.customBuildNote)} <strong>${fmt(t.egp)}</strong></span></div>
+    <div class="row"><a class="btn" href="${startHref}">${esc(L.buildWithTplBtn)}</a><a class="btn ghost" href="/demos/${id}/" target="_blank" rel="noopener noreferrer" data-demo="${id}">${L.demo}</a><a class="btn ghost" href="#order-${id}">${L.order}</a></div>
     <p style="margin-top:20px"><a href="#">${L.back}</a></p>
   </div>
   <div class="prev has-img" style="min-height:260px;background-image:url('images/${id}.jpg')"></div>
@@ -472,6 +478,7 @@ function vRegister(){const L=T[state.lang];
     </div>
     <p class="err" id="authErr" aria-live="polite" hidden></p>
     <button class="btn" type="submit">${L.registerBtn}</button>
+    <p class="note">${esc(L.privacyAgree)} <a href="#privacy">${esc(L.privacyLinkLbl)}</a>.</p>
   </form>
   <div class="panel stack">${googleBtnHtml()}</div>
   ${demoAltHtml()}
@@ -853,7 +860,24 @@ function vAbout(){
     </div>
     <div class="row">
       ${demoBtnHtml('')}
+      <a class="btn ghost" href="#privacy">${esc(L.privacy)}</a>
       <a class="btn ghost" href="#">${esc(L.goHome)}</a>
+    </div>
+  </section>`;
+}
+
+function vPrivacy(){
+  const L=T[state.lang];
+  const P=POLICY[state.lang]||POLICY.en;
+  return `<section class="narrow">
+    <div class="panel policy stack">
+      <h1>${esc(P.title)}</h1>
+      <p class="note">${esc(P.updated)}</p>
+      ${P.sections.map(s=>`<div><h4>${esc(s.h)}</h4><p>${esc(s.p)}</p></div>`).join('')}
+      <div class="row" style="margin-top:8px">
+        <a class="btn ghost" href="#">${esc(L.goHome)}</a>
+        <a class="btn ghost" href="#about">${esc(L.aboutLink)}</a>
+      </div>
     </div>
   </section>`;
 }
