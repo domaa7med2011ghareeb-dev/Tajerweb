@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # كل 3 أيام لمنع تجميد الخطة المجانية في Supabase
+    - cron: '0 4 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://qoerwgbyjkhicsdugjec.supabase.co' }}
+      SUPABASE_KEY: ${{ vars.SUPABASE_KEY || 'sb_publishable_oho_Ivmv0Xz1tlOIWbC29g_VjCBuxHq' }}
+    steps:
+      - name: Ping Supabase REST endpoint
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/plans?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_KEY}")
+          echo "HTTP status: $code"
+          test "$code" = "200"

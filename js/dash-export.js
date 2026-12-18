@@ -1,0 +1,256 @@
+// الباقات (العادي / بلس / برو) + طلبات التصدير وتنزيل ملف ZIP الجاهز للمتجر
+const FALLBACK_PLANS=[
+  {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,max_stores:3,export_price:1000,free_exports_per_month:0,sort_order:1},
+  {id:'plus',name_ar:'تاجر بلس',subscription_price:1500,max_stores:15,export_price:500,free_exports_per_month:0,sort_order:2},
+  {id:'pro',name_ar:'تاجر برو',subscription_price:4000,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
+];
+
+let plansStarted=false;
+let plansSeq=0;
+let exportsSeq=0;
+
+function getPlansList(){
+  return Array.isArray(state.plans)&&state.plans.length?state.plans:FALLBACK_PLANS;
+}
+
+function getUserPlanId(){
+  if(!state.session||isAnonymousSession(state.session)) return 'merchant';
+  const p=String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  return ['merchant','plus','pro'].includes(p)?p:'merchant';
+}
+
+async function loadPlans(force){
+  if(plansStarted&&!force) return;
+  plansStarted=true;
+  if(!sb||!sb.from){state.plans=FALLBACK_PLANS.slice();return}
+  const seq=++plansSeq;
+  try{
+    const {data,error}=await sb.from('plans')
+      .select('id,name_ar,subscription_price,max_stores,export_price,free_exports_per_month,sort_order')
+      .order('sort_order',{ascending:true});
+    if(seq!==plansSeq) return;
+    if(!error&&Array.isArray(data)&&data.length){
+      state.plans=data;
+      const h=location.hash.slice(1)||'home';
+      if(h==='home'||h==='dashboard') render();
+    }else if(!state.plans){
+      state.plans=FALLBACK_PLANS.slice();
+    }
+  }catch(e){
+    if(seq===plansSeq&&!state.plans) state.plans=FALLBACK_PLANS.slice();
+  }
+}
+
+async function loadMyExports(force){
+  if(!state.authReady||!state.session||isAnonymousSession(state.session)||!sb||!sb.from) return;
+  const d=state.dash;
+  if(!force&&((d.exports!==null&&!d.exportsError)||d.exportsLoading)) return;
+  const uid=state.session.user.id;
+  const seq=++exportsSeq;
+  d.exportsLoading=true;
+  d.exportsError='';
+  try{
+    const {data,error}=await sb.from('export_orders')
+      .select('id,store_id,plan,price,is_free,status,created_at,paid_at,download_count')
+      .order('created_at',{ascending:false});
+    if(seq!==exportsSeq) return;
+    if(!state.session||state.session.user.id!==uid) return;
+    if(error){
+      if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      d.exportsError=T[state.lang].dash.errExportLoad;
+    }else{
+      d.exports=Array.isArray(data)?data:[];
+    }
+  }catch(e){
+    if(seq===exportsSeq) d.exportsError=T[state.lang].dash.errExportLoad;
+  }finally{
+    if(seq===exportsSeq){
+      d.exportsLoading=false;
+      if(typeof renderDashIfHere==='function') renderDashIfHere();
+    }
+  }
+}
+
+async function requestStoreExport(storeId,btn){
+  const L=T[state.lang];
+  const D=L.dash;
+  if(!storeId||!sb||!sb.rpc) return;
+  const d=state.dash;
+  d.exportErr='';
+  d.exportMsg='';
+  if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
+  try{
+    const {data,error}=await withTimeout(sb.rpc('request_export',{p_store_id:storeId}),15000,'export timeout');
+    if(error) throw error;
+    if(data&&data.status==='paid'){
+      d.exportMsg=data.is_free?D.exportReadyFreeMsg:D.exportReadyPaidMsg;
+    }else{
+      d.exportMsg=D.exportPendingCreatedMsg;
+    }
+    await loadMyExports(true);
+  }catch(e){
+    if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(e)){handleExpiredSession();return}
+    const msg=String(e&&e.message||'');
+    if(msg.includes('التجربة')) d.exportErr=D.exportDemoBlocked;
+    else d.exportErr=D.errExportRequest;
+  }finally{
+    if(typeof setBtnLoading==='function') setBtnLoading(btn,false,D.requestExportBtn);
+    if(typeof renderDashIfHere==='function') renderDashIfHere();
+  }
+}
+
+async function downloadStoreExportZip(orderId,btn){
+  const L=T[state.lang];
+  const D=L.dash;
+  if(!orderId||!sb||!sb.rpc) return;
+  const d=state.dash;
+  d.exportErr='';
+  d.exportMsg='';
+  d.exportBusyId=orderId;
+  if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
+  try{
+    const {data,error}=await withTimeout(sb.rpc('get_export_data',{p_order_id:orderId}),15000,'export data timeout');
+    if(error) throw error;
+    if(!data||!data.store) throw new Error('missing export payload');
+    const storeObj=typeof getDashStore==='function'?getDashStore():null;
+    const files=buildExportedStoreFiles(data,storeObj);
+    const blob=buildZipBlob(files);
+    const slug=String(data.store.slug||'store').replace(/[^a-z0-9-]/gi,'')||'store';
+    triggerBlobDownload(blob,`${slug}-tajerweb-site.zip`);
+    d.exportMsg=D.exportDownloadedMsg;
+    await loadMyExports(true);
+  }catch(e){
+    if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(e)){handleExpiredSession();return}
+    const msg=String(e&&e.message||'');
+    if(msg.includes('استخدام هذا الطلب')) d.exportErr=D.exportProUsedErr;
+    else if(msg.includes('لم يُدفع')) d.exportErr=D.exportUnpaidErr;
+    else d.exportErr=D.errExportDownload;
+  }finally{
+    d.exportBusyId='';
+    if(typeof setBtnLoading==='function') setBtnLoading(btn,false,D.downloadZipBtn);
+    if(typeof renderDashIfHere==='function') renderDashIfHere();
+  }
+}
+
+function renderPlansCardsHtml(opts){
+  const o=opts||{};
+  const L=T[state.lang];
+  const P=L.plansUi||{};
+  const plans=getPlansList();
+  const currentId=o.showCurrent?getUserPlanId():'';
+  const uid=state.session&&state.session.user?state.session.user.id:'';
+  const uEmail=state.session&&state.session.user&&state.session.user.email?state.session.user.email:'';
+
+  const cards=plans.map(pl=>{
+    const id=pl.id;
+    const isCur=o.showCurrent&&currentId===id;
+    const name=state.lang==='ar'?(pl.name_ar||id):((P.names&&P.names[id])||pl.name_ar||id);
+    const subVal=Number(pl.subscription_price)||0;
+    const subTxt=subVal===0?(P.freeForever||'0'):fmt(subVal);
+    const storesTxt=pl.max_stores===null?(P.unlimited||'∞'):`${Number(pl.max_stores)} ${(P.storesWord||'stores')}`;
+    const prodsTxt=id==='merchant'?(P.prods15||'15'):(P.unlimitedProds||'∞');
+    const expVal=Number(pl.export_price)||0;
+    const expTxt=Number(pl.free_exports_per_month)>0
+      ?`${Number(pl.free_exports_per_month)} ${P.freePerMonth||''} (${P.thenLbl||''} ${fmt(expVal)})`
+      :fmt(expVal);
+
+    let cta='';
+    if(isCur){
+      cta=`<span class="badge-st badge-ok plan-badge-cur">${esc(P.currentBadge||'Active')}</span>`;
+    }else if(o.loggedIn&&!o.demo){
+      const msg=(P.upgradeWaMsg||'').replace('{plan}',name).replace('{email}',uEmail||uid);
+      cta=`<a class="btn sm ${id==='pro'?'':'ghost'}" href="${esc(safeUrl(waLink(msg)))}" target="_blank" rel="noopener noreferrer">${esc(P.upgradeBtn||'Upgrade')}</a>`;
+    }else if(!o.loggedIn){
+      cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(P.startBtn||'Get started')}</a>`;
+    }
+
+    return `<article class="panel stack plan-card${isCur?' plan-current':''}${id==='plus'?' plan-featured':''}">
+      <div class="dhead">
+        <h3 style="margin:0">${esc(name)}</h3>
+        ${isCur?`<span class="badge-st badge-ok">${esc(P.currentBadge||'Active')}</span>`:''}
+      </div>
+      <div class="plan-price">${esc(subTxt)}${subVal>0?` <span class="note">${esc(P.perSub||'')}</span>`:''}</div>
+      <ul class="list plan-feats">
+        <li><span>${esc(P.featStores||'Stores')}</span><strong>${esc(storesTxt)}</strong></li>
+        <li><span>${esc(P.featProds||'Products')}</span><strong>${esc(prodsTxt)}</strong></li>
+        <li><span>${esc(P.featExport||'ZIP Export')}</span><strong>${esc(expTxt)}</strong></li>
+        <li><span>${esc(P.featHost||'Live link + Dashboard')}</span><strong>✓</strong></li>
+      </ul>
+      ${isCur?'':cta}
+    </article>`;
+  }).join('');
+
+  return `<div class="plans-grid">${cards}</div>`;
+}
+
+function renderDashPlansTab(store){
+  const L=T[state.lang];
+  const D=L.dash;
+  const P=L.plansUi||{};
+  const demo=isAnonymousSession(state.session);
+  const exportsList=(Array.isArray(state.dash.exports)?state.dash.exports:[]).filter(ex=>ex.store_id===store.id);
+  const msgHtml=state.dash.exportMsg?`<p class="banner" aria-live="polite">${esc(state.dash.exportMsg)}</p>`:'';
+  const errHtml=state.dash.exportErr?`<p class="err" aria-live="polite">${esc(state.dash.exportErr)}</p>`:'';
+
+  let exportPanel='';
+  if(demo){
+    exportPanel=`<div class="panel stack">
+      <h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(D.exportTitle)}</h2>
+      <p class="note">${esc(D.exportDemoBlocked)}</p>
+      <div><a class="btn sm" href="#register">${esc(L.demoBannerCta)}</a></div>
+    </div>`;
+  }else{
+    const ordersHtml=state.dash.exportsError
+      ?`<p class="err">${esc(state.dash.exportsError)}</p><button type="button" class="btn ghost sm" data-act="refreshExports">${esc(L.retryBtn)}</button>`
+      :(state.dash.exportsLoading&&state.dash.exports===null
+        ?`<p class="muted">${esc(L.loading)}</p>`
+        :(exportsList.length
+          ?`<ul class="list">${exportsList.map(ex=>{
+            const stLbl=(D.exportStatuses&&D.exportStatuses[ex.status])?D.exportStatuses[ex.status]:ex.status;
+            const stCls=ex.status==='paid'?'badge-ok':(ex.status==='rejected'?'badge-off':'');
+            const priceTxt=ex.is_free?(L.admin&&L.admin.freeLabel?L.admin.freeLabel:'0'):fmt(Number(ex.price)||0);
+            const proUsed=ex.status==='paid'&&ex.plan==='pro'&&Number(ex.download_count||0)>=1;
+            let action='';
+            if(ex.status==='pending'){
+              const payMsg=(D.exportPayWaMsg||'').replace('{store}',store.name).replace('{id}',String(ex.id).slice(0,8)).replace('{price}',priceTxt);
+              action=`<div class="row">
+                <a class="btn sm" href="${esc(safeUrl(waLink(payMsg)))}" target="_blank" rel="noopener noreferrer">${esc(D.exportPayWaBtn)}</a>
+                <button type="button" class="btn ghost sm" data-act="refreshExports">${esc(D.refreshStatusBtn)}</button>
+              </div>`;
+            }else if(ex.status==='paid'){
+              action=proUsed
+                ?`<span class="note">${esc(D.exportProUsedNote)}</span>`
+                :`<button type="button" class="btn sm" data-act="downloadExportZip" data-id="${esc(ex.id)}">${esc(D.downloadZipBtn)}</button>`;
+            }
+            return `<li>
+              <div class="stack" style="gap:4px">
+                <div><span class="badge-st ${stCls}">${esc(stLbl)}</span> • <strong>${esc(priceTxt)}</strong> • <code dir="ltr">#${esc(String(ex.id).slice(0,8))}</code></div>
+                <span class="note">${esc(String(ex.created_at||'').slice(0,10))}${Number(ex.download_count)>0?` • ${esc(D.downloadsLbl)}: ${Number(ex.download_count)}`:''}</span>
+              </div>
+              ${action}
+            </li>`;
+          }).join('')}</ul>`
+          :`<p class="muted">${esc(D.noExportOrders)}</p>`));
+
+    exportPanel=`<div class="panel stack">
+      <div class="dhead">
+        <div>
+          <h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(D.exportTitle)}</h2>
+          <p class="note" style="margin:4px 0 0">${esc(D.exportSub)}</p>
+        </div>
+        <button type="button" class="btn" data-act="requestExport" data-store="${esc(store.id)}">${esc(D.requestExportBtn)}</button>
+      </div>
+      ${msgHtml}${errHtml}
+      <div><h3 style="font-size:calc(16px * var(--fz));margin:0 0 8px">${esc(D.exportOrdersTitle)}</h3>${ordersHtml}</div>
+    </div>`;
+  }
+
+  return `<div class="stack">
+    ${exportPanel}
+    <div class="panel stack">
+      <h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'Plans')}</h2>
+      <p class="note" style="margin:0">${esc(P.sub||'')}</p>
+      ${renderPlansCardsHtml({showCurrent:true,loggedIn:!!state.session,demo})}
+    </div>
+  </div>`;
+}

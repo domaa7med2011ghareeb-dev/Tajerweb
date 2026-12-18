@@ -1,0 +1,5 @@
+.vercel
+tools/browser-tests/shots*/
+*.log
+*.tmp
+*.bak

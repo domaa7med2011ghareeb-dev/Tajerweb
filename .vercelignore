@@ -1,0 +1,11 @@
+supabase/
+docs/
+tools/
+.github/
+*.bak
+*.tmp
+*.log
+test-*.js
+verify-*.js
+PROJECT_STATE.md
+*.md

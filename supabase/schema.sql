@@ -1,0 +1,648 @@
+-- =====================================================================
+-- تاجر ويب: قاعدة البيانات (Supabase / PostgreSQL)
+-- شغّله مرة واحدة في Supabase: SQL Editor > New query > الصق > Run
+-- مخصص لمشروع جديد فاضي. لو شغلته مرتين هيدي أخطاء "already exists".
+-- ملاحظة مهمة: بعد schema.sql شغّل ملفات supabase/migrations بالترتيب: 001 ثم 002 ثم 003 ثم 004 ثم 004b ثم 005 ثم 006 ثم 007 ثم 008 ثم 009 ثم 010 ثم 011.
+-- =====================================================================
+
+-- ---------------------------------------------------------------
+-- 1) الجداول والفهارس
+-- ---------------------------------------------------------------
+
+-- بيانات المستخدمين (مرتبطة بحسابات Supabase Auth)
+create table public.profiles (
+  id         uuid primary key references auth.users(id) on delete cascade,
+  full_name  text,
+  phone      text,
+  role       text not null default 'merchant' check (role in ('merchant', 'admin')),
+  created_at timestamptz not null default now()
+);
+
+-- القوالب (id نصي زي المشروع الحالي: restaurant, clinic ...)
+create table public.templates (
+  id            text primary key,
+  name          text not null,
+  field         text,
+  preview_image text,
+  is_active     boolean not null default true
+);
+
+-- المتاجر
+create table public.stores (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null references public.profiles(id) on delete cascade,
+  name        text not null check (char_length(name) between 2 and 80),
+  slug        text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{2,39}$'),
+  template_id text references public.templates(id),
+  field       text,
+  phone       text,
+  whatsapp    text,
+  logo_url      text constraint stores_logo_url_chk check (logo_url is null or (char_length(logo_url) <= 500 and (logo_url ~* '^https://' or logo_url ~ '^images/[A-Za-z0-9._/-]+\.(jpe?g|png|webp|svg)$') and logo_url !~ '\.\.')),
+  description   text constraint stores_description_len_chk check (description is null or char_length(description) <= 300),
+  working_hours text constraint stores_working_hours_len_chk check (working_hours is null or char_length(working_hours) <= 120),
+  city          text constraint stores_city_len_chk check (city is null or char_length(city) <= 60),
+  instagram     text constraint stores_instagram_chk check (instagram is null or (instagram ~ '^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$' and instagram !~ '\.\.')),
+  facebook      text constraint stores_facebook_chk check (facebook is null or (facebook ~ '^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,48}[A-Za-z0-9_-])?$' and facebook !~ '\.\.')),
+  tiktok        text constraint stores_tiktok_chk check (tiktok is null or (tiktok ~ '^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$' and tiktok !~ '\.\.')),
+  plan        text not null default 'free' check (plan in ('free', 'pro')),
+  store_type  text not null default 'shop' check (store_type in ('shop', 'home_business')),
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+-- المنتجات
+create table public.products (
+  id          uuid primary key default gen_random_uuid(),
+  store_id    uuid not null references public.stores(id) on delete cascade,
+  name        text not null check (char_length(name) between 1 and 120),
+  description text,
+  image_url   text,
+  cost_price  numeric(12,2) not null default 0 check (cost_price >= 0),
+  sell_price  numeric(12,2) not null check (sell_price >= 0),
+  stock       integer not null default 0 check (stock >= 0),
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+-- الطلبات (بتتسجل عن طريق الدالة place_order بس)
+create table public.orders (
+  id             uuid primary key default gen_random_uuid(),
+  store_id       uuid not null references public.stores(id) on delete cascade,
+  customer_name  text not null,
+  customer_phone text not null,
+  address        text,
+  status         text not null default 'new' check (status in ('new', 'confirmed', 'delivered', 'cancelled')),
+  total          numeric(12,2) not null default 0 check (total >= 0),
+  created_at     timestamptz not null default now()
+);
+
+-- أصناف كل طلب (بنحفظ سعر البيع والتكلفة وقت الطلب)
+create table public.order_items (
+  id         uuid primary key default gen_random_uuid(),
+  order_id   uuid not null references public.orders(id) on delete cascade,
+  product_id uuid references public.products(id) on delete set null,
+  quantity   integer not null check (quantity > 0),
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  unit_cost  numeric(12,2) not null default 0 check (unit_cost >= 0)
+);
+
+-- المصاريف
+create table public.expenses (
+  id       uuid primary key default gen_random_uuid(),
+  store_id uuid not null references public.stores(id) on delete cascade,
+  title    text not null,
+  amount   numeric(12,2) not null check (amount >= 0),
+  category text,
+  date     date not null default current_date
+);
+
+-- مبيعات المحل نفسه (مش من الموقع)
+create table public.manual_sales (
+  id         uuid primary key default gen_random_uuid(),
+  store_id   uuid not null references public.stores(id) on delete cascade,
+  product_id uuid references public.products(id) on delete set null,
+  quantity   integer not null check (quantity > 0),
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  unit_cost  numeric(12,2) not null default 0 check (unit_cost >= 0),
+  date       date not null default current_date
+);
+
+-- فهارس لتسريع الاستعلامات
+create index on public.stores (owner_id);
+create index on public.products (store_id);
+create index on public.orders (store_id, created_at);
+create index on public.orders (store_id, customer_phone, created_at);
+create index orders_store_phone_digits_created_idx
+  on public.orders (store_id, (regexp_replace(customer_phone, '\D', '', 'g')), created_at);
+create index on public.order_items (order_id);
+create index on public.expenses (store_id, date);
+create index on public.manual_sales (store_id, date);
+
+-- ---------------------------------------------------------------
+-- 2) دوال مساعدة
+-- ---------------------------------------------------------------
+
+-- هل المستخدم الحالي أدمن؟
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+-- هل المستخدم الحالي صاحب المتجر ده؟
+create or replace function public.owns_store(sid uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.stores where id = sid and owner_id = auth.uid());
+$$;
+
+-- ---------------------------------------------------------------
+-- 3) Triggers
+-- ---------------------------------------------------------------
+
+-- أول ما مستخدم يسجل: نعمله صف في profiles (دايمًا merchant)
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (
+    new.id,
+    left(coalesce(
+      nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+      nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+      ''
+    ), 80)
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- التاجر ما يقدرش يغير الباقة أو يفعّل/يوقف متجره أو ينقل ملكيته.
+-- (auth.uid() بيبقى null لما نشغل من SQL Editor، فده مسموح لنا)
+create or replace function public.stores_guard()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    if tg_op = 'INSERT' then
+      new.plan := 'free';
+      new.is_active := true;
+      new.owner_id := auth.uid();
+    else
+      new.plan := old.plan;
+      new.is_active := old.is_active;
+      new.owner_id := old.owner_id;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger stores_guard_trg
+  before insert or update on public.stores
+  for each row execute function public.stores_guard();
+
+create or replace function public.enforce_store_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count int;
+begin
+  if TG_OP = 'UPDATE' and new.owner_id is not distinct from old.owner_id then
+    return new;
+  end if;
+
+  if public.is_admin() then
+    return new;
+  end if;
+
+  perform 1 from public.profiles where id = new.owner_id for update;
+
+  select count(*) into v_count
+  from public.stores
+  where owner_id = new.owner_id;
+
+  if v_count >= 3 then
+    raise exception 'الحد الأقصى 3 متاجر لكل حساب' using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_store_limit() from public;
+
+drop trigger if exists stores_limit_trg on public.stores;
+create trigger stores_limit_trg
+  before insert or update of owner_id on public.stores
+  for each row execute function public.enforce_store_limit();
+
+-- الباقة المجانية: 15 منتج بالكتير (مع قفل صف المتجر لمنع سباق التزامن، ومنع النقل بين المتاجر)
+create or replace function public.enforce_free_plan_limit()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_plan  text;
+  v_count integer;
+begin
+  if tg_op = 'UPDATE' and new.store_id = old.store_id then
+    return new;
+  end if;
+
+  select plan into v_plan from public.stores where id = new.store_id for update;
+  if v_plan = 'free' then
+    select count(*) into v_count from public.products where store_id = new.store_id;
+    if v_count >= 15 then
+      raise exception 'الباقة المجانية حدها 15 منتج. رقّي الباقة لإضافة المزيد.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger products_free_limit
+  before insert or update of store_id on public.products
+  for each row execute function public.enforce_free_plan_limit();
+
+-- إلغاء الطلب يرجّع المخزون، ومنع إعادة تفعيل طلب ملغي
+create or replace function public.orders_status_guard()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if old.status = 'cancelled' and new.status <> 'cancelled' then
+    raise exception 'لا يمكن إعادة تفعيل طلب ملغي';
+  end if;
+  if new.status = 'cancelled' and old.status <> 'cancelled' then
+    update public.products p
+       set stock = p.stock + oi.quantity
+      from public.order_items oi
+     where oi.order_id = new.id and oi.product_id = p.id;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger orders_status_guard_trg
+  before update of status on public.orders
+  for each row execute function public.orders_status_guard();
+
+-- المبيعات اليدوية: المنتج لازم يكون تابع لنفس المتجر
+create or replace function public.manual_sales_check()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if new.product_id is not null
+     and not exists (select 1 from public.products
+                      where id = new.product_id and store_id = new.store_id) then
+    raise exception 'المنتج لا يخص هذا المتجر';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger manual_sales_check_trg
+  before insert or update on public.manual_sales
+  for each row execute function public.manual_sales_check();
+
+-- ---------------------------------------------------------------
+-- 4) عرض المتاجر والمنتجات للزوار (من غير بيانات المالك أو سعر التكلفة)
+-- ---------------------------------------------------------------
+-- الزائر ما يشوفش owner_id أو plan أو cost_price، فبيقرا من الـ views دي بس.
+-- (بعد تشغيل 008_store_profile.sql بتتضاف أعمدة ملف المتجر إلى public_stores)
+create view public.public_stores as
+  select id, name, slug, template_id, field, phone, whatsapp, logo_url, store_type, created_at
+  from public.stores
+  where is_active;
+
+create view public.public_products as
+  select p.id, p.store_id, p.name, p.description, p.image_url, p.sell_price, p.stock
+  from public.products p
+  join public.stores s on s.id = p.store_id
+  where p.is_active and s.is_active;
+
+-- ---------------------------------------------------------------
+-- 5) الدوال (RPC): تسجيل الطلب والإحصائيات
+-- ---------------------------------------------------------------
+
+-- تسجيل الطلب (آمن): الأسعار والمخزون بيتجابوا من قاعدة البيانات، مع دمج المكرر وحد 5 طلبات/ساعة
+create or replace function public.place_order(
+  p_store_id uuid,
+  p_name     text,
+  p_phone    text,
+  p_address  text,
+  p_items    jsonb   -- مثال: [{"product_id":"...","quantity":2}]
+)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_order        uuid;
+  v_total        numeric(12,2) := 0;
+  v_phone        text := left(trim(coalesce(p_phone, '')), 20);
+  v_phone_digits text := regexp_replace(left(trim(coalesce(p_phone, '')), 20), '\D', '', 'g');
+  v_has_items    boolean := false;
+  r              record;
+  prod           record;
+begin
+  if not exists (select 1 from public.stores where id = p_store_id and is_active) then
+    raise exception 'المتجر غير متاح';
+  end if;
+
+  if p_items is null
+     or jsonb_typeof(p_items) <> 'array'
+     or jsonb_array_length(p_items) = 0
+     or jsonb_array_length(p_items) > 50 then
+    raise exception 'السلة فارغة أو كبيرة جدًا';
+  end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(p_items) e
+     where jsonb_typeof(e) <> 'object'
+  ) then
+    raise exception 'بيانات السلة غير صحيحة';
+  end if;
+
+  if char_length(trim(coalesce(p_name, ''))) < 2
+     or char_length(v_phone_digits) < 8 then
+    raise exception 'بيانات العميل ناقصة';
+  end if;
+
+  -- حماية من الإغراق: 5 طلبات في الساعة لنفس الرقم (بعد تطبيع الأرقام) في نفس المتجر
+  if (select count(*) from public.orders
+       where store_id = p_store_id
+         and regexp_replace(customer_phone, '\D', '', 'g') = v_phone_digits
+         and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'عدد الطلبات كبير، حاول بعد ساعة';
+  end if;
+
+  insert into public.orders (store_id, customer_name, customer_phone, address)
+  values (p_store_id, left(trim(p_name), 80), v_phone, left(trim(coalesce(p_address, '')), 300))
+  returning id into v_order;
+
+  begin
+    -- دمج نفس المنتج لو اتكرر، وترتيب ثابت لتفادي deadlock
+    for r in
+      select (e ->> 'product_id')::uuid as pid,
+             bool_or((e ->> 'quantity') is null) as has_null_qty,
+             min((e ->> 'quantity')::integer) as min_qty,
+             sum((e ->> 'quantity')::integer) as qty
+        from jsonb_array_elements(p_items) e
+       group by 1
+       order by 1
+    loop
+      v_has_items := true;
+
+      if r.pid is null then
+        raise exception 'بيانات السلة غير صحيحة';
+      end if;
+
+      if r.has_null_qty or r.min_qty < 1 or r.qty is null or r.qty < 1 or r.qty > 100 then
+        raise exception 'كمية غير صحيحة';
+      end if;
+
+      select id, sell_price, cost_price, is_active, stock
+        into prod
+        from public.products
+       where id = r.pid and store_id = p_store_id
+         for update;
+
+      if not found or not prod.is_active then
+        raise exception 'منتج غير متاح';
+      end if;
+
+      if prod.stock < r.qty then
+        raise exception 'الكمية المطلوبة غير متوفرة في المخزون';
+      end if;
+
+      update public.products set stock = stock - r.qty where id = prod.id;
+
+      insert into public.order_items (order_id, product_id, quantity, unit_price, unit_cost)
+      values (v_order, prod.id, r.qty, prod.sell_price, prod.cost_price);
+
+      v_total := v_total + r.qty * prod.sell_price;
+    end loop;
+  exception
+    when invalid_text_representation or numeric_value_out_of_range or invalid_parameter_value then
+      raise exception 'بيانات السلة غير صحيحة';
+  end;
+
+  if not v_has_items then
+    raise exception 'السلة فارغة أو كبيرة جدًا';
+  end if;
+
+  update public.orders set total = v_total where id = v_order;
+  return v_order;
+end;
+$$;
+
+revoke execute on function public.place_order(uuid, text, text, text, jsonb) from public;
+grant execute on function public.place_order(uuid, text, text, text, jsonb) to anon, authenticated;
+
+-- إحصائيات لوحة التاجر (دالة واحدة بدل عدة استعلامات)
+create or replace function public.store_stats(p_store_id uuid, p_from date, p_to date)
+returns jsonb
+language plpgsql stable security invoker set search_path = public
+as $$
+declare
+  v_online_rev numeric; v_online_cost numeric;
+  v_manual_rev numeric; v_manual_cost numeric;
+  v_expenses   numeric; v_orders integer; v_new integer;
+begin
+  if not (public.owns_store(p_store_id) or public.is_admin()) then
+    raise exception 'غير مصرح';
+  end if;
+  select coalesce(sum(oi.quantity * oi.unit_price), 0), coalesce(sum(oi.quantity * oi.unit_cost), 0)
+    into v_online_rev, v_online_cost
+    from public.order_items oi join public.orders o on o.id = oi.order_id
+   where o.store_id = p_store_id and o.status <> 'cancelled'
+     and o.created_at::date between p_from and p_to;
+
+  select coalesce(sum(quantity * unit_price), 0), coalesce(sum(quantity * unit_cost), 0)
+    into v_manual_rev, v_manual_cost
+    from public.manual_sales
+   where store_id = p_store_id and date between p_from and p_to;
+
+  select coalesce(sum(amount), 0) into v_expenses
+    from public.expenses where store_id = p_store_id and date between p_from and p_to;
+
+  select count(*), count(*) filter (where status = 'new') into v_orders, v_new
+    from public.orders
+   where store_id = p_store_id and created_at::date between p_from and p_to;
+
+  return jsonb_build_object(
+    'revenue',    v_online_rev + v_manual_rev,
+    'cost',       v_online_cost + v_manual_cost,
+    'expenses',   v_expenses,
+    'profit',     (v_online_rev + v_manual_rev) - (v_online_cost + v_manual_cost) - v_expenses,
+    'orders',     v_orders,
+    'new_orders', v_new
+  );
+end;
+$$;
+
+revoke execute on function public.store_stats(uuid, date, date) from public;
+grant execute on function public.store_stats(uuid, date, date) to authenticated;
+
+-- ---------------------------------------------------------------
+-- 6) الصلاحيات على مستوى الجداول (نقفل كل حاجة ونفتح اللي محتاجينه)
+-- ---------------------------------------------------------------
+revoke all on all tables in schema public from anon, authenticated;
+
+grant select on public.templates, public.public_stores, public.public_products to anon, authenticated;
+
+grant select on public.profiles, public.stores, public.products, public.orders, public.order_items,
+                public.expenses, public.manual_sales to authenticated;
+
+grant update (full_name, phone) on public.profiles to authenticated;
+grant insert, update, delete on public.stores, public.products,
+                                public.expenses, public.manual_sales to authenticated;
+grant insert, update, delete on public.templates to authenticated;  -- الأدمن بس (من الـ RLS)
+grant update (status) on public.orders to authenticated;
+
+-- ---------------------------------------------------------------
+-- 7) Row Level Security
+-- ---------------------------------------------------------------
+alter table public.profiles     enable row level security;
+alter table public.templates    enable row level security;
+alter table public.stores       enable row level security;
+alter table public.products     enable row level security;
+alter table public.orders       enable row level security;
+alter table public.order_items  enable row level security;
+alter table public.expenses     enable row level security;
+alter table public.manual_sales enable row level security;
+
+-- profiles
+create policy "profiles: read own or admin" on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy "profiles: update own or admin" on public.profiles
+  for update to authenticated
+  using (id = auth.uid() or public.is_admin())
+  with check (id = auth.uid() or public.is_admin());
+
+-- templates
+create policy "templates: public read active" on public.templates
+  for select to anon, authenticated using (is_active or public.is_admin());
+create policy "templates: admin write" on public.templates
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- stores (الحذف للأدمن فقط)
+create policy "stores: read active or own or admin" on public.stores
+  for select to anon, authenticated
+  using (is_active or owner_id = auth.uid() or public.is_admin());
+create policy "stores: insert own" on public.stores
+  for insert to authenticated with check (owner_id = auth.uid() or public.is_admin());
+create policy "stores: update own or admin" on public.stores
+  for update to authenticated
+  using (owner_id = auth.uid() or public.is_admin())
+  with check (owner_id = auth.uid() or public.is_admin());
+create policy "stores: delete admin only" on public.stores
+  for delete to authenticated using (public.is_admin());
+
+-- products (الجدول الأصلي: صاحب المتجر والأدمن بس. الزوار بيقروا من public_products)
+create policy "products: owner or admin all" on public.products
+  for all to authenticated
+  using (public.owns_store(store_id) or public.is_admin())
+  with check (public.owns_store(store_id) or public.is_admin());
+
+-- orders (الإدخال بالدالة place_order بس، مفيش policy للإدخال)
+create policy "orders: read owner or admin" on public.orders
+  for select to authenticated using (public.owns_store(store_id) or public.is_admin());
+create policy "orders: update owner or admin" on public.orders
+  for update to authenticated
+  using (public.owns_store(store_id) or public.is_admin())
+  with check (public.owns_store(store_id) or public.is_admin());
+
+-- order_items
+create policy "order_items: read owner or admin" on public.order_items
+  for select to authenticated using (
+    exists (
+      select 1 from public.orders o
+      where o.id = order_items.order_id
+        and (public.owns_store(o.store_id) or public.is_admin())
+    )
+  );
+
+-- expenses
+create policy "expenses: owner or admin all" on public.expenses
+  for all to authenticated
+  using (public.owns_store(store_id) or public.is_admin())
+  with check (public.owns_store(store_id) or public.is_admin());
+
+-- manual_sales
+create policy "manual_sales: owner or admin all" on public.manual_sales
+  for all to authenticated
+  using (public.owns_store(store_id) or public.is_admin())
+  with check (public.owns_store(store_id) or public.is_admin());
+
+-- ---------------------------------------------------------------
+-- 8) تخزين الصور (Storage)
+-- ---------------------------------------------------------------
+-- الصور في فولدر باسم id المتجر: product-images/<store_id>/<file>
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images', 'product-images', true, 2097152,
+        array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+create policy "images: read own or admin" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'product-images' and storage.objects.name !~ '\.\.' and (
+      public.is_admin() or exists (
+        select 1 from public.stores s
+        where s.id::text = (storage.foldername(storage.objects.name))[1] and s.owner_id = auth.uid()
+      )
+    )
+  );
+create policy "images: upload own or admin" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'product-images' and storage.objects.name !~ '\.\.' and (
+      public.is_admin() or exists (
+        select 1 from public.stores s
+        where s.id::text = (storage.foldername(storage.objects.name))[1] and s.owner_id = auth.uid()
+      )
+    )
+  );
+create policy "images: update own or admin" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'product-images' and storage.objects.name !~ '\.\.' and (
+      public.is_admin() or exists (
+        select 1 from public.stores s
+        where s.id::text = (storage.foldername(storage.objects.name))[1] and s.owner_id = auth.uid()
+      )
+    )
+  )
+  with check (
+    bucket_id = 'product-images' and storage.objects.name !~ '\.\.' and (
+      public.is_admin() or exists (
+        select 1 from public.stores s
+        where s.id::text = (storage.foldername(storage.objects.name))[1] and s.owner_id = auth.uid()
+      )
+    )
+  );
+create policy "images: delete own or admin" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'product-images' and storage.objects.name !~ '\.\.' and (
+      public.is_admin() or exists (
+        select 1 from public.stores s
+        where s.id::text = (storage.foldername(storage.objects.name))[1] and s.owner_id = auth.uid()
+      )
+    )
+  );
+
+-- ---------------------------------------------------------------
+-- 9) القوالب الحالية (نفس ids المشروع)
+-- ---------------------------------------------------------------
+insert into public.templates (id, name, field, preview_image) values
+  ('restaurant', 'مطعم',          'مطاعم وكافيهات', 'images/restaurant.jpg'),
+  ('clinic',     'عيادة',         'صحة',            'images/clinic.jpg'),
+  ('gym',        'جيم',           'رياضة',          'images/gym.jpg'),
+  ('salon',      'صالون',         'تجميل',          'images/salon.jpg'),
+  ('store',      'متجر',          'تجارة',          'images/store.jpg'),
+  ('agency',     'شركة / وكالة',  'خدمات',          'images/agency.jpg'),
+  ('portfolio',  'معرض أعمال',    'أعمال حرة',      'images/portfolio.jpg'),
+  ('realestate', 'عقارات',        'عقارات',         'images/realestate.jpg'),
+  ('education',  'تعليم',         'تعليم',          'images/education.jpg'),
+  ('carrental',  'تأجير سيارات',  'سيارات',         'images/carrental.jpg')
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------
+-- 10) بعد ما تسجل حسابك في الموقع، خليه أدمن (غيّر الإيميل واشغّل السطر ده لوحده)
+-- ---------------------------------------------------------------
+-- update public.profiles set role = 'admin'
+--  where id = (select id from auth.users where email = 'ضع-إيميلك-هنا');

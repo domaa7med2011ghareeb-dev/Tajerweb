@@ -1,0 +1,544 @@
+// إدارة المتاجر والصفحة العامة للمتجر والسلة وطلبات العملاء وقائمة القوالب
+const STORE_SLUG_RE=/^(?=.{3,40}$)[a-z0-9]+(-[a-z0-9]+)*$/;
+let templatesStarted=false;
+let templatesSeq=0;
+let myStoresSeq=0;
+let storeViewSeq=0;
+
+function getTemplatesList(){
+  return Array.isArray(state.templates)&&state.templates.length?state.templates:TPL;
+}
+
+function mapTemplateRows(rows){
+  if(!Array.isArray(rows)||!rows.length) return TPL.slice();
+  return rows.map(r=>{
+    const id=String(r&&r.id||'').trim();
+    if(!id) return null;
+    const base=TPL.find(x=>x.id===id);
+    return {
+      id,
+      name:r.name||'',
+      field:r.field||'',
+      preview_image:r.preview_image||'',
+      egp:base?base.egp:2500,
+      c1:base?base.c1:'#D8DDC6',
+      c2:base?base.c2:'#4E5E2A'
+    };
+  }).filter(Boolean);
+}
+
+async function loadTemplates(force){
+  if(templatesStarted&&!force) return;
+  templatesStarted=true;
+  if(!sb||!sb.from){
+    state.templates=TPL.slice();
+    return;
+  }
+  const seq=++templatesSeq;
+  try{
+    const {data,error}=await sb.from('templates').select('id,name,field,preview_image,is_active').eq('is_active',true);
+    if(seq!==templatesSeq) return;
+    const next=(!error&&Array.isArray(data)&&data.length)?mapTemplateRows(data):TPL.slice();
+    const prevIds=getTemplatesList().map(x=>x.id).join(',');
+    const nextIds=next.map(x=>x.id).join(',');
+    state.templates=next;
+    const h=location.hash.slice(1)||'home';
+    if(prevIds!==nextIds&&(h==='home'||h==='templates'||h==='how'||h==='dashboard')) render();
+  }catch(e){
+    if(seq===templatesSeq) state.templates=TPL.slice();
+  }
+}
+
+async function loadMyStores(force){
+  if(!state.authReady||!state.session||!state.session.user) return;
+  const uid=state.session.user.id;
+  if(!force&&state.myStoresUid===uid&&state.myStores!==null&&!state.myStoresLoading) return;
+  const seq=++myStoresSeq;
+  if(!sb||!sb.from){
+    state.myStoresLoading=false;
+    state.myStoresError=true;
+    return;
+  }
+  state.myStoresLoading=true;
+  state.myStoresError=false;
+  state.myStoresUid=uid;
+  try{
+    const {data,error}=await sb.from('stores')
+      .select('id,name,slug,template_id,store_type,phone,whatsapp,logo_url,description,working_hours,city,instagram,facebook,tiktok,is_active,created_at')
+      .eq('owner_id',uid)
+      .order('created_at',{ascending:true});
+    if(seq!==myStoresSeq) return;
+    if(!state.session||!state.session.user||state.session.user.id!==uid) return;
+    if(error){
+      state.myStoresError=true;
+      if(state.myStores===null) state.myStores=[];
+    }else{
+      state.myStores=Array.isArray(data)?data:[];
+      state.myStoresError=false;
+      if(state.myStores.length&&typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
+    }
+  }catch(e){
+    if(seq===myStoresSeq){
+      state.myStoresError=true;
+      if(state.myStores===null) state.myStores=[];
+    }
+  }finally{
+    if(seq===myStoresSeq){
+      state.myStoresLoading=false;
+      if((location.hash.slice(1)||'home')==='dashboard') render();
+    }
+  }
+}
+
+function storeErrMsg(err){
+  const L=T[state.lang];
+  const D=L.dash||{};
+  if(!err) return L.errStoreSave;
+  if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(err)) return D.errSessionExpired||L.errAuthGeneric;
+  const code=String(err.code||'').toLowerCase();
+  const msg=String(err.message||'').toLowerCase();
+  if(msg.includes('محجوز مؤقت')||code==='23505'||msg.includes('duplicate')||msg.includes('stores_slug_key')||msg.includes('unique')) return L.errSlugTaken;
+  if(msg.includes('محجوز')||msg.includes('reserved')) return D.errSlugReserved||L.errStoreSlug;
+  if(msg.includes('عدد الفحوصات كبير')) return L.errRateLimit||L.errStoreSave;
+  if(msg.includes('الحد الأقصى 3 متاجر')||msg.includes('stores_limit')) return L.errStoreLimit;
+  if(msg.includes('slug')) return L.errStoreSlug;
+  return L.errStoreSave;
+}
+
+let slugCheckTimer=null;
+let slugCheckSeq=0;
+let slugChangeBusy=false;
+
+function renderSlugStatus(statusId,availState,suggestion){
+  const el=document.getElementById(statusId||'slugStatus');
+  if(!el) return;
+  const D=T[state.lang].dash;
+  if(!availState){el.innerHTML='';el.hidden=true;return}
+  el.hidden=false;
+  if(availState==='reserved'){
+    el.innerHTML=`<span class="err">${esc(D.slugReserved)}</span>`;
+  }else if(availState==='available'){
+    el.innerHTML=`<span class="note">${esc(D.slugAvailable)}</span>`;
+  }else if(availState==='taken'){
+    const sugHtml=suggestion
+      ?` <span>${esc(D.slugSuggestionLbl)} <code dir="ltr">${esc(suggestion)}</code> <button type="button" class="btn ghost sm" data-act="useSlugSuggestion" data-target="${esc(statusId==='changeSlugStatus'?'change-slug':'create-store')}" data-slug="${esc(suggestion)}">${esc(D.useSuggestionBtn)}</button></span>`
+      :'';
+    el.innerHTML=`<span class="err">${esc(D.slugTaken)}</span>${sugHtml}`;
+  }
+}
+
+function setSlugSubmitDisabled(statusId,disabled){
+  if(typeof document==='undefined'||typeof document.querySelector!=='function') return;
+  const fk=statusId==='changeSlugStatus'?'change-slug':'create-store';
+  const form=document.querySelector(`form[data-form="${fk}"]`);
+  const btn=form&&form.querySelector&&form.querySelector('button[type="submit"]');
+  if(btn) btn.disabled=Boolean(disabled);
+}
+
+async function checkSlugAvailability(rawSlug,statusId){
+  const slug=String(rawSlug||'').trim().toLowerCase();
+  if(!STORE_SLUG_RE.test(slug)){renderSlugStatus(statusId,'','');return}
+  if(isReservedSlug(slug)){renderSlugStatus(statusId,'reserved','');return}
+  if(!sb||!sb.rpc||!state.session){renderSlugStatus(statusId,'','');return}
+  const seq=++slugCheckSeq;
+  setSlugSubmitDisabled(statusId,true);
+  try{
+    const {data,error}=await sb.rpc('slug_available',{p_slug:slug});
+    if(seq!==slugCheckSeq) return;
+    if(error){renderSlugStatus(statusId,'','');return}
+    if(data===true){
+      renderSlugStatus(statusId,'available','');
+      return;
+    }
+    let suggestion='';
+    const base=slug.replace(/-\d+$/,'');
+    for(let n=2;n<=5;n++){
+      const sfx='-'+n;
+      const cand=base.slice(0,40-sfx.length).replace(/-+$/,'')+sfx;
+      if(!STORE_SLUG_RE.test(cand)||isReservedSlug(cand)) continue;
+      const res=await sb.rpc('slug_available',{p_slug:cand});
+      if(seq!==slugCheckSeq) return;
+      if(!res.error&&res.data===true){suggestion=cand;break}
+    }
+    renderSlugStatus(statusId,'taken',suggestion);
+  }catch(e){
+    if(seq===slugCheckSeq) renderSlugStatus(statusId,'','');
+  }finally{
+    if(seq===slugCheckSeq) setSlugSubmitDisabled(statusId,false);
+  }
+}
+
+function scheduleSlugCheck(slug,statusId){
+  if(slugCheckTimer) clearTimeout(slugCheckTimer);
+  const s=String(slug||'').trim().toLowerCase();
+  if(!STORE_SLUG_RE.test(s)){renderSlugStatus(statusId,'','');return}
+  if(isReservedSlug(s)){renderSlugStatus(statusId,'reserved','');return}
+  slugCheckTimer=setTimeout(()=>{checkSlugAvailability(s,statusId)},400);
+}
+
+function handleStoreNameInput(input){
+  if(!input||state.slugManual) return;
+  const form=input.form;
+  const slugInput=form&&form.querySelector('input[name="slug"]');
+  if(!slugInput) return;
+  const gen=slugify(input.value);
+  slugInput.value=gen;
+  scheduleSlugCheck(gen,'slugStatus');
+}
+
+function handleStoreSlugInput(input,isCreate,evt){
+  if(!input) return;
+  if(evt&&evt.isComposing) return;
+  const raw=String(input.value||'');
+  const sel=typeof input.selectionStart==='number'?input.selectionStart:null;
+  let next=transliterateSlugRaw(raw);
+  if(evt&&evt.inputType&&String(evt.inputType).toLowerCase().includes('paste')){
+    next=next.replace(/-+$/g,'');
+  }
+  if(next!==raw){
+    const before=sel!==null?transliterateSlugRaw(raw.slice(0,sel)):'';
+    input.value=next;
+    if(sel!==null&&typeof input.setSelectionRange==='function'){
+      const pos=Math.min(next.length,before.length);
+      try{input.setSelectionRange(pos,pos)}catch(e){}
+    }
+  }
+  if(isCreate) state.slugManual=next.length>0;
+  scheduleSlugCheck(next,isCreate?'slugStatus':'changeSlugStatus');
+}
+
+function applySuggestedSlug(slug,targetForm){
+  const form=document.querySelector(`form[data-form="${targetForm}"]`);
+  const inp=form&&form.querySelector('input[name="slug"]');
+  if(!inp) return;
+  inp.value=slug;
+  if(targetForm==='create-store') state.slugManual=true;
+  checkSlugAvailability(slug,targetForm==='change-slug'?'changeSlugStatus':'slugStatus');
+}
+
+function copyTextFallback(text){
+  if(typeof document==='undefined'||!document.body||typeof document.createElement!=='function') return false;
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.contentEditable='true';
+  ta.readOnly=false;
+  ta.style.position='fixed';
+  ta.style.fontSize='16px';
+  ta.style.opacity='0';
+  document.body.appendChild(ta);
+  ta.select();
+  if(typeof ta.setSelectionRange==='function') ta.setSelectionRange(0,text.length);
+  let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+async function copyStoreUrl(slug,statusId){
+  const D=T[state.lang].dash;
+  const url=buildStoreUrl(slug);
+  let ok=false;
+  try{
+    if(typeof navigator!=='undefined'&&navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
+      await navigator.clipboard.writeText(url);
+      ok=true;
+    }
+  }catch(e){}
+  if(!ok) ok=copyTextFallback(url);
+  const el=document.getElementById(statusId||'copySlugMsg');
+  if(el){
+    el.className=ok?'note':'err';
+    el.textContent=ok?D.copiedLink:D.copyFailed;
+    el.hidden=false;
+  }
+  return ok;
+}
+
+async function shareStoreUrl(e,slug,storeName){
+  if(typeof navigator==='undefined'||typeof navigator.share!=='function') return false;
+  if(e&&typeof e.preventDefault==='function') e.preventDefault();
+  const url=buildStoreUrl(slug);
+  const D=T[state.lang].dash;
+  try{
+    await navigator.share({title:String(storeName||'').trim(),text:D.shareStoreText+' '+String(storeName||'').trim(),url});
+    return true;
+  }catch(err){
+    if(err&&err.name==='AbortError') return false;
+    return false;
+  }
+}
+
+async function handleChangeStoreSlug(f){
+  if(slugChangeBusy) return;
+  const L=T[state.lang];
+  const D=L.dash;
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  if(!store||!state.session||!state.session.user) return;
+  const storeId=store.id;
+  const slug=String(new FormData(f).get('slug')||'').trim().toLowerCase();
+  const btn=f.querySelector('button[type="submit"]');
+  state.dash.slugChangeErr='';
+  state.dash.slugChangeOk='';
+  showMsg('changeSlugErr','');
+
+  if(!STORE_SLUG_RE.test(slug)){showMsg('changeSlugErr',L.errStoreSlug);return}
+  if(isReservedSlug(slug)){showMsg('changeSlugErr',D.errSlugReserved);return}
+  if(slug===store.slug){showMsg('changeSlugErr',D.errSlugSame);return}
+  if(!sb||!sb.from){showMsg('changeSlugErr',L.errStoreSave);return}
+
+  slugChangeBusy=true;
+  setBtnLoading(btn,true);
+  try{
+    const {data,error}=await sb.from('stores')
+      .update({slug})
+      .eq('id',storeId)
+      .eq('owner_id',state.session.user.id)
+      .select('id,slug')
+      .single();
+    if(!getDashStore()||getDashStore().id!==storeId) return;
+    if(error){
+      if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      showMsg('changeSlugErr',storeErrMsg(error));
+      return;
+    }
+    if(data&&data.slug) store.slug=data.slug;
+    state.dash.slugEditOpen=false;
+    state.dash.slugChangeOk=D.slugChangedOk;
+    if(state.storeView&&state.storeView.store&&state.storeView.store.id===storeId) state.storeView=null;
+    render();
+  }catch(e){
+    if(getDashStore()&&getDashStore().id===storeId) showMsg('changeSlugErr',storeErrMsg(e));
+  }finally{
+    slugChangeBusy=false;
+    setBtnLoading(btn,false,D.saveSlugBtn);
+  }
+}
+
+async function handleCreateStore(f){
+  const L=T[state.lang];
+  const D=L.dash||{};
+  const d=new FormData(f);
+  const name=String(d.get('name')||'').trim();
+  const slug=String(d.get('slug')||'').trim().toLowerCase();
+  const store_type=String(d.get('store_type')||'shop').trim();
+  const template_id=String(d.get('template_id')||'').trim();
+  const phone=String(d.get('phone')||'').trim();
+  const whatsapp=String(d.get('whatsapp')||'').trim();
+  const btn=f.querySelector('button[type="submit"]');
+  showMsg('storeErr','');
+
+  if(!state.session||!state.session.user){location.hash='login';return}
+  if(name.length<2||name.length>80){showMsg('storeErr',L.errStoreName);return}
+  if(!STORE_SLUG_RE.test(slug)){showMsg('storeErr',L.errStoreSlug);return}
+  if(isReservedSlug(slug)){showMsg('storeErr',D.errSlugReserved||L.errStoreSlug);return}
+  if(store_type!=='shop'&&store_type!=='home_business'){showMsg('storeErr',L.errStoreSave);return}
+  if(!getTemplatesList().some(t=>t.id===template_id)){showMsg('storeErr',L.errStoreTemplate);return}
+  if(!validPhone(phone)||!validPhone(whatsapp)){showMsg('storeErr',L.errPhone);return}
+  if(!sb||!sb.from){showMsg('storeErr',L.errNoSb);return}
+
+  setBtnLoading(btn,true);
+  try{
+    const {data,error}=await sb.from('stores')
+      .insert({owner_id:state.session.user.id,name,slug,template_id,store_type,phone,whatsapp})
+      .select('id,name,slug,template_id,store_type,phone,whatsapp,logo_url,description,working_hours,city,instagram,facebook,tiktok,is_active,created_at')
+      .single();
+    if(error){
+      if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      showMsg('storeErr',storeErrMsg(error));return;
+    }
+    const list=Array.isArray(state.myStores)?state.myStores.slice():[];
+    if(data&&!list.some(s=>s.id===data.id)) list.push(data);
+    state.myStores=list;
+    state.myStoresUid=state.session.user.id;
+    state.myStoresError=false;
+    state.storeCreatedOk=true;
+    state.slugManual=false;
+    if(data&&typeof state.dash==='object') state.dash.storeId=data.id;
+    if(typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
+    render();
+  }catch(e){
+    showMsg('storeErr',storeErrMsg(e));
+  }finally{
+    setBtnLoading(btn,false,L.createStoreBtn);
+  }
+}
+
+function renderStoreIfHere(slug){
+  if((location.hash.slice(1)||'')==='store-'+slug) render();
+}
+
+function syncCartStore(storeId){
+  if(state.cart.length&&state.cart[0].store_id!==storeId) state.cart=[];
+  if(state.storeOrderLast&&state.storeOrderLast.store&&state.storeOrderLast.store.id!==storeId) state.storeOrderLast=null;
+}
+
+async function loadPublicStore(slug,force){
+  const clean=String(slug||'').trim();
+  if(!STORE_SLUG_RE.test(clean)){
+    storeViewSeq++;
+    state.storeView={slug:clean,store:null,products:[],loading:false,notFound:true,error:false};
+    return;
+  }
+  if(!force&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||state.storeView.store||state.storeView.notFound)) return;
+  const seq=++storeViewSeq;
+  if(!sb||!sb.from){
+    state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
+    return;
+  }
+  state.storeView={slug:clean,store:null,products:[],loading:true,notFound:false,error:false};
+  try{
+    const {data:storeData,error:storeErr}=await sb.from('public_stores')
+      .select('id,name,slug,template_id,field,phone,whatsapp,logo_url,store_type,created_at,description,working_hours,city,instagram,facebook,tiktok')
+      .eq('slug',clean)
+      .maybeSingle();
+    if(seq!==storeViewSeq) return;
+    if(storeErr){
+      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
+      renderStoreIfHere(clean);
+      return;
+    }
+    if(!storeData){
+      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:true,error:false};
+      state.storeOrderLast=null;
+      renderStoreIfHere(clean);
+      return;
+    }
+    const {data:prodData,error:prodErr}=await sb.from('public_products')
+      .select('id,store_id,name,description,image_url,sell_price,stock')
+      .eq('store_id',storeData.id)
+      .order('name',{ascending:true});
+    if(seq!==storeViewSeq) return;
+    if(prodErr){
+      state.storeView={slug:clean,store:storeData,products:[],loading:false,notFound:false,error:true};
+      renderStoreIfHere(clean);
+      return;
+    }
+    syncCartStore(storeData.id);
+    state.storeView={slug:clean,store:storeData,products:Array.isArray(prodData)?prodData:[],loading:false,notFound:false,error:false};
+    renderStoreIfHere(clean);
+  }catch(e){
+    if(seq===storeViewSeq){
+      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
+      renderStoreIfHere(clean);
+    }
+  }
+}
+
+function cartAdd(prodId){
+  const sv=state.storeView;
+  if(!sv||!sv.store||!Array.isArray(sv.products)) return;
+  const p=sv.products.find(x=>String(x.id)===String(prodId));
+  if(!p||Number(p.stock)<=0) return;
+  syncCartStore(sv.store.id);
+  const max=Number(p.stock);
+  const existing=state.cart.find(x=>String(x.id)===String(p.id));
+  if(existing){
+    if(existing.qty<max) existing.qty++;
+  }else{
+    state.cart.push({id:p.id,store_id:sv.store.id,name:p.name,sell_price:Number(p.sell_price),stock:max,qty:1});
+  }
+  state.storeOrderLast=null;
+  render();
+}
+
+function cartInc(prodId){
+  const it=state.cart.find(x=>String(x.id)===String(prodId));
+  if(!it) return;
+  const sv=state.storeView;
+  const prod=sv&&Array.isArray(sv.products)?sv.products.find(x=>String(x.id)===String(prodId)):null;
+  const max=prod?Number(prod.stock):Number(it.stock);
+  if(it.qty<max){it.qty++;render()}
+}
+
+function cartDec(prodId){
+  const idx=state.cart.findIndex(x=>String(x.id)===String(prodId));
+  if(idx<0) return;
+  if(state.cart[idx].qty>1) state.cart[idx].qty--;
+  else state.cart.splice(idx,1);
+  render();
+}
+
+function cartDel(prodId){
+  state.cart=state.cart.filter(x=>String(x.id)!==String(prodId));
+  render();
+}
+
+function cartTotal(items){
+  return (items||[]).reduce((sum,it)=>sum+Number(it.sell_price)*Number(it.qty),0);
+}
+
+function placeOrderErrMsg(err){
+  const L=T[state.lang];
+  const msg=String(err&&err.message||'').toLowerCase();
+  if(msg.includes('غير متوفرة في المخزون')||msg.includes('منتج غير متاح')||msg.includes('stock')) return L.errOutOfStock;
+  if(msg.includes('عدد الطلبات كبير')||msg.includes('rate')) return L.errOrderRate;
+  if(msg.includes('المتجر غير متاح')) return L.storeNotFound;
+  return L.errOrderFailed;
+}
+
+function storeWaUrl(store,order){
+  const L=T[state.lang];
+  const digits=String((store&&(store.whatsapp||store.phone))||'').replace(/\D/g,'');
+  if(digits.length<8) return '';
+  const itemsText=(order.items||[]).map(it=>`- ${it.name} x${it.qty} (${fmt(Number(it.sell_price)*Number(it.qty))})`).join('\n');
+  const lines=[
+    `${L.waStoreGreeting} ${store.name}`,
+    order.orderId?`${L.orderNumLbl}: ${order.orderId}`:'',
+    `${L.custName}: ${order.customer_name}`,
+    `${L.waAddress}: ${order.address}`,
+    `${L.waOrderItems}:\n${itemsText}`,
+    `${L.cartTotal}: ${fmt(order.total)}`
+  ].filter(Boolean).join('\n');
+  return safeUrl('https://wa.me/'+digits+'?text='+encodeURIComponent(lines));
+}
+
+async function handlePlaceStoreOrder(f){
+  const L=T[state.lang];
+  const sv=state.storeView;
+  const store=sv&&sv.store;
+  const d=new FormData(f);
+  const name=String(d.get('customer_name')||'').trim();
+  const phone=String(d.get('customer_phone')||'').trim();
+  const address=String(d.get('address')||'').trim();
+  const btn=f.querySelector('button[type="submit"]');
+  showMsg('storeOrderErr','');
+
+  if(!store){showMsg('storeOrderErr',L.storeNotFound);return}
+  if(!state.cart.length){showMsg('storeOrderErr',L.errCartEmpty);return}
+  if(name.length<2||name.length>100){showMsg('storeOrderErr',L.errName);return}
+  if(!validPhone(phone)){showMsg('storeOrderErr',L.errPhone);return}
+  if(address.length<5||address.length>300){showMsg('storeOrderErr',L.errAddress);return}
+  if(!sb||!sb.rpc){showMsg('storeOrderErr',L.errOrderFailed);return}
+
+  const snapshot=state.cart.map(it=>({...it}));
+  const p_items=snapshot.map(it=>({product_id:it.id,quantity:it.qty}));
+  setBtnLoading(btn,true);
+  try{
+    const {data,error}=await sb.rpc('place_order',{
+      p_store_id:store.id,
+      p_name:name,
+      p_phone:phone,
+      p_address:address,
+      p_items
+    });
+    if(error){showMsg('storeOrderErr',placeOrderErrMsg(error));return}
+    snapshot.forEach(it=>{
+      const p=sv.products.find(x=>String(x.id)===String(it.id));
+      if(p) p.stock=Math.max(0,Number(p.stock)-Number(it.qty));
+    });
+    state.storeOrderLast={
+      orderId:data||'',
+      store,
+      customer_name:name,
+      address,
+      items:snapshot,
+      total:cartTotal(snapshot)
+    };
+    state.cart=[];
+    render();
+  }catch(e){
+    showMsg('storeOrderErr',placeOrderErrMsg(e));
+  }finally{
+    setBtnLoading(btn,false,L.placeOrderBtn);
+  }
+}
