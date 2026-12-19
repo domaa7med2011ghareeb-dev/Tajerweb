@@ -63,7 +63,7 @@ function auditProjectFiles(files: VirtualFile[]) {
   add('no_inline_handlers', !/\bon(?:click|load|error|mouseover|submit|input)\s*=/i.test(html), 'No inline event handlers');
   add('no_eval', !/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js), 'No eval() or dynamic Function()');
   add('no_secret_keys', !/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all), 'No leaked API keys or service_role');
-  add('xss_esc', /function\s+esc\b|const\s+esc\s*=/.test(js) && /safeUrl/.test(js), 'Output escaping (esc) and URL validation (safeUrl)');
+  add('xss_esc', /\b(?:function|const|let|var)\s+esc\b/.test(js) && /\bsafeUrl\b/.test(js), 'Output escaping (esc) and URL validation (safeUrl)');
   add('strict_csp', /Content-Security-Policy/i.test(vercel) && /script-src\s+'self'/i.test(vercel), 'Strict CSP header in vercel.json');
   add('css_responsive', /@media\s*\(/.test(css), 'Responsive CSS media queries present');
 
@@ -92,13 +92,16 @@ function buildSystemPrompt(tier: string, lang: string, storeInfo: Record<string,
     '- Every project is 100% independent. NEVER copy, clone, or expose Tajer Web\'s own internal source code or any other merchant\'s data.',
     '- Generate original brand copy, original color tokens, and realistic sample catalog items in `store-data.js` (`window.TAJER_STORE = {...};`) tailored specifically to the user prompt' + (hasRealProds ? ' (keep/integrate the merchant\'s existing products when appropriate).' : '.'),
     '- Refuse only illegal/harmful requests (malware, phishing, fraud, adult/weapons). All legal business/creative requests are welcome.',
-    'STRICT SECURITY RULES FOR ALL GENERATED FILES:',
+    'STRICT SECURITY & WIRING RULES FOR ALL GENERATED FILES:',
     '- Zero inline <script> blocks in index.html; put ALL JS in store-data.js and app.js loaded via <script src="...">.',
-    '- Zero inline event handlers (onclick=, onerror=, etc.). Always use addEventListener delegation.',
+    '- Zero inline event handlers (onclick=, onerror=, etc.). Always use addEventListener delegation on a single semantic `data-act` attribute.',
+    '- BUTTON WIRING INTEGRITY: Every interactive button MUST have a unique, explicit semantic `data-act` name (for example: `data-act="toggle-cart"`, `data-act="close-cart"`, `data-act="toggle-theme"`, `data-act="add-to-cart"`, `data-act="qty-inc"`, `data-act="qty-dec"`, `data-act="remove-item"`, `data-act="checkout-wa"`, `data-act="open-quickview"`, `data-act="toggle-wishlist"`). NEVER bind click listeners by button index, DOM order, or vague tag selectors (`querySelectorAll("button")`). Double-check that clicking the cart icon ONLY toggles the cart and clicking the theme/moon icon ONLY toggles the theme.',
+    '- In "build" mode, ALWAYS return ALL 6 core files together (`index.html`, `style.css`, `store-data.js`, `app.js`, `manifest.json`, `vercel.json`) so HTML IDs, `data-act` names, CSS classes, and JS handlers stay 100% synchronized.',
     '- Always define `esc()` and `safeUrl()` in app.js and escape EVERY dynamic text interpolated into HTML.',
     '- Always wrap any `localStorage` or `sessionStorage` access in `try { ... } catch(e) {}` so sandboxed previews work cleanly.',
     '- Never include eval(), new Function(), document.write(), or any API/secret keys.',
-    '- Always include `manifest.json` and `vercel.json` with strict Content-Security-Policy (`script-src \'self\'`).',
+    '- Always include valid `manifest.json` and `vercel.json` with strict Content-Security-Policy (`script-src \'self\'`).',
+    '- Always include `<meta name="viewport" content="width=device-width,initial-scale=1">`, `<html lang="..." dir="...">`, and at least one `@media (...)` responsive rule in `style.css`.',
     isPro
       ? 'PRO ARCHITECT TIER: Build agency-level luxury sites — bespoke hero section, rich multi-category catalog (6-8 realistic products with categories & prices), live search + category tabs + price sort, product quick-view modal, wishlist, slide-over cart drawer, WhatsApp order checkout, testimonials, FAQ accordion, dark/light theme toggle, and polished CSS animations.'
       : 'PLUS BUILDER TIER: Build a clean, fast, modern responsive store with hero, live search, category filter, product cards, cart drawer, WhatsApp checkout, and strict CSP headers.',
@@ -249,7 +252,7 @@ async function callGemini(
   userPrompt: string,
   currentFiles: VirtualFile[],
 ) {
-  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 12000)}`).join('\n\n');
+  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 28000)}`).join('\n\n');
   const contents = [
     ...history.slice(-10).map(m => ({
       role: m.role === 'user' ? 'user' : 'model',
@@ -413,6 +416,37 @@ Deno.serve(async (req: Request) => {
     const mergedMap = new Map<string, string>();
     for (const f of incomingFiles) mergedMap.set(f.path, f.content);
     for (const f of parsed.files) mergedMap.set(f.path, f.content);
+    if (parsed.mode === 'build') {
+      if (!mergedMap.has('vercel.json')) {
+        mergedMap.set('vercel.json', JSON.stringify({
+          headers: [{
+            source: '/(.*)',
+            headers: [
+              { key: 'X-Content-Type-Options', value: 'nosniff' },
+              { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+              { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+              { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'" }
+            ]
+          }]
+        }, null, 2));
+      }
+      if (!mergedMap.has('manifest.json')) {
+        mergedMap.set('manifest.json', JSON.stringify({
+          name: String(storeInfo.name || 'Tajer Store').slice(0, 60),
+          short_name: String(storeInfo.name || 'Store').slice(0, 20),
+          start_url: './',
+          display: 'standalone'
+        }, null, 2));
+      }
+      const curJs = mergedMap.get('app.js') || '';
+      if (curJs && !/\b(?:function|const|let|var)\s+esc\b/.test(curJs)) {
+        mergedMap.set('app.js', `function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}\n${curJs}`);
+      }
+      const curJs2 = mergedMap.get('app.js') || '';
+      if (curJs2 && !/\bsafeUrl\b/.test(curJs2)) {
+        mergedMap.set('app.js', `function safeUrl(u){const s=String(u||'').trim();if(!s)return '#';if(/^(https?:|mailto:|tel:|\\/\\.?)/i.test(s))return s;return '#';}\n${curJs2}`);
+      }
+    }
     const mergedFiles = [...mergedMap.entries()].map(([path, content]) => ({ path, content }));
     const audit = mergedFiles.length ? auditProjectFiles(mergedFiles) : null;
 

@@ -1,9 +1,12 @@
 (function(){
   let blobUrl='';
   let scriptEl=null;
+  let renderedOnce=false;
 
   function applyPreview(payload){
     if(!payload||typeof payload!=='object') return;
+    if(renderedOnce) return;
+    renderedOnce=true;
     const htmlEl=document.documentElement;
     if(payload.lang) htmlEl.setAttribute('lang', String(payload.lang).slice(0,12));
     if(payload.dir) htmlEl.setAttribute('dir', payload.dir==='ltr'?'ltr':'rtl');

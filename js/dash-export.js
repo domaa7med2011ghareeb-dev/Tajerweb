@@ -30,9 +30,11 @@ async function loadPlans(force){
       .order('sort_order',{ascending:true});
     if(seq!==plansSeq) return;
     if(!error&&Array.isArray(data)&&data.length){
+      const prev=JSON.stringify(getPlansList());
       state.plans=data;
+      const next=JSON.stringify(data);
       const h=location.hash.slice(1)||'home';
-      if(h==='home'||h==='dashboard') render();
+      if(prev!==next&&(h==='home'||h==='dashboard')) render();
     }else if(!state.plans){
       state.plans=FALLBACK_PLANS.slice();
     }

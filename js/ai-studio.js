@@ -42,7 +42,7 @@ function runAiSecurityAudit(files){
     {id:'no_inline_handlers',ok:!/\bon(?:click|load|error|mouseover|submit|input)\s*=/i.test(html)},
     {id:'no_eval',ok:!/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js)},
     {id:'no_secret_keys',ok:!/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all)},
-    {id:'xss_esc',ok:/\besc\b/.test(js)&&/\bsafeUrl\b/.test(js)},
+    {id:'xss_esc',ok:/\b(?:function|const|let|var)\s+esc\b/.test(js)&&/\bsafeUrl\b/.test(js)},
     {id:'strict_csp',ok:/Content-Security-Policy/i.test(vercel)&&/script-src\s+'self'/i.test(vercel)},
     {id:'css_responsive',ok:/@media\s*\(/.test(css)},
     {id:'valid_json',ok:arr.filter(f=>f.path.endsWith('.json')).every(f=>{try{JSON.parse(f.content);return true}catch(e){return false}})}
@@ -133,6 +133,7 @@ async function loadAiStudioState(force){
   const wSeq=++aiWsSeq;
   state.ai.loading=true;
   try{
+    const prevSig=JSON.stringify({q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
     const qRes=await sb.rpc('ai_quota_status');
     if(qSeq===aiQuotaSeq&&!qRes.error&&qRes.data){
       state.ai.quota=qRes.data;
@@ -153,13 +154,16 @@ async function loadAiStudioState(force){
       }
       state.ai.loadedForStore=storeId;
     }
+    const nextSig=JSON.stringify({q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
+    state.ai.__changed=prevSig!==nextSig;
   }catch(e){
     if(!state.ai.files.length) state.ai.files=getAiSafeFiles(store);
     state.ai.audit=runAiSecurityAudit(state.ai.files);
+    state.ai.__changed=true;
   }finally{
     if(qSeq===aiQuotaSeq){
       state.ai.loading=false;
-      if(typeof renderDashIfHere==='function') renderDashIfHere();
+      if(state.ai.__changed&&typeof renderDashIfHere==='function') renderDashIfHere();
     }
   }
 }
@@ -296,6 +300,9 @@ async function handleAiPromptSubmit(f){
       if(Array.isArray(resData.files)&&resData.files.length){
         state.ai.files=resData.files;
         state.ai.audit=resData.audit||runAiSecurityAudit(resData.files);
+        state.ai.standalonePreview=state.ai.projectId
+          ?{id:state.ai.projectId,title:(store&&store.name)||'AI Store',files:resData.files}
+          :null;
       }
       if(resData.quota) state.ai.quota=resData.quota;
       state.ai.planSteps=Array.isArray(resData.plan_steps)?resData.plan_steps:[];
@@ -363,6 +370,7 @@ async function handleAiResetProject(btn){
       await sb.rpc('reset_ai_workspace',{p_store_id:store?store.id:null});
     }
     state.ai.projectId='';
+    state.ai.standalonePreview=null;
     state.ai.messages=[];
     state.ai.planSteps=[];
     state.ai.files=getAiSafeFiles(store);
@@ -379,23 +387,38 @@ async function handleAiResetProject(btn){
 async function loadStandaloneAiPreview(projId){
   if(!state.ai) state.ai=createEmptyAiState();
   if(!projId||!sb||!sb.rpc) return;
-  if(state.ai.standalonePreview&&state.ai.standalonePreview.id===projId) return;
   if(state.ai.standaloneLoading) return;
+  // إذا كان المشروع مفتوحًا في الجلسة الحالية، اعرض أحدث نسخة فورًا ثم حدّث من الخادم بدون انتظار
+  if(state.ai.projectId===projId&&Array.isArray(state.ai.files)&&state.ai.files.length){
+    const store=typeof getDashStore==='function'?getDashStore():null;
+    state.ai.standalonePreview={id:projId,title:(store&&store.name)||'AI Store',files:state.ai.files};
+  }
   state.ai.standaloneLoading=true;
   state.ai.standaloneError='';
+  const hadPreview=!!(state.ai.standalonePreview&&state.ai.standalonePreview.id===projId);
+  const prevSig=hadPreview?JSON.stringify(state.ai.standalonePreview.files):'';
+  let needRender=!hadPreview;
   try{
     const {data,error}=await sb.rpc('get_ai_preview',{p_project_id:projId});
     if(error||!data||!Array.isArray(data.files)||!data.files.length){
-      state.ai.standaloneError=T[state.lang].ai.previewNotFound;
-      state.ai.standalonePreview=null;
+      if(!hadPreview){
+        state.ai.standaloneError=T[state.lang].ai.previewNotFound;
+        state.ai.standalonePreview=null;
+        needRender=true;
+      }
     }else{
+      const nextSig=JSON.stringify(data.files);
       state.ai.standalonePreview=Object.assign({files:data.files},data.project||{id:projId});
+      needRender=!hadPreview||nextSig!==prevSig;
     }
   }catch(e){
-    state.ai.standaloneError=T[state.lang].ai.previewNotFound;
+    if(!hadPreview){
+      state.ai.standaloneError=T[state.lang].ai.previewNotFound;
+      needRender=true;
+    }
   }finally{
     state.ai.standaloneLoading=false;
-    render();
+    if(needRender&&(location.hash.slice(1)||'')==='preview-'+projId) render();
   }
 }
 

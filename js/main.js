@@ -383,9 +383,13 @@ document.addEventListener('click',e=>{
   else if(a==='aiQuickPrompt'){
     if(!state.ai) state.ai=createEmptyAiState();
     state.ai.draftPrompt=String(el.dataset.prompt||'');
-    render();
     const ta=document.querySelector('form[data-form="ai-prompt"] textarea[name="prompt"]');
-    if(ta&&typeof ta.focus==='function') ta.focus();
+    if(ta){
+      ta.value=state.ai.draftPrompt;
+      if(typeof ta.focus==='function') ta.focus();
+    }else{
+      render();
+    }
   }
   else if(a==='aiSelectFile'){
     if(!state.ai) state.ai=createEmptyAiState();
@@ -410,7 +414,13 @@ document.addEventListener('click',e=>{
   else if(a==='aiToggleDevice'){
     if(!state.ai) state.ai=createEmptyAiState();
     state.ai.previewDevice=state.ai.previewDevice==='mobile'?'desktop':'mobile';
-    render();
+    const frame=document.querySelector('.ai-preview-wrap iframe.ai-preview');
+    if(frame){
+      frame.classList.toggle('ai-preview-mob',state.ai.previewDevice==='mobile');
+      el.textContent=state.ai.previewDevice==='mobile'?T[state.lang].ai.deviceDesktop:T[state.lang].ai.deviceMobile;
+    }else{
+      render();
+    }
   }
   else if(a==='dashPeriod') setDashPeriod(el.dataset.period);
   else if(a==='dashReloadStats'){loadDashSummary(true);if(typeof loadDashAnalytics==='function')loadDashAnalytics(true);render()}
@@ -624,7 +634,18 @@ document.addEventListener('change',e=>{
   else if(k==='cur'){state.cur=e.target.value;savePrefs();render()}
   else if(k==='sound'){state.sound=e.target.checked;savePrefs()}
 });
-window.addEventListener('hashchange',()=>{state.mobNavOpen=false;render();try{window.scrollTo({top:0,left:0,behavior:'instant'})}catch(e){window.scrollTo(0,0)}lastHeaderScrollY=0;resetSmartHeader();trackRoute()});
+let lastNormalizedRoute=location.hash.slice(1)||'home';
+window.addEventListener('hashchange',()=>{
+  const nextRoute=location.hash.slice(1)||'home';
+  if(nextRoute===lastNormalizedRoute&&!state.mobNavOpen) return;
+  lastNormalizedRoute=nextRoute;
+  state.mobNavOpen=false;
+  render();
+  try{window.scrollTo({top:0,left:0,behavior:'instant'})}catch(e){window.scrollTo(0,0)}
+  lastHeaderScrollY=0;
+  resetSmartHeader();
+  trackRoute();
+});
 render();
 trackRoute();
 initSmartHeader();

@@ -361,7 +361,17 @@ async function handleVerifyOtp(f){
 
   setBtnLoading(btn,true);
   try{
-    const {data,error}=await withTimeout(sb.auth.verifyOtp({email,token,type:'signup'}),15000,'otp timeout');
+    let {data,error}=await withTimeout(sb.auth.verifyOtp({email,token,type:'signup'}),15000,'otp timeout');
+    if(error){
+      const code=String(error.code||'').toLowerCase();
+      const msg=String(error.message||'').toLowerCase();
+      if(code==='otp_expired'||code==='otp_disabled'||msg.includes('expired')||msg.includes('invalid')||msg.includes('token')){
+        // بعض إعدادات قوالب البريد في Supabase تُصدر الرمز من نوع email بدل signup
+        const retry=await withTimeout(sb.auth.verifyOtp({email,token,type:'email'}),15000,'otp timeout');
+        data=retry.data;
+        error=retry.error;
+      }
+    }
     if(error){
       const code=String(error.code||'').toLowerCase();
       const msg=String(error.message||'').toLowerCase();

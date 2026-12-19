@@ -144,7 +144,7 @@ function header(){const L=T[state.lang];
 const mobOpen=!!state.mobNavOpen;
 return `<header class="top" aria-label="${esc(L.brand)}">
   <div class="dock-shell">
-    <a class="dock-brand" href="#" aria-label="${esc(L.brand)}">
+    <a class="dock-brand" href="#home" aria-label="${esc(L.brand)}">
       <img class="dock-brand-img" src="images/brand-logo.jpg" alt="" width="34" height="34">
       <span class="dock-brand-txt">${esc(L.brand)}</span>
     </a>
