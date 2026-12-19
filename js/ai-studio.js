@@ -52,21 +52,54 @@ function runAiSecurityAudit(files){
   return {score,passed,total:checks.length,checks};
 }
 
-function buildAiPreviewSrcDoc(files){
+let latestAiPreviewPayload=null;
+
+function buildAiPreviewPayload(files){
   const byPath=new Map((files||[]).map(f=>[f.path,String(f.content||'')]));
   const rawHtml=byPath.get('index.html')||'';
   const rawCss=(byPath.get('style.css')||'').replace(/<\/style/gi,'');
-  const rawData=(byPath.get('store-data.js')||'').replace(/<\/script/gi,'<\\/script');
-  const rawApp=(byPath.get('app.js')||'').replace(/<\/script/gi,'<\\/script');
+  const rawData=byPath.get('store-data.js')||'';
+  const rawApp=byPath.get('app.js')||'';
 
   const bodyMatch=rawHtml.match(/<body([^>]*)>([\s\S]*?)<\/body>/i);
   const bodyAttrs=bodyMatch?bodyMatch[1]:'';
+  const classMatch=bodyAttrs.match(/class=["']([^"']*)["']/i);
+  const bodyClass=classMatch?classMatch[1]:'';
   const rawBody=bodyMatch?bodyMatch[2]:'<div id="storeApp"></div>';
   const cleanBody=rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
   const htmlMatch=rawHtml.match(/<html([^>]*)>/i);
-  const htmlAttrs=htmlMatch?htmlMatch[1]:` lang="${esc(state.lang||'ar')}" dir="${DIR[state.lang]||'rtl'}"`;
+  const htmlAttrs=htmlMatch?htmlMatch[1]:'';
+  const langMatch=htmlAttrs.match(/lang=["']([^"']*)["']/i);
+  const dirMatch=htmlAttrs.match(/dir=["']([^"']*)["']/i);
 
-  return `<!doctype html><html${htmlAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:;"><style>${rawCss}</style></head><body${bodyAttrs}>${cleanBody}<script>${rawData}\n${rawApp}</script></body></html>`;
+  return {
+    lang:langMatch?langMatch[1]:(state.lang||'ar'),
+    dir:dirMatch?dirMatch[1]:(DIR[state.lang]||'rtl'),
+    bodyClass,
+    bodyHtml:cleanBody,
+    css:rawCss,
+    js:[rawData,rawApp].filter(Boolean).join('\n')
+  };
+}
+
+function pushAiPreviewToFrame(iframe, payload){
+  if(!iframe||!iframe.contentWindow||!payload) return;
+  try{
+    iframe.contentWindow.postMessage({ type:'TW_AI_PREVIEW_RENDER', payload }, '*');
+  }catch(_){}
+}
+
+if(typeof window!=='undefined'&&!window.__twAiPreviewMsgBound){
+  window.__twAiPreviewMsgBound=true;
+  window.addEventListener('message', function(e){
+    if(!e.data||e.data.type!=='TW_AI_PREVIEW_READY'||!latestAiPreviewPayload) return;
+    const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+    for(const f of frames){
+      if(f.contentWindow===e.source){
+        pushAiPreviewToFrame(f, latestAiPreviewPayload);
+      }
+    }
+  });
 }
 
 async function loadAiStudioState(force){
@@ -378,6 +411,7 @@ function vAiStandalonePreview(projId){
   if(!pv){
     return `<section class="narrow"><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
   }
+  latestAiPreviewPayload=buildAiPreviewPayload(pv.files);
   return `<section class="dash-wrap stack">
     <div class="panel dhead">
       <div>
@@ -389,7 +423,7 @@ function vAiStandalonePreview(projId){
         <button type="button" class="btn sm" data-act="aiDirectExport">${esc(A.exportPaidBtn)}</button>
       </div>
     </div>
-    <iframe class="ai-preview ai-preview-full" sandbox="allow-scripts" title="${esc(pv.title||A.previewTab)}" srcdoc="${esc(buildAiPreviewSrcDoc(pv.files))}"></iframe>
+    <iframe class="ai-preview ai-preview-full" data-ai-preview="1" sandbox="allow-scripts" title="${esc(pv.title||A.previewTab)}" src="/ai-preview.html"></iframe>
   </section>`;
 }
 
@@ -459,9 +493,10 @@ function renderAiStudioTab(store){
   const fileTreeHtml=files.map(f=>`<button type="button" class="ai-file-btn${f.path===activePath?' on':''}" data-act="aiSelectFile" data-path="${esc(f.path)}"><span dir="ltr">${esc(f.path)}</span></button>`).join('');
 
   const frameCls=state.ai.previewDevice==='mobile'?'ai-preview ai-preview-mob':'ai-preview';
+  if(state.ai.viewMode!=='code') latestAiPreviewPayload=buildAiPreviewPayload(files);
   const mainPane=state.ai.viewMode==='code'
     ?`<div class="ai-code-wrap"><div class="dhead"><code dir="ltr">${esc(activePath)}</code><span class="note">${esc(A.cloudOnlyNote)}</span></div><pre class="ai-code" dir="ltr"><code>${esc(activeFileObj.content)}</code></pre></div>`
-    :`<div class="ai-preview-wrap"><iframe class="${frameCls}" sandbox="allow-scripts" title="${esc(A.previewTab)}" srcdoc="${esc(buildAiPreviewSrcDoc(files))}"></iframe></div>`;
+    :`<div class="ai-preview-wrap"><iframe class="${frameCls}" data-ai-preview="1" sandbox="allow-scripts" title="${esc(A.previewTab)}" src="/ai-preview.html"></iframe></div>`;
 
   const auditChecksHtml=(audit.checks||[]).map(c=>`<li class="ai-audit-item ${c.ok?'is-pass':'is-fail'}"><span class="ai-audit-mark" aria-hidden="true">${c.ok?'✓':'!'}</span><span>${esc((A.auditItems&&A.auditItems[c.id])||c.label||c.id)}</span></li>`).join('');
 

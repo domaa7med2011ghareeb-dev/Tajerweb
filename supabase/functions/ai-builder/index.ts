@@ -96,6 +96,7 @@ function buildSystemPrompt(tier: string, lang: string, storeInfo: Record<string,
     '- Zero inline <script> blocks in index.html; put ALL JS in store-data.js and app.js loaded via <script src="...">.',
     '- Zero inline event handlers (onclick=, onerror=, etc.). Always use addEventListener delegation.',
     '- Always define `esc()` and `safeUrl()` in app.js and escape EVERY dynamic text interpolated into HTML.',
+    '- Always wrap any `localStorage` or `sessionStorage` access in `try { ... } catch(e) {}` so sandboxed previews work cleanly.',
     '- Never include eval(), new Function(), document.write(), or any API/secret keys.',
     '- Always include `manifest.json` and `vercel.json` with strict Content-Security-Policy (`script-src \'self\'`).',
     isPro

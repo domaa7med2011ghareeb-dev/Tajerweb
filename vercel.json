@@ -11,6 +11,12 @@
         { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
         { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://qoerwgbyjkhicsdugjec.supabase.co/storage/v1/; connect-src 'self' https://qoerwgbyjkhicsdugjec.supabase.co; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'" }
       ]
+    },
+    {
+      "source": "/ai-preview.html",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'" }
+      ]
     }
   ]
 }
