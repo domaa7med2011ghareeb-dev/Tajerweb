@@ -508,6 +508,7 @@ function vVerifyEmail(){const L=T[state.lang];
       <div class="verify-icon" aria-hidden="true">${mailCheckIconSvg()}</div>
       <h1>${esc(L.verifyEmailTitle)}</h1>
       <p class="muted">${esc(L.verifyEmailSub)}</p>
+      <p class="banner verify-spam-tip" role="note">${esc(L.verifySpamTip)}</p>
       ${email?`<span class="verify-email-badge" dir="ltr">${esc(email)}</span>`:''}
     </div>
     <form data-form="verify-otp" class="stack" novalidate>
@@ -517,7 +518,7 @@ function vVerifyEmail(){const L=T[state.lang];
       <div class="stack">
         <label for="otpCodeInput"><span class="lbl">${esc(L.verifyOtpLbl)} <span class="req">*</span></span></label>
         <span class="note" id="otpHint">${esc(L.verifyOtpHint)}</span>
-        <input id="otpCodeInput" class="otp-input" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" pattern="[0-9]{6,8}" maxlength="8" enterkeyhint="done" aria-describedby="otpHint" placeholder="••••••" required>
+        <input id="otpCodeInput" class="otp-input" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" pattern="[0-9]{6,8}" maxlength="8" enterkeyhint="done" aria-describedby="otpHint" placeholder="••••••••" required>
       </div>
       <p class="err" id="otpErr" aria-live="polite" hidden></p>
       <p class="note" id="otpOk" aria-live="polite" hidden></p>

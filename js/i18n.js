@@ -1146,7 +1146,8 @@ Object.assign(T.fr.dash,{
 // صفحة تأكيد البريد الإلكتروني بالرمز (OTP)
 Object.assign(T.ar,{
   verifyEmailTitle:'تأكيد البريد الإلكتروني',
-  verifyEmailSub:'أرسلنا رمز التأكيد المكون من 6 أرقام إلى بريدك. اكتب الرمز هنا لتفعيل حسابك فورًا، أو افتح رابط التأكيد في الرسالة.',
+  verifyEmailSub:'أرسلنا رمز التأكيد المكون من 6 إلى 8 أرقام إلى بريدك. اكتب كل الأرقام هنا لتفعيل حسابك فورًا، أو افتح رابط التأكيد في الرسالة.',
+  verifySpamTip:'مهم: لو الرسالة ما ظهرتش في البريد الوارد، افتح مجلد الرسائل غير المرغوب فيها (Spam / Junk).',
   verifyOtpLbl:'رمز التأكيد',
   verifyOtpHint:'أدخل 6 إلى 8 أرقام من رسالة التأكيد (تأكد من مجلد الرسائل غير المرغوب فيها Spam لو لم تصلك).',
   verifyOtpBtn:'تأكيد الحساب',
@@ -1159,7 +1160,8 @@ Object.assign(T.ar,{
 });
 Object.assign(T.en,{
   verifyEmailTitle:'Verify your email',
-  verifyEmailSub:'We sent a 6-digit verification code to your email. Enter it below to activate your account, or open the link in the email.',
+  verifyEmailSub:'We sent a 6 to 8-digit verification code to your email. Enter all digits below to activate your account, or open the link in the email.',
+  verifySpamTip:'Important: If you do not see the email in your inbox, check your Spam / Junk folder.',
   verifyOtpLbl:'Verification code',
   verifyOtpHint:'Enter the 6–8 digits from your confirmation email (check Spam if you do not see it).',
   verifyOtpBtn:'Verify account',
@@ -1172,7 +1174,8 @@ Object.assign(T.en,{
 });
 Object.assign(T.de,{
   verifyEmailTitle:'E-Mail bestätigen',
-  verifyEmailSub:'Wir haben einen 6-stelligen Bestätigungscode an Ihre E-Mail gesendet. Geben Sie ihn unten ein oder öffnen Sie den Link in der E-Mail.',
+  verifyEmailSub:'Wir haben einen 6- bis 8-stelligen Bestätigungscode an Ihre E-Mail gesendet. Geben Sie alle Ziffern unten ein oder öffnen Sie den Link in der E-Mail.',
+  verifySpamTip:'Wichtig: Falls die E-Mail nicht im Posteingang ist, prüfen Sie den Spam-/Junk-Ordner.',
   verifyOtpLbl:'Bestätigungscode',
   verifyOtpHint:'Geben Sie die 6–8 Ziffern aus der Bestätigungs-E-Mail ein (prüfen Sie ggf. den Spam-Ordner).',
   verifyOtpBtn:'Konto bestätigen',
@@ -1185,7 +1188,8 @@ Object.assign(T.de,{
 });
 Object.assign(T.fr,{
   verifyEmailTitle:'Vérifiez votre e-mail',
-  verifyEmailSub:'Nous avons envoyé un code à 6 chiffres à votre adresse e-mail. Saisissez-le ci-dessous ou ouvrez le lien dans le message.',
+  verifyEmailSub:'Nous avons envoyé un code à 6 à 8 chiffres à votre adresse e-mail. Saisissez tous les chiffres ci-dessous ou ouvrez le lien dans le message.',
+  verifySpamTip:'Important : si vous ne voyez pas l’e-mail dans votre boîte de réception, vérifiez le dossier Spam / Courrier indésirable.',
   verifyOtpLbl:'Code de vérification',
   verifyOtpHint:'Saisissez les 6 à 8 chiffres reçus par e-mail (vérifiez les spams si besoin).',
   verifyOtpBtn:'Vérifier le compte',

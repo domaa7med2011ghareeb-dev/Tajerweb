@@ -351,7 +351,7 @@ async function handleVerifyOtp(f){
   const L=T[state.lang];
   const fd=new FormData(f);
   const email=String(fd.get('email')||pendingConfirmEmail||'').trim();
-  const token=String(fd.get('token')||'').replace(/[\s-]+/g,'').trim();
+  const token=String(fd.get('token')||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[\s-]+/g,'').trim();
   const btn=f.querySelector('button[type="submit"]');
   showMsg('otpErr','');
   showMsg('otpOk','');

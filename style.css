@@ -473,7 +473,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .verify-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
 .verify-icon{width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));display:grid;place-items:center}
 .verify-email-badge{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:700;font-size:calc(14px * var(--fz));overflow-wrap:anywhere}
-.otp-input{text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(24px * var(--fz));font-weight:700;letter-spacing:.35em;min-height:52px;direction:ltr}
+.otp-input{text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(24px * var(--fz));font-weight:700;letter-spacing:.28em;min-height:52px;direction:ltr;padding-inline:12px}
+.verify-spam-tip{margin:4px 0 0;font-size:calc(13px * var(--fz));font-weight:600;text-align:center}
+@media (max-width:480px){.otp-input{font-size:calc(20px * var(--fz));letter-spacing:.2em}}
 .verify-resend-box{align-items:center;text-align:center;padding-top:8px;border-top:1px solid var(--line)}
 
 .tips-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
