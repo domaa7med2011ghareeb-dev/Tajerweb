@@ -46,7 +46,7 @@ main.wrap{padding-top:24px;padding-bottom:40px;position:relative;z-index:2}
 .dock-lang{height:34px;min-width:38px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:calc(12px * var(--fz));font-weight:700;cursor:pointer;transition:border-color .2s ease,background-color .2s ease}
 .dock-lang:hover,.dock-lang:focus-visible,.dock-lang[aria-expanded="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
 .lang-dd{position:relative;flex:none}
-.lang-menu{min-width:170px}
+.lang-menu{min-width:168px;z-index:45}
 .lang-opt{justify-content:space-between;gap:10px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--font-head);font-weight:700;font-size:calc(20px * var(--fz));color:var(--fg)}
 .logo{width:40px;height:40px;color:var(--accent);flex:none}
@@ -81,7 +81,10 @@ main.wrap{padding-top:24px;padding-bottom:40px;position:relative;z-index:2}
 /* grid + cards */
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;transition:transform .35s ease,box-shadow .35s ease}
-.card:hover{transform:perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-4px);box-shadow:0 14px 28px rgba(0,0,0,.12)}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(0,0,0,.12)}
+@media (hover:hover) and (pointer:fine){
+  .card:hover{transform:perspective(900px) rotateX(2deg) rotateY(-2deg) translateY(-4px)}
+}
 .card h3{margin:4px 0 0}
 .card p{font-size:calc(14px * var(--fz));color:var(--muted);margin:0}
 .prev{aspect-ratio:4/3;max-width:100%;border-radius:calc(var(--radius) - 4px);background:linear-gradient(135deg,var(--c1),var(--c2));padding:14px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
@@ -171,7 +174,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
   .mock{transform:none}
   .logo{width:32px;height:32px}
 }
-@media (max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card .btn{font-size:calc(13px * var(--fz));padding:10px 12px}}
+@media (max-width:480px){.grid{grid-template-columns:1fr;gap:14px}.card .btn{font-size:calc(14px * var(--fz));padding:11px 14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .prev.has-img{background-color:var(--surface);background-size:cover;background-position:center}
@@ -189,7 +192,22 @@ main.wrap{animation:pageIn .28s var(--ease) both}
 @keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .rv{opacity:1;transform:translate3d(0,12px,0);transition:transform .42s var(--ease)}
 .rv.in{opacity:1;transform:none}
-.rv.in:hover{transform:perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-4px)}
+@media (hover:hover) and (pointer:fine){
+  .card.rv.in:hover,.steps li.rv.in:hover{transform:translateY(-4px)}
+}
+@media (hover:none),(pointer:coarse){
+  .rv,.rv.in,.band,.band-caps,.band-manifesto,.band-hook,.band-orbit,.band-closing,.pillar-card,.cap-row,.mac-folder,.fan-sheet{transform:none!important;transition:border-color .2s ease,background-color .2s ease!important;-webkit-transform:none!important}
+  .bg3d{perspective:none}
+  .bg3d-floor{animation:none!important;transform:none!important;opacity:.22;will-change:auto}
+  .bg3d-frame{animation:none!important;will-change:auto;opacity:.16;transform:translate(-50%,-50%) rotate(var(--r))!important}
+  .glossy-tile,.glossy-mini{opacity:1!important;visibility:visible!important;transform:none!important;-webkit-backface-visibility:visible}
+  .folder-fan{height:auto;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .fan-sheet{position:static;height:auto;padding:4px 9px;box-shadow:none;transform:none!important}
+  .mac-folder{overflow:hidden;min-height:auto}
+  .mac-folder .folder-tab{display:none}
+  .cap-row{overflow:visible;isolation:auto}
+  .band-caps{overflow:hidden}
+}
 @media (prefers-reduced-motion:reduce){main.wrap,.rv{animation:none;transition:none;opacity:1;transform:none}}
 
 /* hero visual: original browser mock on a warm gradient */
