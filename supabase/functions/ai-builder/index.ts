@@ -187,21 +187,70 @@ async function invokeGeminiModel(apiKey: string, model: string, systemPrompt: st
   }
 }
 
+async function discoverGeminiModel(apiKey: string, preferPro: boolean): Promise<string[]> {
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!r.ok) return [];
+    const data = await r.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const usable = models
+      .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+        Array.isArray(m?.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        typeof m.name === 'string' &&
+        /gemini/i.test(m.name) &&
+        !/embedding|imagen|veo|tts|audio|robotics/i.test(m.name)
+      )
+      .map((m: { name: string }) => m.name.replace(/^models\//, ''));
+    usable.sort((a: string, b: string) => {
+      const score = (s: string) =>
+        (/2\.5-pro/i.test(s) ? (preferPro ? 100 : 70) :
+        /2\.5-flash/i.test(s) ? 90 :
+        /2\.0-flash/i.test(s) ? 80 :
+        /flash-latest|pro-latest/i.test(s) ? 75 :
+        /1\.5-pro/i.test(s) ? 65 :
+        /1\.5-flash/i.test(s) ? 60 : 40) - (/lite|8b|exp/i.test(s) ? 10 : 0);
+      return score(b) - score(a);
+    });
+    return usable.slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 async function callGemini(apiKey: string, tier: string, systemPrompt: string, userPrompt: string, currentFiles: VirtualFile[]) {
   const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 14000)}`).join('\n\n');
   const userContent = `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}`;
-  const flashModel = Deno.env.get('GEMINI_FLASH_MODEL') || 'gemini-2.5-flash';
-  const proModel = Deno.env.get('GEMINI_PRO_MODEL') || 'gemini-2.5-pro';
+  const isPro = tier === 'pro';
+  const temp = isPro ? 0.55 : 0.45;
+  const envCandidates = [
+    isPro ? Deno.env.get('GEMINI_PRO_MODEL') : '',
+    Deno.env.get('GEMINI_FLASH_MODEL'),
+    ...(isPro
+      ? ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']
+      : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']),
+  ].filter(Boolean) as string[];
 
-  if (tier === 'pro') {
+  let candidates = [...new Set(envCandidates)];
+  let lastErr: Error | null = null;
+  let triedDiscovery = false;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
     try {
-      return await invokeGeminiModel(apiKey, proModel, systemPrompt, userContent, 0.55, 38000);
-    } catch {
-      // Fallback تلقائي لـ Gemini 2.5 Flash السريع لو Pro أخذ وقت أطول أو واجه ضغط مجاني
-      return await invokeGeminiModel(apiKey, flashModel, systemPrompt, userContent, 0.55, 35000);
+      return await invokeGeminiModel(apiKey, model, systemPrompt, userContent, temp, 36000);
+    } catch (e) {
+      lastErr = e instanceof Error ? e : new Error(String(e));
+      if (/HTTP 404/i.test(lastErr.message) && !triedDiscovery) {
+        triedDiscovery = true;
+        const discovered = await discoverGeminiModel(apiKey, isPro);
+        for (const d of discovered) {
+          if (!candidates.includes(d)) candidates.push(d);
+        }
+      }
     }
   }
-  return await invokeGeminiModel(apiKey, flashModel, systemPrompt, userContent, 0.45, 35000);
+  throw lastErr || new Error('No available Gemini model succeeded');
 }
 
 Deno.serve(async (req: Request) => {
