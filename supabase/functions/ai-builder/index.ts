@@ -1,6 +1,9 @@
 // supabase/functions/ai-builder/index.ts
-// دالة خادم حقيقية (Supabase Edge Function) لبناء وتعديل ومراجعة مواقع المتاجر بالذكاء الاصطناعي.
-// تحفظ مفاتيح الذكاء الاصطناعي في Supabase Secrets فقط (ممنوع تمامًا وضع أي مفتاح في الواجهة).
+// منظومة الذكاء الاصطناعي الكاملة لتاجر ويب:
+// - ترد على أي سؤال عام/تجاري/برمجي أو تبني وتعدّل متاجر ومواقع كاملة متعدّدة الملفات.
+// - بث حي لحظي للمراحل (SSE Streaming) حتى يرى العميل كل خطوة أثناء التنفيذ.
+// - عزل تام لكل عميل (Multi-tenant isolation + RLS + per-user atomic quota lock).
+// - فحص أمني وجودة تلقائي من 10 نقاط قبل التسليم.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -17,7 +20,7 @@ function corsHeaders(req: Request): Record<string, string> {
   const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || 'https://tajerweb.vercel.app';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, accept',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
   };
@@ -59,7 +62,7 @@ function auditProjectFiles(files: VirtualFile[]) {
   add('no_inline_script', !/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(html), 'No unsafe inline <script> blocks');
   add('no_inline_handlers', !/\bon(?:click|load|error|mouseover|submit|input)\s*=/i.test(html), 'No inline event handlers');
   add('no_eval', !/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js), 'No eval() or dynamic Function()');
-  add('no_secret_keys', !/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role)/i.test(all), 'No leaked API keys or service_role');
+  add('no_secret_keys', !/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all), 'No leaked API keys or service_role');
   add('xss_esc', /function\s+esc\b|const\s+esc\s*=/.test(js) && /safeUrl/.test(js), 'Output escaping (esc) and URL validation (safeUrl)');
   add('strict_csp', /Content-Security-Policy/i.test(vercel) && /script-src\s+'self'/i.test(vercel), 'Strict CSP header in vercel.json');
   add('css_responsive', /@media\s*\(/.test(css), 'Responsive CSS media queries present');
@@ -80,37 +83,42 @@ function buildSystemPrompt(tier: string, lang: string, storeInfo: Record<string,
   const langName = lang === 'ar' ? 'Arabic' : lang === 'de' ? 'German' : lang === 'fr' ? 'French' : 'English';
   const hasRealProds = Array.isArray(storeInfo.products) && storeInfo.products.length > 0;
   return [
-    'You are Tajer Web AI Architect — an autonomous senior full-stack frontend engineer & brand designer (like Claude / Antigravity).',
-    `Reply to the user in ${langName} explaining clearly what you designed and built.`,
-    'Your job: build or transform a COMPLETE, agency-grade, static multi-file e-commerce store website tailored 100% to the user prompt.',
-    'AUTONOMOUS BEHAVIOR:',
-    '- You own the entire storefront: layout, visual identity, color palette, typography, sections, catalog, interactive JS, and security headers.',
-    '- Update store-data.js (`window.TAJER_STORE = {...};`) with realistic store name, description, city, working hours, and a rich catalog of 6-8 realistic products with categories & prices matching the user request' + (hasRealProds ? ' (preserve or enhance the merchant existing products if relevant).' : '.'),
-    '- Update index.html, style.css, and app.js so the storefront looks bespoke, modern, responsive, and dramatically distinct from a generic template.',
-    '- Keep app.js reading from `window.TAJER_STORE` and rendering into `#storeApp` (or existing root) with live search, category chips, sorting, favorites, quick-view product modal, cart drawer, WhatsApp order checkout, and light/dark theme toggle.',
-    'STRICT SECURITY RULES (never violate):',
-    '- Zero inline <script> blocks in index.html; put ALL JS in store-data.js and app.js (loaded via <script src="...">).',
-    '- Zero inline event handlers (onclick=, onerror=, etc.). Use addEventListener delegation.',
-    '- Always define `esc()` and `safeUrl()` in app.js and escape EVERY dynamic value interpolated into HTML.',
+    'You are Tajer Web AI Architect — a world-class autonomous AI software engineer, UI/UX designer, and e-commerce strategist (like Claude / Antigravity / Gemini).',
+    `Always respond in ${langName} unless the user explicitly writes and asks in another language.`,
+    'CAPABILITIES (TWO MODES):',
+    '1) "chat" mode: If the user asks ANY general, business, marketing, pricing, technical, or brainstorming question (not requesting website file creation/editing), answer thoroughly, clearly, and helpfully like Gemini/Claude with `"mode":"chat"` and `"files":[]`.',
+    '2) "build" mode: If the user asks to create, design, customize, fix, or enhance a store/website/landing page/catalog, set `"mode":"build"` and generate/update a COMPLETE, production-grade static multi-file website tailored 100% to this user\'s unique business.',
+    'STRICT ISOLATION & PRIVACY RULES:',
+    '- Every project is 100% independent. NEVER copy, clone, or expose Tajer Web\'s own internal source code or any other merchant\'s data.',
+    '- Generate original brand copy, original color tokens, and realistic sample catalog items in `store-data.js` (`window.TAJER_STORE = {...};`) tailored specifically to the user prompt' + (hasRealProds ? ' (keep/integrate the merchant\'s existing products when appropriate).' : '.'),
+    '- Refuse only illegal/harmful requests (malware, phishing, fraud, adult/weapons). All legal business/creative requests are welcome.',
+    'STRICT SECURITY RULES FOR ALL GENERATED FILES:',
+    '- Zero inline <script> blocks in index.html; put ALL JS in store-data.js and app.js loaded via <script src="...">.',
+    '- Zero inline event handlers (onclick=, onerror=, etc.). Always use addEventListener delegation.',
+    '- Always define `esc()` and `safeUrl()` in app.js and escape EVERY dynamic text interpolated into HTML.',
     '- Never include eval(), new Function(), document.write(), or any API/secret keys.',
-    '- Include vercel.json with strict Content-Security-Policy (script-src \'self\') and manifest.json.',
-    '- Never include cost_price or owner_id anywhere.',
+    '- Always include `manifest.json` and `vercel.json` with strict Content-Security-Policy (`script-src \'self\'`).',
     isPro
-      ? 'MODE: PRO ARCHITECT — Craft an extraordinary, high-conversion luxury storefront: asymmetric/split hero banner, curated featured collection strip, live search + category tabs + price sort, product quick-view modal, wishlist, slide-over cart drawer, customer testimonials, FAQ accordion, newsletter/WhatsApp CTA banner, and polished micro-animations.'
-      : 'MODE: PLUS BUILDER — Craft a clean, modern responsive storefront with hero, live search, category filter, product cards, cart drawer, WhatsApp checkout, and strict security headers.',
-    `STORE CONTEXT: ${JSON.stringify(storeInfo)}`,
+      ? 'PRO ARCHITECT TIER: Build agency-level luxury sites — bespoke hero section, rich multi-category catalog (6-8 realistic products with categories & prices), live search + category tabs + price sort, product quick-view modal, wishlist, slide-over cart drawer, WhatsApp order checkout, testimonials, FAQ accordion, dark/light theme toggle, and polished CSS animations.'
+      : 'PLUS BUILDER TIER: Build a clean, fast, modern responsive store with hero, live search, category filter, product cards, cart drawer, WhatsApp checkout, and strict CSP headers.',
+    `CURRENT USER STORE CONTEXT: ${JSON.stringify(storeInfo)}`,
     'OUTPUT STRICT JSON ONLY (no markdown fences) matching:',
-    '{"reply":"concise summary in user language","plan_steps":["step 1","step 2","step 3","step 4"],"files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"store-data.js","content":"window.TAJER_STORE = ...;"},{"path":"app.js","content":"..."},{"path":"manifest.json","content":"..."},{"path":"vercel.json","content":"..."}]}',
+    '{"mode":"build"|"chat","reply":"helpful detailed response in user language","plan_steps":["step 1","step 2","step 3","step 4"],"files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"store-data.js","content":"window.TAJER_STORE = ...;"},{"path":"app.js","content":"..."},{"path":"manifest.json","content":"..."},{"path":"vercel.json","content":"..."}]}',
   ].join('\n');
 }
 
-function parseAiJson(raw: string): { reply: string; plan_steps: string[]; files: VirtualFile[] } | null {
+function parseAiJson(raw: string): { mode: 'chat' | 'build'; reply: string; plan_steps: string[]; files: VirtualFile[] } | null {
   const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
-  const extract = (obj: Record<string, unknown>) => ({
-    reply: String(obj.reply || '').slice(0, 6000),
-    plan_steps: Array.isArray(obj.plan_steps) ? obj.plan_steps.slice(0, 8).map(x => String(x || '').slice(0, 140)).filter(Boolean) : [],
-    files: sanitizeFiles(obj.files),
-  });
+  const extract = (obj: Record<string, unknown>) => {
+    const files = sanitizeFiles(obj.files);
+    const mode = obj.mode === 'chat' && files.length === 0 ? 'chat' : (files.length > 0 ? 'build' : 'chat');
+    return {
+      mode,
+      reply: String(obj.reply || '').slice(0, 8000),
+      plan_steps: Array.isArray(obj.plan_steps) ? obj.plan_steps.slice(0, 8).map(x => String(x || '').slice(0, 140)).filter(Boolean) : [],
+      files,
+    };
+  };
   try {
     const parsed = JSON.parse(trimmed);
     if (parsed && typeof parsed === 'object') return extract(parsed as Record<string, unknown>);
@@ -129,8 +137,18 @@ function parseAiJson(raw: string): { reply: string; plan_steps: string[]; files:
   return null;
 }
 
-async function callClaude(apiKey: string, systemPrompt: string, userPrompt: string, currentFiles: VirtualFile[]) {
-  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 16000)}`).join('\n\n');
+async function callClaude(
+  apiKey: string,
+  systemPrompt: string,
+  history: Array<{ role: string; content: string }>,
+  userPrompt: string,
+  currentFiles: VirtualFile[],
+) {
+  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 14000)}`).join('\n\n');
+  const msgs = [
+    ...history.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content.slice(0, 2000) })),
+    { role: 'user', content: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` },
+  ];
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -140,11 +158,9 @@ async function callClaude(apiKey: string, systemPrompt: string, userPrompt: stri
     },
     body: JSON.stringify({
       model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514',
-      max_tokens: 12000,
+      max_tokens: 14000,
       system: systemPrompt,
-      messages: [
-        { role: 'user', content: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` },
-      ],
+      messages: msgs,
     }),
   });
   if (!res.ok) {
@@ -155,7 +171,14 @@ async function callClaude(apiKey: string, systemPrompt: string, userPrompt: stri
   return (data?.content || []).map((b: { text?: string }) => b?.text || '').join('\n');
 }
 
-async function invokeGeminiModel(apiKey: string, model: string, systemPrompt: string, userContent: string, temp: number, timeoutMs: number) {
+async function invokeGeminiModel(
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  contents: Array<{ role: string; parts: Array<{ text: string }> }>,
+  temp: number,
+  timeoutMs: number,
+) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort('gemini_timeout'), timeoutMs);
@@ -171,7 +194,7 @@ async function invokeGeminiModel(apiKey: string, model: string, systemPrompt: st
           maxOutputTokens: 16384,
           responseMimeType: 'application/json',
         },
-        contents: [{ role: 'user', parts: [{ text: userContent }] }],
+        contents,
       }),
     });
     if (!res.ok) {
@@ -187,7 +210,7 @@ async function invokeGeminiModel(apiKey: string, model: string, systemPrompt: st
   }
 }
 
-async function discoverGeminiModel(apiKey: string, preferPro: boolean): Promise<string[]> {
+async function discoverGeminiModels(apiKey: string, preferPro: boolean): Promise<string[]> {
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
     if (!r.ok) return [];
@@ -199,51 +222,63 @@ async function discoverGeminiModel(apiKey: string, preferPro: boolean): Promise<
         m.supportedGenerationMethods.includes('generateContent') &&
         typeof m.name === 'string' &&
         /gemini/i.test(m.name) &&
-        !/embedding|imagen|veo|tts|audio|robotics/i.test(m.name)
+        !/embedding|imagen|veo|tts|audio|robotics|transcribe|computer-use|image/i.test(m.name)
       )
       .map((m: { name: string }) => m.name.replace(/^models\//, ''));
     usable.sort((a: string, b: string) => {
       const score = (s: string) =>
-        (/2\.5-pro/i.test(s) ? (preferPro ? 100 : 70) :
-        /2\.5-flash/i.test(s) ? 90 :
-        /2\.0-flash/i.test(s) ? 80 :
-        /flash-latest|pro-latest/i.test(s) ? 75 :
-        /1\.5-pro/i.test(s) ? 65 :
-        /1\.5-flash/i.test(s) ? 60 : 40) - (/lite|8b|exp/i.test(s) ? 10 : 0);
+        (/3-flash-preview/i.test(s) ? 110 :
+        /3\.5-flash/i.test(s) ? 105 :
+        /flash-latest/i.test(s) ? 95 :
+        /2\.5-pro|3\.1-pro|pro-latest/i.test(s) ? (preferPro ? 85 : 50) :
+        /2\.5-flash|2\.0-flash/i.test(s) ? 70 : 40) - (/lite|exp/i.test(s) ? 8 : 0);
       return score(b) - score(a);
     });
-    return usable.slice(0, 4);
+    return usable.slice(0, 6);
   } catch {
     return [];
   }
 }
 
-async function callGemini(apiKey: string, tier: string, systemPrompt: string, userPrompt: string, currentFiles: VirtualFile[]) {
-  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 14000)}`).join('\n\n');
-  const userContent = `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}`;
+async function callGemini(
+  apiKey: string,
+  tier: string,
+  systemPrompt: string,
+  history: Array<{ role: string; content: string }>,
+  userPrompt: string,
+  currentFiles: VirtualFile[],
+) {
+  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 12000)}`).join('\n\n');
+  const contents = [
+    ...history.slice(-10).map(m => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      parts: [{ text: m.content.slice(0, 2000) }],
+    })),
+    { role: 'user', parts: [{ text: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` }] },
+  ];
   const isPro = tier === 'pro';
   const temp = isPro ? 0.55 : 0.45;
-  const envCandidates = [
+  const baseList = [
     isPro ? Deno.env.get('GEMINI_PRO_MODEL') : '',
     Deno.env.get('GEMINI_FLASH_MODEL'),
-    ...(isPro
-      ? ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']
-      : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']),
+    'gemini-3-flash-preview',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
   ].filter(Boolean) as string[];
 
-  let candidates = [...new Set(envCandidates)];
+  const candidates = [...new Set(baseList)];
   let lastErr: Error | null = null;
   let triedDiscovery = false;
 
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
     try {
-      return await invokeGeminiModel(apiKey, model, systemPrompt, userContent, temp, 36000);
+      return await invokeGeminiModel(apiKey, model, systemPrompt, contents, temp, 42000);
     } catch (e) {
       lastErr = e instanceof Error ? e : new Error(String(e));
-      if (/HTTP 404/i.test(lastErr.message) && !triedDiscovery) {
+      if (/HTTP (?:404|429)/i.test(lastErr.message) && !triedDiscovery) {
         triedDiscovery = true;
-        const discovered = await discoverGeminiModel(apiKey, isPro);
+        const discovered = await discoverGeminiModels(apiKey, isPro);
         for (const d of discovered) {
           if (!candidates.includes(d)) candidates.push(d);
         }
@@ -294,17 +329,17 @@ Deno.serve(async (req: Request) => {
     return jsonResp(req, 400, { error: 'invalid_json' });
   }
 
-  const prompt = String(payload.prompt || '').trim().slice(0, 2000);
+  const prompt = String(payload.prompt || '').trim().slice(0, 2500);
   const lang = ['ar', 'en', 'de', 'fr'].includes(String(payload.lang || '')) ? String(payload.lang) : 'ar';
   const storeId = typeof payload.store_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.store_id) ? payload.store_id : null;
   const incomingFiles = sanitizeFiles(payload.files);
+  const wantStream = payload.stream === true || (req.headers.get('Accept') || '').includes('text/event-stream');
 
-  if (prompt.length < 3) {
+  if (prompt.length < 2) {
     return jsonResp(req, 400, { error: 'prompt_too_short' });
   }
 
   const adminClient = createClient(supabaseUrl, serviceKey);
-
   const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
   if (qErr) {
     return jsonResp(req, 500, { error: 'quota_error', detail: qErr.message });
@@ -317,61 +352,70 @@ Deno.serve(async (req: Request) => {
   }
 
   const tier = quota.plan === 'pro' ? 'pro' : 'plus';
-  let storeInfo: Record<string, unknown> = { name: 'My Store', slug: 'my-store', template_id: 'store', products: [] };
-  if (storeId) {
-    const { data: st } = await adminClient
-      .from('stores')
-      .select('id,name,slug,template_id,field,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
-      .eq('id', storeId)
-      .eq('owner_id', user.id)
-      .maybeSingle();
-    if (st) {
-      const { data: prods } = await adminClient
-        .from('products')
-        .select('id,name,description,sell_price,stock,image_url')
-        .eq('store_id', st.id)
-        .eq('is_active', true)
-        .limit(40);
-      storeInfo = { ...st, products: prods || [] };
-    }
-  }
 
-  try {
+  const executeWorkflow = async (emit: (ev: string, data: Record<string, unknown>) => void): Promise<Record<string, unknown>> => {
+    emit('phase', { step: 1, key: 'reading' });
+
+    let storeInfo: Record<string, unknown> = { name: 'My Store', slug: 'my-store', template_id: 'store', products: [] };
+    if (storeId) {
+      const { data: st } = await adminClient
+        .from('stores')
+        .select('id,name,slug,template_id,field,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
+        .eq('id', storeId)
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (st) {
+        const { data: prods } = await adminClient
+          .from('products')
+          .select('id,name,description,sell_price,stock,image_url')
+          .eq('store_id', st.id)
+          .eq('is_active', true)
+          .limit(40);
+        storeInfo = { ...st, products: prods || [] };
+      }
+    }
+
+    let projQuery = adminClient.from('ai_projects').select('id').eq('user_id', user.id);
+    projQuery = storeId ? projQuery.eq('store_id', storeId) : projQuery.is('store_id', null);
+    const { data: existingProj } = await projQuery.order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    let projectId: string | null = existingProj?.id || null;
+
+    let history: Array<{ role: string; content: string }> = [];
+    if (projectId) {
+      const { data: histRows } = await adminClient
+        .from('ai_messages')
+        .select('role,content')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      if (Array.isArray(histRows)) {
+        history = histRows.reverse().map(r => ({ role: String(r.role), content: String(r.content) }));
+      }
+    }
+
+    emit('phase', { step: 2, key: 'planning' });
+
     const sysPrompt = buildSystemPrompt(tier, lang, storeInfo);
+    emit('phase', { step: 3, key: 'building' });
+
     const rawOut = anthropicKey
-      ? await callClaude(anthropicKey, sysPrompt, prompt, incomingFiles)
-      : await callGemini(geminiKey, tier, sysPrompt, prompt, incomingFiles);
+      ? await callClaude(anthropicKey, sysPrompt, history, prompt, incomingFiles)
+      : await callGemini(geminiKey, tier, sysPrompt, history, prompt, incomingFiles);
 
     const parsed = parseAiJson(rawOut);
-    if (!parsed || !parsed.files.length) {
-      await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
-      return jsonResp(req, 502, { error: 'invalid_ai_output' });
+    if (!parsed || (!parsed.reply && !parsed.files.length)) {
+      throw new Error('invalid_ai_output');
     }
+
+    emit('phase', { step: 4, key: 'auditing' });
 
     const mergedMap = new Map<string, string>();
     for (const f of incomingFiles) mergedMap.set(f.path, f.content);
     for (const f of parsed.files) mergedMap.set(f.path, f.content);
     const mergedFiles = [...mergedMap.entries()].map(([path, content]) => ({ path, content }));
-    const audit = auditProjectFiles(mergedFiles);
+    const audit = mergedFiles.length ? auditProjectFiles(mergedFiles) : null;
 
-    let projectId: string | null = null;
-    let projQuery = adminClient
-      .from('ai_projects')
-      .select('id')
-      .eq('user_id', user.id);
-    projQuery = storeId ? projQuery.eq('store_id', storeId) : projQuery.is('store_id', null);
-    const { data: existingProj } = await projQuery
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (existingProj?.id) {
-      projectId = existingProj.id;
-      await adminClient
-        .from('ai_projects')
-        .update({ last_audit: audit, tier_mode: tier === 'pro' ? 'architect' : 'standard', updated_at: new Date().toISOString() })
-        .eq('id', projectId);
-    } else {
+    if (!projectId) {
       const { data: inserted } = await adminClient
         .from('ai_projects')
         .insert({
@@ -384,25 +428,35 @@ Deno.serve(async (req: Request) => {
         .select('id')
         .single();
       projectId = inserted?.id || null;
+    } else {
+      await adminClient
+        .from('ai_projects')
+        .update({ last_audit: audit, tier_mode: tier === 'pro' ? 'architect' : 'standard', updated_at: new Date().toISOString() })
+        .eq('id', projectId);
     }
 
     if (projectId) {
-      const rows = mergedFiles.map(f => ({
-        project_id: projectId,
-        path: f.path,
-        content: f.content,
-        updated_at: new Date().toISOString(),
-      }));
-      await adminClient.from('ai_files').upsert(rows, { onConflict: 'project_id,path' });
+      if (parsed.files.length > 0) {
+        const rows = mergedFiles.map(f => ({
+          project_id: projectId,
+          path: f.path,
+          content: f.content,
+          updated_at: new Date().toISOString(),
+        }));
+        await adminClient.from('ai_files').upsert(rows, { onConflict: 'project_id,path' });
+      }
       const changedPaths = parsed.files.map(f => f.path);
       await adminClient.from('ai_messages').insert([
-        { project_id: projectId, role: 'user', content: prompt, files_changed: [] },
-        { project_id: projectId, role: 'assistant', content: parsed.reply || 'Updated workspace.', files_changed: changedPaths },
+        { project_id: projectId, role: 'user', content: prompt.slice(0, 8000), files_changed: [] },
+        { project_id: projectId, role: 'assistant', content: (parsed.reply || 'Done.').slice(0, 8000), files_changed: changedPaths },
       ]);
     }
 
-    return jsonResp(req, 200, {
+    emit('phase', { step: 5, key: 'ready' });
+
+    return {
       ok: true,
+      mode: parsed.mode,
       provider: anthropicKey ? 'claude' : 'gemini',
       project_id: projectId,
       reply: parsed.reply,
@@ -411,9 +465,50 @@ Deno.serve(async (req: Request) => {
       files_changed: parsed.files.map(f => f.path),
       audit,
       quota,
+    };
+  };
+
+  if (wantStream) {
+    const enc = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (ev: string, data: Record<string, unknown>) => {
+          controller.enqueue(enc.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`));
+        };
+        try {
+          const result = await executeWorkflow(send);
+          send('done', result);
+        } catch (err) {
+          await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
+          const msg = String((err as Error)?.message || '');
+          send('error', {
+            error: msg === 'invalid_ai_output' ? 'invalid_ai_output' : 'ai_provider_failed',
+            detail: msg.slice(0, 180),
+          });
+        } finally {
+          controller.close();
+        }
+      },
     });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        ...corsHeaders(req),
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+      },
+    });
+  }
+
+  try {
+    const result = await executeWorkflow(() => {});
+    return jsonResp(req, 200, result);
   } catch (err) {
     await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
-    return jsonResp(req, 502, { error: 'ai_provider_failed', detail: String((err as Error)?.message || '').slice(0, 180) });
+    const msg = String((err as Error)?.message || '');
+    return jsonResp(req, 502, {
+      error: msg === 'invalid_ai_output' ? 'invalid_ai_output' : 'ai_provider_failed',
+      detail: msg.slice(0, 180),
+    });
   }
 });

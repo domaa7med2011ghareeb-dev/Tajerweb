@@ -1535,6 +1535,7 @@ Object.assign(T.fr,{
 });
 
 Object.assign(T.ar,{
+  aiNav:'مهندس AI',
   pageTitle:'تاجر ويب — متجرك وإدارة أرباحك مجانًا بدون عمولة',
   mobMenuLbl:'القائمة',
   tplIncluded:'مشمول مجانًا في متجرك',
@@ -1546,6 +1547,7 @@ Object.assign(T.ar,{
   privacyLinkLbl:'سياسة الخصوصية وشروط الاستخدام'
 });
 Object.assign(T.en,{
+  aiNav:'AI Architect',
   pageTitle:'Tajer Web — Free Store Builder & Net Profit Dashboard',
   mobMenuLbl:'Menu',
   tplIncluded:'Included free in your store',
@@ -1557,6 +1559,7 @@ Object.assign(T.en,{
   privacyLinkLbl:'Privacy Policy & Terms'
 });
 Object.assign(T.de,{
+  aiNav:'KI-Architekt',
   pageTitle:'Tajer Web — Kostenloser Online-Shop & Gewinnzentrale',
   mobMenuLbl:'Menü',
   tplIncluded:'Kostenlos im Shop enthalten',
@@ -1568,6 +1571,7 @@ Object.assign(T.de,{
   privacyLinkLbl:'Datenschutz- & Nutzungsbedingungen'
 });
 Object.assign(T.fr,{
+  aiNav:'Architecte IA',
   pageTitle:'Tajer Web — Boutique gratuite & tableau des bénéfices',
   mobMenuLbl:'Menu',
   tplIncluded:'Inclus gratuitement',
@@ -1612,7 +1616,14 @@ Object.assign(T.ar,{ai:{
   notConfigured:'مفتاح AI السحابي غير مفعّل بعد على السيرفر (أضف GEMINI_API_KEY أو ANTHROPIC_API_KEY في Supabase Secrets).',
   errTimeout:'استغرق الطلب وقتًا أطول من المعتاد، حاول تقليل المطلوب أو أعد المحاولة.',
   errGeneric:'تعذر إكمال طلب الذكاء الاصطناعي حاليًا، حاول مرة أخرى.',
-  updatedOk:'تم تحديث ملفات المشروع وفحصها أمنيًا بنجاح!'
+  updatedOk:'تم تحديث ملفات المشروع وفحصها أمنيًا بنجاح!',
+  repliedOk:'تم الرد بنجاح.',
+  needPayMsg:'لتحميل ملف الموقع، افتح تبويب الباقات وأكّد الدفع أولًا.',
+  resetProjectBtn:'مشروع جديد',resetDoneMsg:'تم بدء مساحة عمل جديدة نظيفة.',
+  openLiveLinkBtn:'افتح رابط التجربة الحي',deviceMobile:'عرض الموبايل 390px',deviceDesktop:'عرض الدسكتوب',
+  previewNotFound:'المعاينة غير موجودة أو غير مصرح بالوصول إليها.',previewAuthReq:'سجّل الدخول لعرض معاينة مشروعك.',
+  backToAiBtn:'العودة لمهندس AI',standaloneNote:'معاينة حية مستقلة لمتجرك — جرّبه بحرية ثم ارجع لتطلب أي تعديل أو تحمّله ZIP.',
+  phases:{reading:'فهم طلبك وتحليل المتطلبات...',planning:'تصميم الهوية والألوان والمعمارية...',building:'كتابة الملفات والكتالوج والبرمجة...',auditing:'فحص الأمان وCSP وتوافق الموبايل...',ready:'تم الانتهاء — جاهز للتجربة!'}
 }});
 Object.assign(T.en,{ai:{
   kicker:'Cloud AI Architect',headline:'Tell us your idea & we build it together',
@@ -1647,7 +1658,14 @@ Object.assign(T.en,{ai:{
   notConfigured:'Cloud AI key is not set yet on the server (add GEMINI_API_KEY or ANTHROPIC_API_KEY in Supabase Secrets).',
   errTimeout:'Request timed out, please try a shorter prompt.',
   errGeneric:'Could not complete AI request right now, please try again.',
-  updatedOk:'Workspace files updated and security-audited!'
+  updatedOk:'Workspace files updated and security-audited!',
+  repliedOk:'Replied successfully.',
+  needPayMsg:'To download the ZIP package, open Plans and confirm payment first.',
+  resetProjectBtn:'New project',resetDoneMsg:'Started a fresh clean workspace.',
+  openLiveLinkBtn:'Open live test link',deviceMobile:'Mobile 390px',deviceDesktop:'Desktop view',
+  previewNotFound:'Preview not found or access denied.',previewAuthReq:'Sign in to view your project preview.',
+  backToAiBtn:'Back to AI Architect',standaloneNote:'Live standalone preview — test your store freely, then return to refine or export ZIP.',
+  phases:{reading:'Reading prompt & requirements...',planning:'Designing brand identity & layout...',building:'Generating files, catalog & logic...',auditing:'Running security & strict CSP audit...',ready:'Done — ready to test!'}
 }});
 Object.assign(T.de,{ai:{
   kicker:'Cloud-KI-Architekt',headline:'Sag uns deine Idee – wir bauen sie zusammen',
@@ -1682,7 +1700,14 @@ Object.assign(T.de,{ai:{
   notConfigured:'Cloud-KI-Schlüssel fehlt auf dem Server (GEMINI_API_KEY oder ANTHROPIC_API_KEY in Supabase Secrets).',
   errTimeout:'Zeitüberschreitung, bitte erneut versuchen.',
   errGeneric:'KI-Anfrage fehlgeschlagen, bitte erneut versuchen.',
-  updatedOk:'Dateien aktualisiert und sicherheitsgeprüft!'
+  updatedOk:'Dateien aktualisiert und sicherheitsgeprüft!',
+  repliedOk:'Antwort erhalten.',
+  needPayMsg:'Zum ZIP-Download öffnen Sie bitte Pakete & bestätigen die Zahlung.',
+  resetProjectBtn:'Neues Projekt',resetDoneMsg:'Neuer sauberer Arbeitsbereich gestartet.',
+  openLiveLinkBtn:'Live-Testlink öffnen',deviceMobile:'Mobil 390px',deviceDesktop:'Desktop-Ansicht',
+  previewNotFound:'Vorschau nicht gefunden oder kein Zugriff.',previewAuthReq:'Bitte anmelden, um die Vorschau zu öffnen.',
+  backToAiBtn:'Zurück zum KI-Architekt',standaloneNote:'Live-Vorschau — testen Sie alles frei und laden Sie danach die ZIP-Datei herunter.',
+  phases:{reading:'Anfrage & Anforderungen analysieren...',planning:'Design & Architektur planen...',building:'Dateien, Katalog & Logik schreiben...',auditing:'Sicherheits- & CSP-Prüfung...',ready:'Fertig — bereit zum Testen!'}
 }});
 Object.assign(T.fr,{ai:{
   kicker:'Architecte IA Cloud',headline:'Dites votre idée et créons-la ensemble',
@@ -1717,7 +1742,14 @@ Object.assign(T.fr,{ai:{
   notConfigured:'Clé IA manquante sur le serveur (ajoutez GEMINI_API_KEY ou ANTHROPIC_API_KEY dans Supabase Secrets).',
   errTimeout:'Délai dépassé, réessayez.',
   errGeneric:'Impossible de traiter la demande IA pour le moment.',
-  updatedOk:'Fichiers mis à jour et audités avec succès !'
+  updatedOk:'Fichiers mis à jour et audités avec succès !',
+  repliedOk:'Réponse prête.',
+  needPayMsg:'Pour télécharger le ZIP, ouvrez Forfaits et confirmez le paiement.',
+  resetProjectBtn:'Nouveau projet',resetDoneMsg:'Nouvel espace de travail prêt.',
+  openLiveLinkBtn:'Ouvrir le lien de test',deviceMobile:'Mobile 390px',deviceDesktop:'Vue bureau',
+  previewNotFound:'Aperçu introuvable ou accès refusé.',previewAuthReq:'Connectez-vous pour voir cet aperçu.',
+  backToAiBtn:'Retour à l’Architecte IA',standaloneNote:'Aperçu interactif autonome — testez librement puis revenez modifier ou exporter en ZIP.',
+  phases:{reading:'Analyse de votre demande...',planning:'Conception du design & architecture...',building:'Génération des fichiers & catalogue...',auditing:'Audit de sécurité & CSP strict...',ready:'Terminé — prêt à tester !'}
 }});
 
 // سياسة الخصوصية والشروط الكاملة

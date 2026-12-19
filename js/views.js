@@ -152,6 +152,7 @@ return `<header class="top" aria-label="${esc(L.brand)}">
       <button type="button" class="dock-item" data-tone="amber" data-act="scroll" data-target="templates"><span class="dock-ico">${dockIconSvg('templates')}</span><span class="dock-lbl">${esc(L.templates)}</span></button>
       <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-lbl">${esc(L.how)}</span></button>
       <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.plansLink)}</span></button>
+      <a class="dock-item dock-ai" data-tone="gold" href="#ai"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.aiNav)}</span></a>
       <a class="dock-item" data-tone="slate" href="#about"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.aboutLink)}</span></a>
       <a class="dock-item" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
       <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-lbl">${esc(L.contact)}</span></a>

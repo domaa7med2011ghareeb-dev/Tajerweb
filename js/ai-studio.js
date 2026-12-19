@@ -1,5 +1,6 @@
-// استوديو الذكاء الاصطناعي السحابي «قول فكرتك ونحولها سوا»
-// يبني المتجر والكتالوج والملفات بالكامل في السحابة، يراجع الأمان، ويعرض معاينة حية قبل الدفع والتصدير.
+// استوديو الذكاء الاصطناعي المتكامل «قول فكرتك ونحولها سوا»
+// يدعم البث الحي للمراحل (SSE)، الرد على أي سؤال أو بناء وتعديل متجر كامل،
+// فتح رابط معاينة حي للتجربة (#preview-<id>)، فحص الأمان، وتصدير ZIP بعد الدفع أو من رصيد البرو.
 let aiQuotaSeq=0;
 let aiWsSeq=0;
 
@@ -7,8 +8,11 @@ function createEmptyAiState(){
   return {
     loading:false,busy:false,error:'',notice:'',
     quota:null,quotaLoadedFor:'',
-    projectId:'',files:[],messages:[],planSteps:[],activeFile:'index.html',viewMode:'preview',
-    audit:null,draftPrompt:'',loadedForStore:''
+    projectId:'',files:[],messages:[],planSteps:[],
+    livePhase:0,livePhaseText:'',
+    activeFile:'index.html',viewMode:'preview',previewDevice:'desktop',
+    audit:null,draftPrompt:'',loadedForStore:'',
+    standalonePreview:null,standaloneLoading:false,standaloneError:''
   };
 }
 
@@ -37,7 +41,7 @@ function runAiSecurityAudit(files){
     {id:'no_inline_script',ok:!/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(html)},
     {id:'no_inline_handlers',ok:!/\bon(?:click|load|error|mouseover|submit|input)\s*=/i.test(html)},
     {id:'no_eval',ok:!/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js)},
-    {id:'no_secret_keys',ok:!/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role)/i.test(all)},
+    {id:'no_secret_keys',ok:!/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all)},
     {id:'xss_esc',ok:/\besc\b/.test(js)&&/\bsafeUrl\b/.test(js)},
     {id:'strict_csp',ok:/Content-Security-Policy/i.test(vercel)&&/script-src\s+'self'/i.test(vercel)},
     {id:'css_responsive',ok:/@media\s*\(/.test(css)},
@@ -58,7 +62,6 @@ function buildAiPreviewSrcDoc(files){
   const bodyMatch=rawHtml.match(/<body([^>]*)>([\s\S]*?)<\/body>/i);
   const bodyAttrs=bodyMatch?bodyMatch[1]:'';
   const rawBody=bodyMatch?bodyMatch[2]:'<div id="storeApp"></div>';
-  // إزالة وسوم <script> الخارجية من معاينة srcdoc لأننا نحقن store-data.js و app.js بأمان بالأسفل
   const cleanBody=rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
   const htmlMatch=rawHtml.match(/<html([^>]*)>/i);
   const htmlAttrs=htmlMatch?htmlMatch[1]:` lang="${esc(state.lang||'ar')}" dir="${DIR[state.lang]||'rtl'}"`;
@@ -110,6 +113,8 @@ async function loadAiStudioState(force){
         state.ai.messages=Array.isArray(wRes.data.messages)?wRes.data.messages:[];
         state.ai.audit=wRes.data.project.last_audit||runAiSecurityAudit(state.ai.files);
       }else{
+        state.ai.projectId='';
+        state.ai.messages=[];
         state.ai.files=getAiSafeFiles(store);
         state.ai.audit=runAiSecurityAudit(state.ai.files);
       }
@@ -126,28 +131,79 @@ async function loadAiStudioState(force){
   }
 }
 
+function updateAiLivePhaseDom(step,key){
+  if(!state.ai) return;
+  const A=T[state.lang].ai;
+  state.ai.livePhase=step;
+  state.ai.livePhaseText=(A.phases&&A.phases[key])||'';
+  const box=document.getElementById('aiLivePhaseBox');
+  if(!box) return;
+  box.hidden=false;
+  const lbl=box.querySelector('[data-phase-lbl]');
+  if(lbl) lbl.textContent=state.ai.livePhaseText;
+  box.querySelectorAll('[data-step]').forEach(li=>{
+    const s=Number(li.dataset.step)||0;
+    li.classList.toggle('ai-step-done',s<step);
+    li.classList.toggle('ai-step-active',s===step);
+  });
+}
+
+async function consumeAiSseStream(resp){
+  const reader=resp.body.getReader();
+  const dec=new TextDecoder();
+  let buf='';
+  let finalData=null;
+  let streamErr=null;
+
+  while(true){
+    const {value,done}=await reader.read();
+    if(done) break;
+    buf+=dec.decode(value,{stream:true});
+    let idx;
+    while((idx=buf.indexOf('\n\n'))!==-1){
+      const rawEv=buf.slice(0,idx);
+      buf=buf.slice(idx+2);
+      let evName='message',dataStr='';
+      for(const line of rawEv.split('\n')){
+        if(line.startsWith('event:')) evName=line.slice(6).trim();
+        else if(line.startsWith('data:')) dataStr+=line.slice(5).trim();
+      }
+      if(!dataStr) continue;
+      let parsed=null;
+      try{parsed=JSON.parse(dataStr)}catch(e){continue}
+      if(evName==='phase'&&parsed) updateAiLivePhaseDom(Number(parsed.step)||1,parsed.key||'reading');
+      else if(evName==='done') finalData=parsed;
+      else if(evName==='error') streamErr=parsed;
+    }
+  }
+  if(streamErr) return {error:streamErr};
+  return {data:finalData};
+}
+
 async function handleAiPromptSubmit(f){
   if(!state.ai) state.ai=createEmptyAiState();
   const L=T[state.lang].ai;
   const fd=new FormData(f);
-  const prompt=String(fd.get('prompt')||'').trim().slice(0,2000);
+  const prompt=String(fd.get('prompt')||'').trim().slice(0,2500);
   const store=typeof getDashStore==='function'?getDashStore():null;
   state.ai.error='';
   state.ai.notice='';
-  if(prompt.length<3){state.ai.error=L.errShort;if(typeof renderDashIfHere==='function')renderDashIfHere();return}
+  if(prompt.length<2){state.ai.error=L.errShort;render();return}
 
   const demo=isAnonymousSession(state.session);
   const q=state.ai.quota;
-  if(demo){state.ai.error=L.demoLocked;if(typeof renderDashIfHere==='function')renderDashIfHere();return}
+  if(demo){state.ai.error=L.demoLocked;render();return}
   if(!q||!q.allowed){
     state.ai.error=q&&q.reason==='quota_exhausted'?L.quotaExhausted:L.planLockedErr;
-    if(typeof renderDashIfHere==='function')renderDashIfHere();
+    render();
     return;
   }
 
   state.ai.busy=true;
   state.ai.draftPrompt=prompt;
-  if(typeof renderDashIfHere==='function') renderDashIfHere();
+  state.ai.livePhase=1;
+  state.ai.livePhaseText=(L.phases&&L.phases.reading)||'';
+  render();
 
   try{
     const baseFiles=getAiSafeFiles(store).filter(x=>x.path!=='README.txt');
@@ -158,22 +214,35 @@ async function handleAiPromptSubmit(f){
         method:'POST',
         headers:{
           'Content-Type':'application/json',
+          'Accept':'text/event-stream, application/json',
           'apikey':window.TW_CONFIG.SUPABASE_KEY,
           'Authorization':'Bearer '+state.session.access_token
         },
-        body:JSON.stringify({prompt,lang:state.lang,store_id:store?store.id:null,files:baseFiles})
-      }),75000,'ai timeout');
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok){
-        errCode=String(j.error||('HTTP '+r.status));
-        errDetail=String(j.detail||'');
+        body:JSON.stringify({prompt,lang:state.lang,store_id:store?store.id:null,files:baseFiles,stream:true})
+      }),90000,'ai timeout');
+
+      const ct=String(r.headers.get('content-type')||'');
+      if(r.ok&&ct.includes('text/event-stream')&&r.body&&typeof r.body.getReader==='function'){
+        const sse=await consumeAiSseStream(r);
+        if(sse.error){
+          errCode=String(sse.error.error||'ai_provider_failed');
+          errDetail=String(sse.error.detail||'');
+        }else{
+          resData=sse.data;
+        }
       }else{
-        resData=j;
+        const j=await r.json().catch(()=>({}));
+        if(!r.ok){
+          errCode=String(j.error||('HTTP '+r.status));
+          errDetail=String(j.detail||'');
+        }else{
+          resData=j;
+        }
       }
     }else if(sb&&sb.functions&&typeof sb.functions.invoke==='function'){
       const out=await withTimeout(sb.functions.invoke('ai-builder',{
         body:{prompt,lang:state.lang,store_id:store?store.id:null,files:baseFiles}
-      }),75000,'ai timeout');
+      }),90000,'ai timeout');
       if(out&&out.error) errCode=String(out.error.message||'ai_provider_failed');
       else resData=out&&out.data;
     }else{
@@ -189,9 +258,12 @@ async function handleAiPromptSubmit(f){
       return;
     }
 
-    if(resData&&Array.isArray(resData.files)&&resData.files.length){
-      state.ai.files=resData.files;
-      state.ai.audit=resData.audit||runAiSecurityAudit(resData.files);
+    if(resData&&(resData.reply||(Array.isArray(resData.files)&&resData.files.length))){
+      if(resData.project_id) state.ai.projectId=resData.project_id;
+      if(Array.isArray(resData.files)&&resData.files.length){
+        state.ai.files=resData.files;
+        state.ai.audit=resData.audit||runAiSecurityAudit(resData.files);
+      }
       if(resData.quota) state.ai.quota=resData.quota;
       state.ai.planSteps=Array.isArray(resData.plan_steps)?resData.plan_steps:[];
       state.ai.messages=[
@@ -200,7 +272,7 @@ async function handleAiPromptSubmit(f){
         {role:'assistant',content:String(resData.reply||L.updatedOk),files_changed:Array.isArray(resData.files_changed)?resData.files_changed:[]}
       ].slice(-40);
       state.ai.draftPrompt='';
-      state.ai.notice=L.updatedOk;
+      state.ai.notice=resData.mode==='chat'?L.repliedOk:L.updatedOk;
       if(resData.files_changed&&resData.files_changed[0]) state.ai.activeFile=resData.files_changed[0];
     }else{
       state.ai.error=L.errGeneric;
@@ -210,18 +282,23 @@ async function handleAiPromptSubmit(f){
     state.ai.error=msg.includes('ai_not_configured')?L.notConfigured:(msg.includes('timeout')?L.errTimeout:L.errGeneric);
   }finally{
     state.ai.busy=false;
-    if(typeof renderDashIfHere==='function') renderDashIfHere();
+    state.ai.livePhase=0;
+    state.ai.livePhaseText='';
+    render();
   }
 }
 
 async function handleAiDirectExport(btn){
   const store=typeof getDashStore==='function'?getDashStore():null;
+  const files=getAiSafeFiles(store);
+  const planId=typeof getUserPlanId==='function'?getUserPlanId():'merchant';
+  if(!state.ai) state.ai=createEmptyAiState();
   if(!store){
     if(typeof setDashTab==='function') setDashTab('plans');
+    location.hash='dashboard';
     return;
   }
   const D=T[state.lang].dash;
-  if(!state.ai) state.ai=createEmptyAiState();
   state.ai.error='';
   state.ai.notice='';
   if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
@@ -234,13 +311,99 @@ async function handleAiDirectExport(btn){
     }else{
       if(typeof loadMyExports==='function') await loadMyExports(true);
       if(typeof setDashTab==='function') setDashTab('plans');
+      location.hash='dashboard';
     }
   }catch(e){
-    state.ai.error=D.errExportRequest;
+    state.ai.error=planId==='pro'?D.errExportRequest:T[state.lang].ai.needPayMsg;
   }finally{
     if(typeof setBtnLoading==='function') setBtnLoading(btn,false,T[state.lang].ai.exportPaidBtn);
-    if(typeof renderDashIfHere==='function') renderDashIfHere();
+    render();
   }
+}
+
+async function handleAiResetProject(btn){
+  if(!state.ai) state.ai=createEmptyAiState();
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
+  try{
+    if(sb&&sb.rpc&&state.session&&!isAnonymousSession(state.session)){
+      await sb.rpc('reset_ai_workspace',{p_store_id:store?store.id:null});
+    }
+    state.ai.projectId='';
+    state.ai.messages=[];
+    state.ai.planSteps=[];
+    state.ai.files=getAiSafeFiles(store);
+    state.ai.audit=runAiSecurityAudit(state.ai.files);
+    state.ai.notice=T[state.lang].ai.resetDoneMsg;
+  }catch(e){
+    state.ai.error=T[state.lang].ai.errGeneric;
+  }finally{
+    if(typeof setBtnLoading==='function') setBtnLoading(btn,false,T[state.lang].ai.resetProjectBtn);
+    render();
+  }
+}
+
+async function loadStandaloneAiPreview(projId){
+  if(!state.ai) state.ai=createEmptyAiState();
+  if(!projId||!sb||!sb.rpc) return;
+  if(state.ai.standalonePreview&&state.ai.standalonePreview.id===projId) return;
+  if(state.ai.standaloneLoading) return;
+  state.ai.standaloneLoading=true;
+  state.ai.standaloneError='';
+  try{
+    const {data,error}=await sb.rpc('get_ai_preview',{p_project_id:projId});
+    if(error||!data||!Array.isArray(data.files)||!data.files.length){
+      state.ai.standaloneError=T[state.lang].ai.previewNotFound;
+      state.ai.standalonePreview=null;
+    }else{
+      state.ai.standalonePreview=Object.assign({files:data.files},data.project||{id:projId});
+    }
+  }catch(e){
+    state.ai.standaloneError=T[state.lang].ai.previewNotFound;
+  }finally{
+    state.ai.standaloneLoading=false;
+    render();
+  }
+}
+
+function vAiStandalonePreview(projId){
+  const L=T[state.lang];
+  const A=L.ai;
+  if(!state.authReady) return `<section class="narrow"><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
+  if(!state.session) return `<section class="narrow"><div class="panel stack"><p class="err">${esc(A.previewAuthReq)}</p><a class="btn" href="#login">${esc(L.login)}</a></div></section>`;
+  const pv=state.ai&&state.ai.standalonePreview&&state.ai.standalonePreview.id===projId?state.ai.standalonePreview:null;
+  if(!pv&&state.ai&&state.ai.standaloneError){
+    return `<section class="narrow"><div class="panel stack"><p class="err">${esc(state.ai.standaloneError)}</p><a class="btn" href="#ai">${esc(A.backToAiBtn)}</a></div></section>`;
+  }
+  if(!pv){
+    return `<section class="narrow"><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
+  }
+  return `<section class="dash-wrap stack">
+    <div class="panel dhead">
+      <div>
+        <strong>${esc(pv.title||A.previewTab)}</strong>
+        <span class="note" style="display:block">${esc(A.standaloneNote)}</span>
+      </div>
+      <div class="row">
+        <a class="btn ghost sm" href="#ai">${esc(A.backToAiBtn)}</a>
+        <button type="button" class="btn sm" data-act="aiDirectExport">${esc(A.exportPaidBtn)}</button>
+      </div>
+    </div>
+    <iframe class="ai-preview ai-preview-full" sandbox="allow-scripts" title="${esc(pv.title||A.previewTab)}" srcdoc="${esc(buildAiPreviewSrcDoc(pv.files))}"></iframe>
+  </section>`;
+}
+
+function vAiHub(){
+  const L=T[state.lang];
+  if(!state.authReady) return `<section class="narrow"><h1>${esc(L.ai.kicker)}</h1><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  return `<section class="dash-wrap stack">
+    <div class="dhead">
+      <div><h1 style="margin:0">${esc(L.ai.headline)}</h1><p class="muted" style="margin:4px 0 0">${esc(L.ai.sub)}</p></div>
+      <a class="btn ghost sm" href="#dashboard">${esc(L.dashboard)}</a>
+    </div>
+    ${renderAiStudioTab(store)}
+  </section>`;
 }
 
 function renderAiStudioTab(store){
@@ -274,11 +437,16 @@ function renderAiStudioTab(store){
 
   const quickChips=(A.prompts||[]).map(p=>`<button type="button" class="btn ghost sm ai-chip" data-act="aiQuickPrompt" data-prompt="${esc(p)}" ${unlocked?'':'disabled'}>${esc(p)}</button>`).join('');
 
-  const agentProgress=state.ai.busy
-    ?`<div class="ai-agent-box stack"><strong>${esc(A.agentWorkingTitle)}</strong><ul class="ai-steps-list">${(A.agentSteps||[]).map((s,idx)=>`<li class="ai-step-active">${idx+1}. ${esc(s)}</li>`).join('')}</ul></div>`
-    :(Array.isArray(state.ai.planSteps)&&state.ai.planSteps.length
-      ?`<div class="ai-agent-box stack"><strong>${esc(A.agentDoneTitle)}</strong><ul class="ai-steps-list">${state.ai.planSteps.map(s=>`<li class="ai-step-done">✓ ${esc(s)}</li>`).join('')}</ul></div>`
-      :'');
+  const phaseStep=Number(state.ai.livePhase)||0;
+  const phaseKeys=['reading','planning','building','auditing','ready'];
+  const liveBoxHtml=`<div id="aiLivePhaseBox" class="ai-agent-box stack" ${state.ai.busy?'':'hidden'}>
+    <div class="dhead"><strong>${esc(A.agentWorkingTitle)}</strong><span class="badge-st" data-phase-lbl>${esc(state.ai.livePhaseText||((A.phases&&A.phases.reading)||''))}</span></div>
+    <ul class="ai-steps-list">${phaseKeys.map((pk,i)=>{const s=i+1;const cls=s<phaseStep?'ai-step-done':(s===phaseStep?'ai-step-active':'');return `<li data-step="${s}" class="${cls}">${s}. ${esc((A.phases&&A.phases[pk])||pk)}</li>`}).join('')}</ul>
+  </div>`;
+
+  const doneBoxHtml=(!state.ai.busy&&Array.isArray(state.ai.planSteps)&&state.ai.planSteps.length)
+    ?`<div class="ai-agent-box stack"><strong>${esc(A.agentDoneTitle)}</strong><ul class="ai-steps-list">${state.ai.planSteps.map(s=>`<li class="ai-step-done">✓ ${esc(s)}</li>`).join('')}</ul></div>`
+    :'';
 
   const msgsHtml=state.ai.messages.length
     ?state.ai.messages.map(m=>`<div class="ai-msg ai-msg-${esc(m.role)}">
@@ -290,15 +458,17 @@ function renderAiStudioTab(store){
 
   const fileTreeHtml=files.map(f=>`<button type="button" class="ai-file-btn${f.path===activePath?' on':''}" data-act="aiSelectFile" data-path="${esc(f.path)}"><span dir="ltr">${esc(f.path)}</span></button>`).join('');
 
+  const frameCls=state.ai.previewDevice==='mobile'?'ai-preview ai-preview-mob':'ai-preview';
   const mainPane=state.ai.viewMode==='code'
     ?`<div class="ai-code-wrap"><div class="dhead"><code dir="ltr">${esc(activePath)}</code><span class="note">${esc(A.cloudOnlyNote)}</span></div><pre class="ai-code" dir="ltr"><code>${esc(activeFileObj.content)}</code></pre></div>`
-    :`<iframe class="ai-preview" sandbox="allow-scripts" title="${esc(A.previewTab)}" srcdoc="${esc(buildAiPreviewSrcDoc(files))}"></iframe>`;
+    :`<div class="ai-preview-wrap"><iframe class="${frameCls}" sandbox="allow-scripts" title="${esc(A.previewTab)}" srcdoc="${esc(buildAiPreviewSrcDoc(files))}"></iframe></div>`;
 
   const auditChecksHtml=(audit.checks||[]).map(c=>`<li class="ai-audit-item ${c.ok?'is-pass':'is-fail'}"><span class="ai-audit-mark" aria-hidden="true">${c.ok?'✓':'!'}</span><span>${esc((A.auditItems&&A.auditItems[c.id])||c.label||c.id)}</span></li>`).join('');
 
   const exportBtnAct=store?'aiDirectExport':'dashTab';
   const exportBtnExtra=store?'':'data-tab="plans"';
   const exportLabel=planId==='pro'&&store?A.exportProBtn:A.exportPaidBtn;
+  const previewUrlBtn=state.ai.projectId?`<a class="btn ghost sm" href="#preview-${esc(state.ai.projectId)}">${esc(A.openLiveLinkBtn)}</a>`:'';
 
   return `<div class="ai-studio stack">
     <div class="panel ai-hero stack">
@@ -320,12 +490,19 @@ function renderAiStudioTab(store){
 
     <div class="ai-grid">
       <section class="panel ai-chat stack">
-        <div class="dhead"><h3 style="margin:0">${esc(A.chatTitle)}</h3><span class="badge-st">${esc(planId==='pro'?A.modeArchitect:A.modeBuilder)}</span></div>
+        <div class="dhead">
+          <h3 style="margin:0">${esc(A.chatTitle)}</h3>
+          <div class="row">
+            <span class="badge-st">${esc(planId==='pro'?A.modeArchitect:A.modeBuilder)}</span>
+            ${unlocked&&state.ai.messages.length?`<button type="button" class="btn ghost sm" data-act="aiResetProject">${esc(A.resetProjectBtn)}</button>`:''}
+          </div>
+        </div>
         <div class="ai-chips">${quickChips}</div>
-        ${agentProgress}
+        ${liveBoxHtml}
+        ${doneBoxHtml}
         <div class="ai-msgs" aria-live="polite">${msgsHtml}</div>
         <form data-form="ai-prompt" class="stack" novalidate>
-          <label><span class="lbl">${esc(A.promptLbl)}</span><textarea name="prompt" rows="3" maxlength="2000" placeholder="${esc(A.promptPh)}" ${unlocked?'':'disabled'}>${esc(state.ai.draftPrompt||'')}</textarea></label>
+          <label><span class="lbl">${esc(A.promptLbl)}</span><textarea name="prompt" rows="3" maxlength="2500" placeholder="${esc(A.promptPh)}" ${unlocked?'':'disabled'}>${esc(state.ai.draftPrompt||'')}</textarea></label>
           ${state.ai.error?`<p class="err" aria-live="polite">${esc(state.ai.error)}</p>`:''}
           ${state.ai.notice?`<p class="banner" aria-live="polite" style="margin:0">${esc(state.ai.notice)}</p>`:''}
           <div class="row">
@@ -341,8 +518,12 @@ function renderAiStudioTab(store){
           <div class="row">
             <button type="button" class="btn sm ${state.ai.viewMode==='preview'?'':'ghost'}" data-act="aiViewMode" data-mode="preview">${esc(A.previewTab)}</button>
             <button type="button" class="btn sm ${state.ai.viewMode==='code'?'':'ghost'}" data-act="aiViewMode" data-mode="code">${esc(A.codeTab)}</button>
+            ${state.ai.viewMode==='preview'?`<button type="button" class="btn ghost sm" data-act="aiToggleDevice">${esc(state.ai.previewDevice==='mobile'?A.deviceDesktop:A.deviceMobile)}</button>`:''}
           </div>
-          <button type="button" class="btn sm" data-act="${exportBtnAct}" ${exportBtnExtra} ${unlocked?'':'disabled'}>${esc(exportLabel)}</button>
+          <div class="row">
+            ${previewUrlBtn}
+            <button type="button" class="btn sm" data-act="${exportBtnAct}" ${exportBtnExtra} ${unlocked?'':'disabled'}>${esc(exportLabel)}</button>
+          </div>
         </div>
         <div class="ai-file-tree" role="tablist" aria-label="${esc(A.filesTitle)}">${fileTreeHtml}</div>
         ${mainPane}

@@ -254,6 +254,13 @@
     if(name==='get_ai_workspace'){
       return {data:{project:null,files:[],messages:[]},error:null};
     }
+    if(name==='get_ai_preview'){
+      if(!session||!session.user) return {data:null,error:{message:'غير مصرح',status:401}};
+      return {data:{project:{id:args.p_project_id,title:D.store.name},files:[{path:'index.html',content:'<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="storeApp"><h1>'+D.store.name+'</h1></div></body></html>'},{path:'style.css',content:'body{font-family:sans-serif}'}]},error:null};
+    }
+    if(name==='reset_ai_workspace'){
+      return {data:true,error:null};
+    }
     if(name==='place_order'){
       ordersExtra.push(args);
       const oid='00000000-0000-0000-0000-'+String(100+ordersExtra.length).padStart(12,'0');
