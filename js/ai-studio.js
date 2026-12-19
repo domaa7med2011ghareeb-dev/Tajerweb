@@ -454,10 +454,12 @@ function vAiHub(){
   const L=T[state.lang];
   if(!state.authReady) return `<section class="narrow"><h1>${esc(L.ai.kicker)}</h1><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
   const store=typeof getDashStore==='function'?getDashStore():null;
+  const backHref=state.session?'#dashboard':'#home';
+  const backLbl=state.session?L.dashboard:L.home;
   return `<section class="dash-wrap stack">
     <div class="dhead">
       <div><h1 style="margin:0">${esc(L.ai.headline)}</h1><p class="muted" style="margin:4px 0 0">${esc(L.ai.sub)}</p></div>
-      <a class="btn ghost sm" href="#dashboard">${esc(L.dashboard)}</a>
+      <a class="btn ghost sm" href="${backHref}">${esc(backLbl)}</a>
     </div>
     ${renderAiStudioTab(store)}
   </section>`;
@@ -468,27 +470,30 @@ function renderAiStudioTab(store){
   const A=L.ai;
   if(!state.ai) state.ai=createEmptyAiState();
   const demo=isAnonymousSession(state.session);
+  const isShowcase=!!(!state.session||demo);
   const planId=typeof getUserPlanId==='function'?getUserPlanId():'merchant';
   const q=state.ai.quota||{allowed:false,reason:demo?'demo':'plan_locked',plan:planId,unlimited:false,daily_limit:0,used:0,remaining:0,pct:0};
   const files=getAiSafeFiles(store);
   const audit=state.ai.audit||runAiSecurityAudit(files);
   const activePath=files.some(f=>f.path===state.ai.activeFile)?state.ai.activeFile:(files[0]&&files[0].path||'index.html');
   const activeFileObj=files.find(f=>f.path===activePath)||{path:activePath,content:''};
-  const unlocked=!!(!demo&&(planId==='plus'||planId==='pro'));
+  const unlocked=!!(!isShowcase&&(planId==='plus'||planId==='pro'));
   const canSend=unlocked&&!!q.allowed&&!state.ai.busy;
 
-  const pctNum=q.unlimited?100:Math.max(0,Math.min(100,Number(q.pct)||0));
+  const pctNum=q.unlimited?100:(isShowcase?100:Math.max(0,Math.min(100,Number(q.pct)||0)));
   const quotaText=q.unlimited
     ?A.unlimitedLbl
-    :(unlocked?A.quotaLbl.replace('{pct}',String(pctNum)).replace('{rem}',String(q.remaining||0)).replace('{cap}',String(q.daily_limit||15)):A.lockedBadge);
+    :(isShowcase?A.recordedBadge:(unlocked?A.quotaLbl.replace('{pct}',String(pctNum)).replace('{rem}',String(q.remaining||0)).replace('{cap}',String(q.daily_limit||15)):A.lockedBadge));
 
   const lockBanner=!unlocked?`<div class="panel ai-lock-banner stack">
     <div class="dhead">
-      <div><strong>${esc(demo?A.demoLockedTitle:A.lockedTitle)}</strong><p class="note" style="margin:4px 0 0">${esc(demo?A.demoLocked:A.lockedSub)}</p></div>
-      <span class="badge-st">${esc(A.lockedBadge)}</span>
+      <div><strong>${esc(isShowcase?A.recordedTitle:A.lockedTitle)}</strong><p class="note" style="margin:4px 0 0">${esc(isShowcase?A.recordedSub:A.lockedSub)}</p></div>
+      <span class="badge-st ${isShowcase?'badge-ok':''}">${esc(isShowcase?A.recordedBadge:A.lockedBadge)}</span>
     </div>
     <div class="row">
-      <button type="button" class="btn sm" data-act="dashTab" data-tab="plans">${esc(A.upgradeCta)}</button>
+      ${state.session
+        ?`<button type="button" class="btn sm" data-act="dashTab" data-tab="plans">${esc(A.upgradeCta)}</button>`
+        :`<a class="btn sm" href="#register">${esc(L.register)}</a><a class="btn ghost sm" href="#home">${esc(L.home)}</a>`}
     </div>
   </div>`:'';
 
@@ -505,8 +510,12 @@ function renderAiStudioTab(store){
     ?`<div class="ai-agent-box stack"><strong>${esc(A.agentDoneTitle)}</strong><ul class="ai-steps-list">${state.ai.planSteps.map(s=>`<li class="ai-step-done">✓ ${esc(s)}</li>`).join('')}</ul></div>`
     :'';
 
-  const msgsHtml=state.ai.messages.length
-    ?state.ai.messages.map(m=>`<div class="ai-msg ai-msg-${esc(m.role)}">
+  const displayMsgs=state.ai.messages.length?state.ai.messages:(isShowcase?[
+    {role:'user',content:A.recordedPrompt,files_changed:[]},
+    {role:'assistant',content:A.recordedReply,files_changed:['index.html','style.css','store-data.js','app.js','manifest.json','vercel.json']}
+  ]:[]);
+  const msgsHtml=displayMsgs.length
+    ?displayMsgs.map(m=>`<div class="ai-msg ai-msg-${esc(m.role)}">
       <strong>${esc(m.role==='user'?A.youLbl:A.aiLbl)}</strong>
       <p>${esc(m.content)}</p>
       ${Array.isArray(m.files_changed)&&m.files_changed.length?`<span class="note" dir="ltr">${esc(m.files_changed.join(', '))}</span>`:''}

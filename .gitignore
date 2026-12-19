@@ -3,3 +3,7 @@ tools/browser-tests/shots*/
 *.log
 *.tmp
 *.bak
+
+PROJECT_STATE.md
+supabase/.temp/
+

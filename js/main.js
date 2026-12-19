@@ -137,7 +137,7 @@ function render(){
   document.documentElement.dataset.motion=state.reduceMotion?'reduce':'normal';
   if(L.pageTitle) document.title=L.pageTitle;
   const h=location.hash.slice(1)||'home';
-  if((h==='dashboard'||h==='account'||h==='admin'||h==='ai'||h.startsWith('preview-'))&&state.authReady&&!state.session){location.hash='login';return}
+  if((h==='dashboard'||h==='account'||h==='admin'||h.startsWith('preview-'))&&state.authReady&&!state.session){location.hash='login';return}
   if((h==='login'||h==='register'||h==='verify-email')&&state.authReady&&state.session&&!isAnonymousSession(state.session)){location.hash='dashboard';return}
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadTemplates==='function') loadTemplates(false);
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadPlans==='function') loadPlans(false);
