@@ -137,13 +137,15 @@ function render(){
   document.documentElement.dataset.motion=state.reduceMotion?'reduce':'normal';
   if(L.pageTitle) document.title=L.pageTitle;
   const h=location.hash.slice(1)||'home';
-  if((h==='dashboard'||h==='account'||h==='admin')&&state.authReady&&!state.session){location.hash='login';return}
+  if((h==='dashboard'||h==='account'||h==='admin'||h==='ai')&&state.authReady&&!state.session){location.hash='login';return}
+  if(h==='ai'){state.dash.tab='ai';location.hash='dashboard';return}
   if((h==='login'||h==='register'||h==='verify-email')&&state.authReady&&state.session&&!isAnonymousSession(state.session)){location.hash='dashboard';return}
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadTemplates==='function') loadTemplates(false);
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadPlans==='function') loadPlans(false);
   if(h==='dashboard'&&state.authReady&&state.session&&!state.profileError&&(isAnonymousSession(state.session)||String((state.profile&&state.profile.full_name)||'').trim())){
     if(typeof loadMyStores==='function') loadMyStores(false);
     if(typeof loadMyExports==='function'&&!isAnonymousSession(state.session)) loadMyExports(false);
+    if(typeof loadAiStudioState==='function'&&!isAnonymousSession(state.session)) loadAiStudioState(false);
     if(Array.isArray(state.myStores)&&state.myStores.length&&typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
   }
   if(h==='admin'&&state.authReady&&isAdminUser()&&typeof loadAdminData==='function'){
@@ -402,6 +404,7 @@ document.addEventListener('click',e=>{
     state.ai.notice=T[state.lang].ai.auditDoneMsg;
     render();
   }
+  else if(a==='aiDirectExport'&&typeof handleAiDirectExport==='function') handleAiDirectExport(el);
   else if(a==='dashPeriod') setDashPeriod(el.dataset.period);
   else if(a==='dashReloadStats'){loadDashSummary(true);if(typeof loadDashAnalytics==='function')loadDashAnalytics(true);render()}
   else if(a==='requestExport'&&typeof requestStoreExport==='function') requestStoreExport(el.dataset.store,el);

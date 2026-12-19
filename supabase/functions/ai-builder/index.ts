@@ -1,9 +1,6 @@
 // supabase/functions/ai-builder/index.ts
 // دالة خادم حقيقية (Supabase Edge Function) لبناء وتعديل ومراجعة مواقع المتاجر بالذكاء الاصطناعي.
 // تحفظ مفاتيح الذكاء الاصطناعي في Supabase Secrets فقط (ممنوع تمامًا وضع أي مفتاح في الواجهة).
-// تدعم تلقائيًا:
-//   1) ANTHROPIC_API_KEY (Claude Sonnet 4 — الأفضل جودة للتصاميم والواجهات)
-//   2) GEMINI_API_KEY    (Gemini 2.5 Flash لباقة Plus و Gemini 2.5 Pro لباقة Pro)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -81,46 +78,49 @@ function auditProjectFiles(files: VirtualFile[]) {
 function buildSystemPrompt(tier: string, lang: string, storeInfo: Record<string, unknown>) {
   const isPro = tier === 'pro';
   const langName = lang === 'ar' ? 'Arabic' : lang === 'de' ? 'German' : lang === 'fr' ? 'French' : 'English';
+  const hasRealProds = Array.isArray(storeInfo.products) && storeInfo.products.length > 0;
   return [
-    'You are Tajer Web AI Architect — a senior full-stack frontend engineer and UX designer.',
-    `Reply to the user in ${langName} with clear, helpful, concise explanations.`,
-    'Your task: generate or refine a complete, production-grade, static multi-file e-commerce storefront.',
+    'You are Tajer Web AI Architect — an autonomous senior full-stack frontend engineer & brand designer (like Claude / Antigravity).',
+    `Reply to the user in ${langName} explaining clearly what you designed and built.`,
+    'Your job: build or transform a COMPLETE, agency-grade, static multi-file e-commerce store website tailored 100% to the user prompt.',
+    'AUTONOMOUS BEHAVIOR:',
+    '- You own the entire storefront: layout, visual identity, color palette, typography, sections, catalog, interactive JS, and security headers.',
+    '- Update store-data.js (`window.TAJER_STORE = {...};`) with realistic store name, description, city, working hours, and a rich catalog of 6-8 realistic products with categories & prices matching the user request' + (hasRealProds ? ' (preserve or enhance the merchant existing products if relevant).' : '.'),
+    '- Update index.html, style.css, and app.js so the storefront looks bespoke, modern, responsive, and dramatically distinct from a generic template.',
+    '- Keep app.js reading from `window.TAJER_STORE` and rendering into `#storeApp` (or existing root) with live search, category chips, sorting, favorites, quick-view product modal, cart drawer, WhatsApp order checkout, and light/dark theme toggle.',
     'STRICT SECURITY RULES (never violate):',
-    '- Zero inline <script> blocks in index.html; put ALL JS in app.js (external script).',
+    '- Zero inline <script> blocks in index.html; put ALL JS in store-data.js and app.js (loaded via <script src="...">).',
     '- Zero inline event handlers (onclick=, onerror=, etc.). Use addEventListener delegation.',
-    '- Escape EVERY dynamic text interpolated into HTML with esc(), and validate URLs with safeUrl().',
+    '- Always define `esc()` and `safeUrl()` in app.js and escape EVERY dynamic value interpolated into HTML.',
     '- Never include eval(), new Function(), document.write(), or any API/secret keys.',
-    '- Keep vercel.json with strict Content-Security-Policy (script-src \'self\').',
+    '- Include vercel.json with strict Content-Security-Policy (script-src \'self\') and manifest.json.',
     '- Never include cost_price or owner_id anywhere.',
     isPro
-      ? 'MODE: PRO ARCHITECT — Craft a bespoke, agency-grade multi-section design: elevated hero banner, live search, category/price filters, sort control, product quick-view modal, wishlist, cart drawer, customer reviews/FAQ section, light/dark mode toggle, smooth CSS transitions, SEO/OG metadata, and PWA manifest.json.'
-      : 'MODE: PLUS BUILDER — Craft a clean, modern responsive storefront with search, category filter, product cards, cart drawer, WhatsApp checkout, and strict security headers.',
-    `STORE CONTEXT (safe public fields only): ${JSON.stringify(storeInfo)}`,
-    'OUTPUT STRICT JSON ONLY matching this exact schema (no markdown fences):',
-    '{"reply":"short explanation in user language","files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"app.js","content":"..."},{"path":"vercel.json","content":"..."}]}',
+      ? 'MODE: PRO ARCHITECT — Craft an extraordinary, high-conversion luxury storefront: asymmetric/split hero banner, curated featured collection strip, live search + category tabs + price sort, product quick-view modal, wishlist, slide-over cart drawer, customer testimonials, FAQ accordion, newsletter/WhatsApp CTA banner, and polished micro-animations.'
+      : 'MODE: PLUS BUILDER — Craft a clean, modern responsive storefront with hero, live search, category filter, product cards, cart drawer, WhatsApp checkout, and strict security headers.',
+    `STORE CONTEXT: ${JSON.stringify(storeInfo)}`,
+    'OUTPUT STRICT JSON ONLY (no markdown fences) matching:',
+    '{"reply":"concise summary in user language","plan_steps":["step 1","step 2","step 3","step 4"],"files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"store-data.js","content":"window.TAJER_STORE = ...;"},{"path":"app.js","content":"..."},{"path":"manifest.json","content":"..."},{"path":"vercel.json","content":"..."}]}',
   ].join('\n');
 }
 
-function parseAiJson(raw: string): { reply: string; files: VirtualFile[] } | null {
+function parseAiJson(raw: string): { reply: string; plan_steps: string[]; files: VirtualFile[] } | null {
   const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const extract = (obj: Record<string, unknown>) => ({
+    reply: String(obj.reply || '').slice(0, 6000),
+    plan_steps: Array.isArray(obj.plan_steps) ? obj.plan_steps.slice(0, 8).map(x => String(x || '').slice(0, 140)).filter(Boolean) : [],
+    files: sanitizeFiles(obj.files),
+  });
   try {
     const parsed = JSON.parse(trimmed);
-    if (parsed && typeof parsed === 'object') {
-      return {
-        reply: String(parsed.reply || '').slice(0, 6000),
-        files: sanitizeFiles(parsed.files),
-      };
-    }
+    if (parsed && typeof parsed === 'object') return extract(parsed as Record<string, unknown>);
   } catch {
     const start = trimmed.indexOf('{');
     const end = trimmed.lastIndexOf('}');
     if (start >= 0 && end > start) {
       try {
         const parsed = JSON.parse(trimmed.slice(start, end + 1));
-        return {
-          reply: String(parsed.reply || '').slice(0, 6000),
-          files: sanitizeFiles(parsed.files),
-        };
+        if (parsed && typeof parsed === 'object') return extract(parsed as Record<string, unknown>);
       } catch {
         return null;
       }
@@ -130,7 +130,7 @@ function parseAiJson(raw: string): { reply: string; files: VirtualFile[] } | nul
 }
 
 async function callClaude(apiKey: string, systemPrompt: string, userPrompt: string, currentFiles: VirtualFile[]) {
-  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 22000)}`).join('\n\n');
+  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 16000)}`).join('\n\n');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -140,42 +140,68 @@ async function callClaude(apiKey: string, systemPrompt: string, userPrompt: stri
     },
     body: JSON.stringify({
       model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514',
-      max_tokens: 8192,
+      max_tokens: 12000,
       system: systemPrompt,
       messages: [
         { role: 'user', content: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` },
       ],
     }),
   });
-  if (!res.ok) throw new Error(`Claude HTTP ${res.status}`);
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Claude HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
+  }
   const data = await res.json();
-  const txt = (data?.content || []).map((b: { text?: string }) => b?.text || '').join('\n');
-  return txt;
+  return (data?.content || []).map((b: { text?: string }) => b?.text || '').join('\n');
+}
+
+async function invokeGeminiModel(apiKey: string, model: string, systemPrompt: string, userContent: string, temp: number, timeoutMs: number) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort('gemini_timeout'), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          temperature: temp,
+          maxOutputTokens: 16384,
+          responseMimeType: 'application/json',
+        },
+        contents: [{ role: 'user', parts: [{ text: userContent }] }],
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`Gemini ${model} HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+    }
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!text) throw new Error(`Gemini ${model} empty response`);
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function callGemini(apiKey: string, tier: string, systemPrompt: string, userPrompt: string, currentFiles: VirtualFile[]) {
-  const model = tier === 'pro'
-    ? (Deno.env.get('GEMINI_PRO_MODEL') || 'gemini-2.5-pro')
-    : (Deno.env.get('GEMINI_FLASH_MODEL') || 'gemini-2.5-flash');
-  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 22000)}`).join('\n\n');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      generationConfig: {
-        temperature: tier === 'pro' ? 0.55 : 0.45,
-        responseMimeType: 'application/json',
-      },
-      contents: [
-        { role: 'user', parts: [{ text: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` }] },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 14000)}`).join('\n\n');
+  const userContent = `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}`;
+  const flashModel = Deno.env.get('GEMINI_FLASH_MODEL') || 'gemini-2.5-flash';
+  const proModel = Deno.env.get('GEMINI_PRO_MODEL') || 'gemini-2.5-pro';
+
+  if (tier === 'pro') {
+    try {
+      return await invokeGeminiModel(apiKey, proModel, systemPrompt, userContent, 0.55, 38000);
+    } catch {
+      // Fallback تلقائي لـ Gemini 2.5 Flash السريع لو Pro أخذ وقت أطول أو واجه ضغط مجاني
+      return await invokeGeminiModel(apiKey, flashModel, systemPrompt, userContent, 0.55, 35000);
+    }
+  }
+  return await invokeGeminiModel(apiKey, flashModel, systemPrompt, userContent, 0.45, 35000);
 }
 
 Deno.serve(async (req: Request) => {
@@ -230,10 +256,9 @@ Deno.serve(async (req: Request) => {
 
   const adminClient = createClient(supabaseUrl, serviceKey);
 
-  // تحقق ذري وخصم الحصة اليومية + Rate Limit من قاعدة البيانات
   const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
   if (qErr) {
-    return jsonResp(req, 500, { error: 'quota_error' });
+    return jsonResp(req, 500, { error: 'quota_error', detail: qErr.message });
   }
   if (!quota?.allowed) {
     return jsonResp(req, quota?.reason === 'plan_locked' ? 403 : 429, {
@@ -274,14 +299,12 @@ Deno.serve(async (req: Request) => {
       return jsonResp(req, 502, { error: 'invalid_ai_output' });
     }
 
-    // دمج الملفات الجديدة فوق الحالية للحفاظ على store-data.js وغيره من الملفات
     const mergedMap = new Map<string, string>();
     for (const f of incomingFiles) mergedMap.set(f.path, f.content);
     for (const f of parsed.files) mergedMap.set(f.path, f.content);
     const mergedFiles = [...mergedMap.entries()].map(([path, content]) => ({ path, content }));
     const audit = auditProjectFiles(mergedFiles);
 
-    // إنشاء/تحديث المشروع السحابي في Supabase
     let projectId: string | null = null;
     let projQuery = adminClient
       .from('ai_projects')
@@ -334,6 +357,7 @@ Deno.serve(async (req: Request) => {
       provider: anthropicKey ? 'claude' : 'gemini',
       project_id: projectId,
       reply: parsed.reply,
+      plan_steps: parsed.plan_steps,
       files: mergedFiles,
       files_changed: parsed.files.map(f => f.path),
       audit,
@@ -341,6 +365,6 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
-    return jsonResp(req, 502, { error: 'ai_provider_failed', detail: String((err as Error)?.message || '').slice(0, 120) });
+    return jsonResp(req, 502, { error: 'ai_provider_failed', detail: String((err as Error)?.message || '').slice(0, 180) });
   }
 });

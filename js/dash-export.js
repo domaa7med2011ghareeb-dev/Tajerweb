@@ -113,7 +113,10 @@ async function downloadStoreExportZip(orderId,btn){
     if(error) throw error;
     if(!data||!data.store) throw new Error('missing export payload');
     const storeObj=typeof getDashStore==='function'?getDashStore():null;
-    const files=buildExportedStoreFiles(data,storeObj);
+    const aiFiles=(state.ai&&state.ai.projectId&&Array.isArray(state.ai.files)&&state.ai.files.length&&state.ai.loadedForStore===data.store.id)
+      ?state.ai.files.map(f=>({name:f.path,content:f.content}))
+      :null;
+    const files=aiFiles&&aiFiles.length?aiFiles:buildExportedStoreFiles(data,storeObj);
     const blob=buildZipBlob(files);
     const slug=String(data.store.slug||'store').replace(/[^a-z0-9-]/gi,'')||'store';
     triggerBlobDownload(blob,`${slug}-tajerweb-site.zip`);

@@ -580,6 +580,7 @@ function vDashboard(){const L=T[state.lang];
     storeSection=`<div class="panel stack"><h2 style="font-size:calc(20px * var(--fz))">${L.demoSetupTitle}</h2><p class="note">${L.demoSetupBody}</p><div class="row"><button type="button" class="btn" data-act="startDemo" data-label="${esc(L.demoSetupTitle)}">${L.demoSetupTitle}</button></div><p class="note" id="demoProgress" aria-live="polite" hidden></p><p class="err" id="demoErr" aria-live="polite" hidden></p><button type="button" id="demoRetryBtn" class="btn ghost sm" data-act="retryDemo" data-label="${esc(L.demoSetupTitle)}" hidden>${esc(L.retryBtn)}</button></div>`;
   }else if(stores.length===0){
     const P=L.plansUi||{};
+    const aiBlock=typeof renderAiStudioTab==='function'?renderAiStudioTab(null):'';
     const plansBlock=typeof renderPlansCardsHtml==='function'
       ?`<div class="panel stack" style="margin-top:20px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
       :'';
@@ -588,7 +589,8 @@ function vDashboard(){const L=T[state.lang];
       <h2 style="font-size:calc(22px * var(--fz))">${L.welcome} ${esc(name)}</h2>
       <p class="muted">${L.roleLabel}: <strong>${esc(roleText)}</strong></p>
     </div>
-    <form data-form="create-store" class="stack panel" novalidate>
+    ${aiBlock}
+    <form data-form="create-store" class="stack panel" style="margin-top:20px" novalidate>
       <h2 style="font-size:calc(20px * var(--fz))">${L.createStoreTitle}</h2>
       <p class="note">${L.createStoreSub}</p>
       <label><span class="lbl">${L.storeName} <span class="req">*</span></span><input name="name" minlength="2" maxlength="80" placeholder="${esc(L.storeNamePh)}" required></label>

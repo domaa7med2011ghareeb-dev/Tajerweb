@@ -299,6 +299,14 @@ function renderDashWorkspace(stores){
   const tabsHtml=`<div class="dash-tabs" role="tablist">${tabKeys.map(k=>
     `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}${k==='ai'?' tab-ai':''}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k]||k)}</button>`
   ).join('')}</div>`;
+  const aiL=L.ai&&L.ai.aiLauncher;
+  const aiSpotlight=(tab!=='ai'&&!demoMode&&aiL)?`<div class="panel ai-launcher dhead">
+    <div>
+      <strong>${esc(aiL.title)}</strong>
+      <p class="note" style="margin:3px 0 0">${esc(aiL.sub)}</p>
+    </div>
+    <button type="button" class="btn sm" data-act="dashTab" data-tab="ai">${esc(aiL.btn)}</button>
+  </div>`:'';
 
   let panelHtml='';
   if(tab==='summary') panelHtml=renderDashSummaryTab(store);
@@ -310,5 +318,5 @@ function renderDashWorkspace(stores){
   else if(tab==='profile'&&typeof renderDashProfileTab==='function') panelHtml=renderDashProfileTab(store);
   else if(tab==='plans'&&typeof renderDashPlansTab==='function') panelHtml=renderDashPlansTab(store);
 
-  return `${demoBanner}${createdBanner}${slugOkBanner}${switcher}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>`;
+  return `${demoBanner}${createdBanner}${slugOkBanner}${aiSpotlight}${switcher}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>`;
 }
