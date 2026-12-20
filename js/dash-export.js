@@ -1,8 +1,8 @@
 // الباقات (العادي / بلس / برو) + طلبات التصدير وتنزيل ملف ZIP الجاهز للمتجر
 const FALLBACK_PLANS=[
-  {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,max_stores:3,export_price:1000,free_exports_per_month:0,sort_order:1},
-  {id:'plus',name_ar:'تاجر بلس',subscription_price:1500,max_stores:15,export_price:500,free_exports_per_month:0,sort_order:2},
-  {id:'pro',name_ar:'تاجر برو',subscription_price:4500,max_stores:null,export_price:1200,free_exports_per_month:3,sort_order:3}
+  {id:'merchant',name_ar:'التاجر العادي',subscription_price:PLAN_LIMITS.MERCHANT_SUB_PRICE,max_stores:PLAN_LIMITS.MERCHANT_MAX_STORES,export_price:PLAN_LIMITS.MERCHANT_ZIP_PRICE,free_exports_per_month:0,sort_order:1},
+  {id:'plus',name_ar:'تاجر بلس',subscription_price:PLAN_LIMITS.PLUS_SUB_PRICE,max_stores:PLAN_LIMITS.PLUS_MAX_STORES,export_price:PLAN_LIMITS.PLUS_ZIP_PRICE,free_exports_per_month:0,sort_order:2},
+  {id:'pro',name_ar:'تاجر برو',subscription_price:PLAN_LIMITS.PRO_SUB_PRICE,max_stores:PLAN_LIMITS.PRO_MAX_STORES,export_price:PLAN_LIMITS.PRO_ZIP_PRICE,free_exports_per_month:PLAN_LIMITS.PRO_FREE_EXPORTS_MO,sort_order:3}
 ];
 
 let plansStarted=false;
@@ -153,11 +153,11 @@ function renderPlansCardsHtml(opts){
     const subVal=Number(pl.subscription_price)||0;
     const subTxt=subVal===0?(P.freeForever||'0'):fmt(subVal);
     const storesTxt=pl.max_stores===null?(P.unlimited||'∞'):`${Number(pl.max_stores)} ${(P.storesWord||'stores')}`;
-    const prodsTxt=id==='merchant'?(P.prods15||'15'):(P.unlimitedProds||'∞');
+    const prodsTxt=id==='merchant'?(P.prods15||String(PLAN_LIMITS.FREE_PRODUCT_LIMIT)):(P.unlimitedProds||'∞');
     const expVal=Number(pl.export_price)||0;
     const expTxt=Number(pl.free_exports_per_month)>0
       ?`${Number(pl.free_exports_per_month)} ${P.freePerMonth||''} (${P.thenLbl||''} ${fmt(expVal)})`
-      :fmt(expVal);
+      :(id==='merchant'&&P.freeOnce30d?`${P.freeOnce30d} (${P.thenLbl||''} ${fmt(expVal)})`:fmt(expVal));
 
     let cta='';
     if(isCur){

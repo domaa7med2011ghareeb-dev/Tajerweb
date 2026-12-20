@@ -174,7 +174,7 @@ function prodErrMsg(err){
   const D=T[state.lang].dash;
   if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(err)) return D.errSessionExpired;
   const msg=String(err&&err.message||'').toLowerCase();
-  if(msg.includes('15 منتج')||msg.includes('الباقة المجانية')) return D.errFreePlan;
+  if(msg.includes('200 منتج')||msg.includes('15 منتج')||msg.includes('الباقة المجانية')) return D.errFreePlan;
   return D.errProdSave;
 }
 

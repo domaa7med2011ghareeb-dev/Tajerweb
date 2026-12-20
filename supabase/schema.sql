@@ -2,7 +2,7 @@
 -- تاجر ويب: قاعدة البيانات (Supabase / PostgreSQL)
 -- شغّله مرة واحدة في Supabase: SQL Editor > New query > الصق > Run
 -- مخصص لمشروع جديد فاضي. لو شغلته مرتين هيدي أخطاء "already exists".
--- ملاحظة مهمة: بعد schema.sql شغّل ملفات supabase/migrations بالترتيب: 001 ثم 002 ثم 003 ثم 004 ثم 004b ثم 005 ثم 006 ثم 007 ثم 008 ثم 009 ثم 010 ثم 011.
+-- ملاحظة مهمة: بعد schema.sql شغّل ملفات supabase/migrations بالترتيب: 001..015.
 -- =====================================================================
 
 -- ---------------------------------------------------------------
@@ -230,24 +230,41 @@ create trigger stores_limit_trg
   before insert or update of owner_id on public.stores
   for each row execute function public.enforce_store_limit();
 
--- الباقة المجانية: 15 منتج بالكتير (مع قفل صف المتجر لمنع سباق التزامن، ومنع النقل بين المتاجر)
+-- الباقة المجانية: 200 منتج بالكتير لكل متجر (يُرفع عند باقة بلس/برو أو طلب ZIP مدفوع متفعّل)
 create or replace function public.enforce_free_plan_limit()
 returns trigger
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_plan  text;
-  v_count integer;
+  v_owner   uuid;
+  v_acct    text;
+  v_count   integer;
+  v_has_zip boolean;
 begin
   if tg_op = 'UPDATE' and new.store_id = old.store_id then
     return new;
   end if;
 
-  select plan into v_plan from public.stores where id = new.store_id for update;
-  if v_plan = 'free' then
-    select count(*) into v_count from public.products where store_id = new.store_id;
-    if v_count >= 15 then
-      raise exception 'الباقة المجانية حدها 15 منتج. رقّي الباقة لإضافة المزيد.';
+  select owner_id into v_owner from public.stores where id = new.store_id for update;
+  if not found then
+    return new;
+  end if;
+
+  select plan into v_acct from public.profiles where id = v_owner;
+
+  if coalesce(v_acct, 'merchant') = 'merchant' then
+    select exists (
+      select 1 from public.export_orders
+       where store_id = new.store_id
+         and status = 'paid'
+         and not is_free
+    ) into v_has_zip;
+
+    if not v_has_zip then
+      select count(*) into v_count from public.products where store_id = new.store_id;
+      if v_count >= 200 then
+        raise exception 'الباقة المجانية حدها 200 منتج لكل متجر. رقّي الباقة أو فعّل تصدير ZIP لإضافة المزيد.';
+      end if;
     end if;
   end if;
   return new;

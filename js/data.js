@@ -5,6 +5,21 @@ const LANG_NAMES={ar:'العربية',en:'English',de:'Deutsch',fr:'Français'};
 // سعر صرف: كم جنيه مصري = وحدة واحدة من العملة. عدّلها يدوي دايماً.
 const CURS=[{code:'EGP',rate:1},{code:'USD',rate:50.5},{code:'EUR',rate:58.5},{code:'KWD',rate:164},{code:'SAR',rate:13.5},{code:'AED',rate:13.75}];
 const PAY=['Vodafone Cash','InstaPay'];
+// ثوابت الباقات والحدود (مصدر واحد للحقيقة في الواجهة — مطابقة لـ 015_plans_limits_update.sql)
+const PLAN_LIMITS={
+  FREE_PRODUCT_LIMIT:200,
+  FREE_ZIP_DAYS:30,
+  MERCHANT_SUB_PRICE:0,
+  MERCHANT_MAX_STORES:3,
+  MERCHANT_ZIP_PRICE:499,
+  PLUS_SUB_PRICE:999,
+  PLUS_MAX_STORES:15,
+  PLUS_ZIP_PRICE:299,
+  PRO_SUB_PRICE:2499,
+  PRO_MAX_STORES:null,
+  PRO_ZIP_PRICE:150,
+  PRO_FREE_EXPORTS_MO:3
+};
 const TPL=[
  {id:'restaurant',egp:2500,c1:'#D9B98A',c2:'#6B4A2B'},
  {id:'clinic',egp:2500,c1:'#BFD8D2',c2:'#2F6F66'},
