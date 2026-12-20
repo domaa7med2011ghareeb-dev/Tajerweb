@@ -3,20 +3,24 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const ROOT = path.resolve('f:/tajer-web-40k_phase6B_part1');
+const ROOT = path.resolve(__dirname, '../..');
 const MOCK = fs.readFileSync(path.join(ROOT, 'tools', 'browser-tests', 'mock-supabase.js'), 'utf8');
 const DATA = fs.readFileSync(path.join(ROOT, 'tools', 'browser-tests', 'demo-data.json'), 'utf8');
 const VERCEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
-function getCspForPath(p) {
-  let csp = '';
+function getAllCspsForPath(p) {
+  const csps = [];
   for (const rule of (VERCEL.headers || [])) {
     const src = rule.source || '';
-    const match = src === '/(.*)' || src === p;
+    const match = src === p || new RegExp('^' + src + '$').test(p);
     if (!match) continue;
     const h = (rule.headers || []).find(x => x.key.toLowerCase() === 'content-security-policy');
-    if (h) csp = h.value;
+    if (h) csps.push(h.value);
   }
-  return csp;
+  return csps;
+}
+function getCspForPath(p) {
+  const list = getAllCspsForPath(p);
+  return list.length ? list[list.length - 1] : '';
 }
 const CSP_HEADER = getCspForPath('/index.html');
 
@@ -41,7 +45,10 @@ async function runCspAudit() {
   ok(!!CSP_HEADER && CSP_HEADER.includes("script-src 'self'"), 'vercel.json contains strict Content-Security-Policy');
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' });
+  const previewCsps = getAllCspsForPath('/ai-preview.html');
+  ok(previewCsps.length === 1 && previewCsps[0].includes("script-src 'self' blob:"), '/ai-preview.html matches exactly 1 CSP rule with blob: allowed');
+  const launchOpts = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : (fs.existsSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') ? { executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' } : {});
+  const browser = await chromium.launch(launchOpts);
 
   const ctx = await browser.newContext({ locale: 'ar-EG', timezoneId: 'Africa/Cairo', viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
@@ -89,6 +96,11 @@ async function runCspAudit() {
     await page.goto(BASE + r.hash, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(r.wait, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(350);
+    if (r.hash === '#ai') {
+      const frame = page.frames().find(f => f.url().includes('/ai-preview.html'));
+      const frameText = frame ? (await frame.evaluate(() => document.body.innerText.trim()).catch(() => '')) : '';
+      ok(frameText.length > 0, `#ai preview iframe rendered content (len=${frameText.length})`);
+    }
     const vCount = await page.evaluate(() => window.__cspViolations.length);
     ok(vCount === 0, `Route ${r.hash} has 0 CSP violations`);
     if (vCount > 0) {

@@ -185,15 +185,23 @@ function updateAiLivePhaseDom(step,key){
   });
 }
 
-async function consumeAiSseStream(resp){
+async function consumeAiSseStream(resp,idleTimeoutMs){
   const reader=resp.body.getReader();
   const dec=new TextDecoder();
+  const idleMs=idleTimeoutMs||100000;
   let buf='';
   let finalData=null;
   let streamErr=null;
 
   while(true){
-    const {value,done}=await reader.read();
+    let readRes;
+    try{
+      readRes=await withTimeout(reader.read(),idleMs,'ai timeout');
+    }catch(e){
+      try{await reader.cancel()}catch(_){}
+      throw e;
+    }
+    const {value,done}=readRes;
     if(done) break;
     buf+=dec.decode(value,{stream:true});
     let idx;
@@ -291,6 +299,7 @@ async function handleAiPromptSubmit(f){
       else if(errCode.includes('quota_exhausted')) state.ai.error=L.quotaExhausted;
       else if(errCode.includes('rate_limited')||errCode.includes('fair_use')) state.ai.error=L.rateLimited;
       else if(errCode.includes('plan_locked')) state.ai.error=L.planLockedErr;
+      else if(errCode.includes('ai_timeout')||errCode.includes('timeout')) state.ai.error=L.errTimeout;
       else state.ai.error=errDetail?`${L.errGeneric} (${errDetail.slice(0,90)})`:L.errGeneric;
       return;
     }

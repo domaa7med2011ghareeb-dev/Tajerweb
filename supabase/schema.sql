@@ -363,6 +363,13 @@ begin
     raise exception 'بيانات العميل ناقصة';
   end if;
 
+  -- حماية من الإغراق: حد إجمالي 40 طلبًا في الساعة لكل متجر (بغض النظر عن الرقم)
+  if (select count(*) from public.orders
+       where store_id = p_store_id
+         and created_at > now() - interval '1 hour') >= 40 then
+    raise exception 'المتجر يستقبل عددًا كبيرًا من الطلبات حاليًا، حاول بعد ساعة';
+  end if;
+
   -- حماية من الإغراق: 5 طلبات في الساعة لنفس الرقم (بعد تطبيع الأرقام) في نفس المتجر
   if (select count(*) from public.orders
        where store_id = p_store_id

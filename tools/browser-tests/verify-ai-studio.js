@@ -3,11 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const ROOT = path.resolve('f:/tajer-web-40k_phase6B_part1');
+const ROOT = path.resolve(__dirname, '../..');
 const MOCK = fs.readFileSync(path.join(ROOT, 'tools', 'browser-tests', 'mock-supabase.js'), 'utf8');
 const DATA = fs.readFileSync(path.join(ROOT, 'tools', 'browser-tests', 'demo-data.json'), 'utf8');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.webp': 'image/webp' };
-const SHOTS = 'C:\\Users\\DOMA\\.gemini\\antigravity\\brain\\ab8a0740-3cbd-4a52-b531-2a40bfa52543\\scratch';
+const SHOTS = path.join(__dirname, 'shots-ai');
+fs.mkdirSync(SHOTS, { recursive: true });
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.log('  ✗ FAIL:', m); } };
@@ -42,7 +43,8 @@ async function setupPage(browser, cfg, viewport = { width: 1280, height: 900 }) 
 async function main() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' });
+  const launchOpts = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : (fs.existsSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') ? { executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' } : {});
+  const browser = await chromium.launch(launchOpts);
 
   // 1) Free Merchant: AI Studio is locked, shows "قول فكرتك ونحولها سوا", pro plan is 4,500, perks visible
   const m1 = await setupPage(browser, { initialSession: 'real', hasWorkspace: true, profileName: 'تاجر عادي', userPlan: 'merchant' });

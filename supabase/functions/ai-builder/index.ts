@@ -147,32 +147,40 @@ async function callClaude(
   history: Array<{ role: string; content: string }>,
   userPrompt: string,
   currentFiles: VirtualFile[],
+  timeoutMs = 60000,
 ) {
   const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 14000)}`).join('\n\n');
   const msgs = [
     ...history.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content.slice(0, 2000) })),
     { role: 'user', content: `${userPrompt}\n\nCURRENT WORKSPACE FILES:\n${fileSummary}` },
   ];
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514',
-      max_tokens: 14000,
-      system: systemPrompt,
-      messages: msgs,
-    }),
-  });
-  if (!res.ok) {
-    const errTxt = await res.text().catch(() => '');
-    throw new Error(`Claude HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort('claude_timeout'), timeoutMs);
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514',
+        max_tokens: 14000,
+        system: systemPrompt,
+        messages: msgs,
+      }),
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`Claude HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
+    }
+    const data = await res.json();
+    return (data?.content || []).map((b: { text?: string }) => b?.text || '').join('\n');
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await res.json();
-  return (data?.content || []).map((b: { text?: string }) => b?.text || '').join('\n');
 }
 
 async function invokeGeminiModel(
@@ -214,9 +222,14 @@ async function invokeGeminiModel(
   }
 }
 
-async function discoverGeminiModels(apiKey: string, preferPro: boolean): Promise<string[]> {
+async function discoverGeminiModels(apiKey: string, preferPro: boolean, timeoutMs = 8000): Promise<string[]> {
+  if (timeoutMs <= 500) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort('discovery_timeout'), timeoutMs);
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+      signal: ctrl.signal,
+    });
     if (!r.ok) return [];
     const data = await r.json();
     const models = Array.isArray(data?.models) ? data.models : [];
@@ -241,6 +254,8 @@ async function discoverGeminiModels(apiKey: string, preferPro: boolean): Promise
     return usable.slice(0, 6);
   } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -251,6 +266,7 @@ async function callGemini(
   history: Array<{ role: string; content: string }>,
   userPrompt: string,
   currentFiles: VirtualFile[],
+  totalBudgetMs = 100000,
 ) {
   const fileSummary = currentFiles.map(f => `--- FILE: ${f.path} ---\n${f.content.slice(0, 28000)}`).join('\n\n');
   const contents = [
@@ -270,19 +286,29 @@ async function callGemini(
     'gemini-flash-latest',
   ].filter(Boolean) as string[];
 
+  const deadline = Date.now() + totalBudgetMs;
   const candidates = [...new Set(baseList)];
   let lastErr: Error | null = null;
   let triedDiscovery = false;
 
   for (let i = 0; i < candidates.length; i++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 1000) {
+      throw new Error('ai_timeout');
+    }
     const model = candidates[i];
+    const perAttemptMs = Math.min(42000, remaining);
     try {
-      return await invokeGeminiModel(apiKey, model, systemPrompt, contents, temp, 42000);
+      return await invokeGeminiModel(apiKey, model, systemPrompt, contents, temp, perAttemptMs);
     } catch (e) {
       lastErr = e instanceof Error ? e : new Error(String(e));
+      if (deadline - Date.now() <= 1000) {
+        throw new Error('ai_timeout');
+      }
       if (/HTTP (?:404|429)/i.test(lastErr.message) && !triedDiscovery) {
         triedDiscovery = true;
-        const discovered = await discoverGeminiModels(apiKey, isPro);
+        const discBudget = Math.min(8000, Math.max(0, deadline - Date.now() - 1000));
+        const discovered = await discoverGeminiModels(apiKey, isPro, discBudget);
         for (const d of discovered) {
           if (!candidates.includes(d)) candidates.push(d);
         }
@@ -346,7 +372,8 @@ Deno.serve(async (req: Request) => {
   const adminClient = createClient(supabaseUrl, serviceKey);
   const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
   if (qErr) {
-    return jsonResp(req, 500, { error: 'quota_error', detail: qErr.message });
+    console.error('consume_ai_quota failed:', qErr.message);
+    return jsonResp(req, 500, { error: 'quota_error' });
   }
   if (!quota?.allowed) {
     return jsonResp(req, quota?.reason === 'plan_locked' ? 403 : 429, {
@@ -514,12 +541,17 @@ Deno.serve(async (req: Request) => {
           const result = await executeWorkflow(send);
           send('done', result);
         } catch (err) {
-          await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
+          try {
+            await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
+          } catch (refundErr) {
+            console.error('refund_ai_quota failed (stream):', refundErr);
+          }
           const msg = String((err as Error)?.message || '');
-          send('error', {
-            error: msg === 'invalid_ai_output' ? 'invalid_ai_output' : 'ai_provider_failed',
-            detail: msg.slice(0, 180),
-          });
+          console.error('ai-builder stream failed:', msg);
+          const code = msg === 'invalid_ai_output'
+            ? 'invalid_ai_output'
+            : (/timeout/i.test(msg) ? 'ai_timeout' : 'ai_provider_failed');
+          send('error', { error: code });
         } finally {
           controller.close();
         }
@@ -539,11 +571,16 @@ Deno.serve(async (req: Request) => {
     const result = await executeWorkflow(() => {});
     return jsonResp(req, 200, result);
   } catch (err) {
-    await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
+    try {
+      await adminClient.rpc('refund_ai_quota', { p_user_id: user.id });
+    } catch (refundErr) {
+      console.error('refund_ai_quota failed:', refundErr);
+    }
     const msg = String((err as Error)?.message || '');
-    return jsonResp(req, 502, {
-      error: msg === 'invalid_ai_output' ? 'invalid_ai_output' : 'ai_provider_failed',
-      detail: msg.slice(0, 180),
-    });
+    console.error('ai-builder failed:', msg);
+    const code = msg === 'invalid_ai_output'
+      ? 'invalid_ai_output'
+      : (/timeout/i.test(msg) ? 'ai_timeout' : 'ai_provider_failed');
+    return jsonResp(req, code === 'ai_timeout' ? 504 : 502, { error: code });
   }
 });
