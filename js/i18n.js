@@ -1279,6 +1279,8 @@ Object.assign(T.ar,{
     muteLbl:'كتم الصوت',
     unmuteLbl:'تشغيل الصوت',
     replayBtn:'شاهد المقدمة تاني',
+    skipBtn:'تخطي المقدمة',
+    choosePlanTitle:'اختر باقتك مع تاجر ويب',
     barTxt:'سعر الإطلاق متاح الآن — ابدأ مجانًا وبدون عمولة',
     barBtn:'ابدأ مجاناً'
   }
@@ -1315,6 +1317,8 @@ Object.assign(T.en,{
     muteLbl:'Mute sound',
     unmuteLbl:'Enable sound',
     replayBtn:'Watch intro again',
+    skipBtn:'Skip intro',
+    choosePlanTitle:'Choose your plan with Tajer Web',
     barTxt:'Launch pricing live now — start free with 0% commission',
     barBtn:'Start free'
   }
@@ -1351,6 +1355,8 @@ Object.assign(T.de,{
     muteLbl:'Ton aus',
     unmuteLbl:'Ton ein',
     replayBtn:'Intro erneut ansehen',
+    skipBtn:'Intro überspringen',
+    choosePlanTitle:'Wählen Sie Ihr Paket bei Tajer Web',
     barTxt:'Startpreis jetzt aktiv — kostenlos ohne Provision starten',
     barBtn:'Kostenlos starten'
   }
@@ -1387,6 +1393,8 @@ Object.assign(T.fr,{
     muteLbl:'Couper le son',
     unmuteLbl:'Activer le son',
     replayBtn:'Revoir l’intro',
+    skipBtn:'Passer l’intro',
+    choosePlanTitle:'Choisissez votre forfait Tajer Web',
     barTxt:'Prix de lancement actif — démarrez gratuitement sans commission',
     barBtn:'Démarrer'
   }

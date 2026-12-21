@@ -32,7 +32,7 @@ async function mkCtx(browser, opts) {
   const ctx = await browser.newContext({
     locale: 'ar-EG',
     timezoneId: 'Africa/Cairo',
-    viewport: o.viewport || { width: 1280, height: 900 },
+    viewport: o.viewport || { width: 1280, height: 800 },
     reducedMotion: o.reducedMotion || 'no-preference'
   });
   const page = await ctx.newPage();
@@ -47,7 +47,8 @@ async function mkCtx(browser, opts) {
   await page.route('**/js/vendor/supabase.js', route => route.fulfill({ contentType: 'text/javascript', body: MOCK }));
   const wdStub = o.realVisitor ? 'Object.defineProperty(navigator,"webdriver",{get:()=>false});' : '';
   const lsBreak = o.breakStorage ? 'Storage.prototype.getItem=function(){throw new Error("blocked")};Storage.prototype.setItem=function(){throw new Error("blocked")};' : '';
-  await page.addInitScript(`${wdStub}${lsBreak}window.__MOCK_CFG=${JSON.stringify({ initialSession: null })};window.__DEMO_DATA=${DATA_JSON};`);
+  const perfProbe = 'window.__LT=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__LT.push(Math.round(e.duration))}).observe({type:"longtask",buffered:true});window.__FPS=[];let _lt=performance.now(),_fr=0;function _f(){_fr++;const _n=performance.now();if(_n-_lt>=500){window.__FPS.push(Math.round(_fr*1000/(_n-_lt)));_fr=0;_lt=_n}requestAnimationFrame(_f)}requestAnimationFrame(_f);';
+  await page.addInitScript(`${wdStub}${lsBreak}${perfProbe}window.__MOCK_CFG=${JSON.stringify({ initialSession: null })};window.__DEMO_DATA=${DATA_JSON};`);
   return { ctx, page, errors };
 }
 
@@ -59,52 +60,64 @@ async function mkCtx(browser, opts) {
   const browser = await chromium.launch(launchOpts);
 
   try {
-    // 1) أول زيارة حقيقية: تظهر، تتسجل فورًا في localStorage، زر ✕ مخفي قبل 5 ثواني ويظهر بعدها، ثم تقفل بالماوس
+    // 1) أول زيارة: لا فلاش للموقع عند 0ms/100ms، تخطي ظاهر فورًا، و✕ مخفي قبل 5ث من ظهور الباقات ويظهر بعدها
     const v1 = await mkCtx(browser, { realVisitor: true });
-    await v1.page.goto(BASE);
-    await v1.page.waitForSelector('#twIntro[role="dialog"]', { timeout: 4000 });
-    const immediateSeen = await v1.page.evaluate(() => localStorage.getItem('tw_intro_seen'));
-    const hiddenBefore = await v1.page.evaluate(() => ({
-      appHidden: document.getElementById('app')?.getAttribute('aria-hidden') === 'true',
-      btnHidden: document.getElementById('twIntroClose')?.hidden === true
+    await v1.page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    const frame0 = await v1.page.evaluate(() => ({
+      pending: document.documentElement.classList.contains('tw-intro-pending'),
+      appVis: getComputedStyle(document.getElementById('app')).visibility
     }));
-    ok(immediateSeen === '1' && hiddenBefore.appHidden && hiddenBefore.btnHidden, 'أول زيارة: المقدمة ظهرت وتسجلت فورًا في localStorage وزر ✕ مخفي قبل 5 ثواني');
+    ok(frame0.pending && frame0.appVis === 'hidden', 'أول فريم (0ms): جذر الموقع مخفي تمامًا بدون وميض');
 
-    await v1.page.waitForTimeout(3200);
-    const stillHiddenAt32 = await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === true);
-    ok(stillHiddenAt32, 'زر ✕ ما زال مخفيًا قبل إتمام 5 ثواني');
+    await v1.page.waitForTimeout(100);
+    await v1.page.waitForSelector('#twIntro[role="dialog"]', { timeout: 3000 });
+    const at100 = await v1.page.evaluate(() => ({
+      seen: localStorage.getItem('tw_intro_seen'),
+      skipVisible: !document.getElementById('twIntroSkip')?.hidden,
+      closeHidden: document.getElementById('twIntroClose')?.hidden === true,
+      appHidden: document.getElementById('app')?.getAttribute('aria-hidden') === 'true'
+    }));
+    ok(at100.seen === '1' && at100.skipVisible && at100.closeHidden && at100.appHidden, '100ms: الإنترو ظاهر وتسجل في localStorage وزر التخطي ظاهر و✕ مخفي');
 
-    await v1.page.waitForTimeout(2100);
-    const shownAfter5 = await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === false);
-    ok(shownAfter5, 'زر ✕ يظهر بعد 5 ثواني');
+    // عند 6 ثواني (قبل الباقات): زر ✕ ما زال مخفيًا
+    await v1.page.waitForTimeout(6000);
+    ok(await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === true), 'عند 6ث: زر ✕ ما زال مخفيًا');
+
+    // الانتظار حتى ظهور الباقات + 5 ثواني (~21.5ث إجمالًا)
+    await v1.page.waitForSelector('#twIntroClose:not([hidden])', { timeout: 17000 });
+    ok(true, 'زر ✕ ظهر بعد 5 ثواني من ظهور الباقات');
+
+    const perf = await v1.page.evaluate(() => ({ lt: window.__LT, fps: window.__FPS }));
+    console.log('  NEW_INTRO_PERF:', JSON.stringify(perf));
+    ok(perf.fps.some(x => x >= 30), 'FPS الإنترو الجديد سلس (' + perf.fps.slice(0, 6).join(',') + ')');
 
     await v1.page.click('#twIntroClose');
-    await v1.page.waitForFunction(() => !document.getElementById('twIntro'));
+    await v1.page.waitForFunction(() => !document.getElementById('twIntro') && getComputedStyle(document.getElementById('app')).visibility === 'visible');
     ok((await v1.page.locator('#introPromoBar').count()) === 1, 'إغلاق المقدمة بالماوس يفتح الموقع ويعرض شريط ابدأ مجانًا');
 
     // 2) Reload لا يعرض المقدمة مرة أخرى
     await v1.page.reload();
-    await v1.page.waitForTimeout(500);
+    await v1.page.waitForTimeout(400);
     ok((await v1.page.locator('#twIntro').count()) === 0, 'بعد Reload لا تظهر المقدمة مرة أخرى');
 
-    // 3) زر الفوتر يعرض المقدمة بدون مسح localStorage
+    // 3) زر الفوتر + التخطي الفوري
     await v1.page.click('[data-act="replayIntro"]');
-    await v1.page.waitForSelector('#twIntro', { timeout: 4000 });
-    ok((await v1.page.evaluate(() => localStorage.getItem('tw_intro_seen'))) === '1', 'زر الفوتر يعرض المقدمة بدون مسح localStorage');
-    await v1.page.waitForTimeout(5200);
+    await v1.page.waitForSelector('#twIntroSkip', { timeout: 3000 });
+    await v1.page.click('#twIntroSkip');
+    await v1.page.waitForFunction(() => !document.getElementById('twIntro'));
+    ok((await v1.page.evaluate(() => localStorage.getItem('tw_intro_seen'))) === '1', 'زر التخطي يغلق المقدمة فورًا في أي لحظة');
+
+    // 4) ?intro=1 وEscape
+    await v1.page.goto(BASE + '?intro=1');
+    await v1.page.waitForSelector('#twIntro', { timeout: 3000 });
     await v1.page.keyboard.press('Escape');
     await v1.page.waitForFunction(() => !document.getElementById('twIntro'));
-    ok(true, 'إغلاق المقدمة بالكيبورد (Escape) يعمل بعد ظهور زر ✕');
-
-    // 4) ?intro=1 يعرضها بالقوة رغم وجود tw_intro_seen
-    await v1.page.goto(BASE + '?intro=1');
-    await v1.page.waitForSelector('#twIntro', { timeout: 4000 });
-    ok(true, 'الرابط ?intro=1 يعرض المقدمة بالقوة حتى بعد مشاهدتها');
+    ok(true, '?intro=1 يفرض المقدمة وEscape يغلقها في أي لحظة');
 
     // 5) مسح localStorage يرجّعها
     await v1.page.evaluate(() => localStorage.removeItem('tw_intro_seen'));
     await v1.page.goto(BASE);
-    await v1.page.waitForSelector('#twIntro', { timeout: 4000 });
+    await v1.page.waitForSelector('#twIntro', { timeout: 3000 });
     ok(true, 'مسح localStorage يعيد عرض المقدمة');
     ok(v1.errors.length === 0, 'صفر أخطاء Console في سيناريوهات الزائر الحقيقي');
     await v1.ctx.close();
@@ -112,27 +125,26 @@ async function mkCtx(browser, opts) {
     // 6) navigator.webdriver يتفوق حتى على ?intro=1
     const vAuto = await mkCtx(browser, { realVisitor: false });
     await vAuto.page.goto(BASE + '?intro=1');
-    await vAuto.page.waitForTimeout(400);
+    await vAuto.page.waitForTimeout(300);
     ok((await vAuto.page.locator('#twIntro').count()) === 0, 'navigator.webdriver يتخطى المقدمة حتى مع ?intro=1');
     await vAuto.ctx.close();
 
     // 7) localStorage معطّل: لا يعرض المقدمة ولا يكسر شيئًا
     const vNoLs = await mkCtx(browser, { realVisitor: true, breakStorage: true });
     await vNoLs.page.goto(BASE);
-    await vNoLs.page.waitForTimeout(500);
-    if (vNoLs.errors.length) console.log('DEBUG vNoLs errors:', vNoLs.errors);
+    await vNoLs.page.waitForTimeout(400);
     ok((await vNoLs.page.locator('#twIntro').count()) === 0 && vNoLs.errors.length === 0, 'عند تعطل localStorage لا تظهر المقدمة وصفر أخطاء Console');
     await vNoLs.ctx.close();
 
-    // 8) prefers-reduced-motion: بدون جزيئات وزر ✕ بعد 5 ثواني
+    // 8) prefers-reduced-motion: بدون سقوط و✕ بعد 5 ثواني من الباقات
     const vRm = await mkCtx(browser, { realVisitor: true, reducedMotion: 'reduce' });
     await vRm.page.goto(BASE);
-    await vRm.page.waitForSelector('#twIntro.is-reduced', { timeout: 4000 });
-    await vRm.page.waitForTimeout(5200);
-    ok((await vRm.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === false)) && vRm.errors.length === 0, 'reduced-motion يعمل بدون جزيئات مع ظهور ✕ بعد 5 ثواني');
+    await vRm.page.waitForSelector('#twIntro.is-reduced', { timeout: 3000 });
+    await vRm.page.waitForSelector('#twIntroClose:not([hidden])', { timeout: 8000 });
+    ok(vRm.errors.length === 0, 'reduced-motion يعمل بهدوء مع ظهور ✕ بعد 5 ثواني من الباقات');
     await vRm.ctx.close();
 
-    console.log(`\nالنتيجة (Intro): نجح ${pass} / فشل ${fail}`);
+    console.log(`\nالنتيجة (Intro 3-b): نجح ${pass} / فشل ${fail}`);
     if (fail > 0) process.exit(1);
   } finally {
     await browser.close();

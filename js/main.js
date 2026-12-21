@@ -693,8 +693,28 @@ function shouldShowIntro(){
 }
 
 let introScriptPromise=null;
-function launchIntro(force,trigger){
-  const run=()=>{if(typeof window.startTajerIntro==='function') window.startTajerIntro({force:!!force,trigger:trigger||null})};
+let appBootstrapped=false;
+function startAppNow(){
+  document.documentElement.classList.remove('tw-intro-pending');
+  window.__TW_INTRO_PENDING=false;
+  if(appBootstrapped) return;
+  appBootstrapped=true;
+  render();
+  trackRoute();
+  initSmartHeader();
+  if(typeof initErrorMonitoring==='function') initErrorMonitoring();
+  if(typeof initAuth==='function') initAuth();
+}
+window.__TW_START_APP=startAppNow;
+
+function launchIntro(force,trigger,onDone){
+  const run=()=>{
+    if(typeof window.startTajerIntro==='function'){
+      window.startTajerIntro({force:!!force,trigger:trigger||null,onDone:onDone||null});
+    }else{
+      startAppNow();
+    }
+  };
   if(typeof window.startTajerIntro==='function'){run();return}
   if(!introScriptPromise){
     introScriptPromise=new Promise((res,rej)=>{
@@ -704,17 +724,16 @@ function launchIntro(force,trigger){
       sc.onload=()=>res();
       sc.onerror=()=>rej();
       document.head.appendChild(sc);
-    }).catch(()=>{introScriptPromise=null});
+    }).catch(()=>{introScriptPromise=null;startAppNow()});
   }
   introScriptPromise.then(run);
 }
 
-render();
-trackRoute();
-if(shouldShowIntro()) setTimeout(()=>{launchIntro(false,null)},0);
-initSmartHeader();
-if(typeof initErrorMonitoring==='function') initErrorMonitoring();
-initAuth();
+if(window.__TW_INTRO_PENDING||shouldShowIntro()){
+  launchIntro(!!window.__TW_INTRO_FORCE,null,startAppNow);
+}else{
+  startAppNow();
+}
 
 /* Pointer-following light on cards (desktop mouse only, skipped for reduced motion) */
 (function(){
