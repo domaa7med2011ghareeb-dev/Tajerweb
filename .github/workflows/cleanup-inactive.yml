@@ -55,7 +55,9 @@ jobs:
                 console.log("SMTP configured; warning candidates ready for mailer:", candidates.map(c => c.user_id));
                 // Note: full SMTP delivery requires nodemailer or transactional API; mark only if delivered.
               }
+              const dry = await rpc("cleanup_inactive_accounts", { p_dry_run: true });
+              console.log("Dry-run result:", JSON.stringify({ dry_run: dry.dry_run, eligible_count: dry.eligible_count }));
               const res = await rpc("cleanup_inactive_accounts", { p_dry_run: false });
-              console.log("Cleanup result:", JSON.stringify(res));
+              console.log("Cleanup result:", JSON.stringify({ dry_run: res.dry_run, eligible_count: res.eligible_count, deleted_count: res.deleted_count }));
             })().catch(e => { console.error(e); process.exit(1); });
           '

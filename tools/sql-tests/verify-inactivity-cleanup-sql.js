@@ -66,7 +66,20 @@ async function main() {
   const uPendingExp = await mkUser({ daysAgo: 45 });
   const sPendingExp = (await q("insert into public.stores(owner_id,name,slug) values($1,'pend',$2) returning id", [uPendingExp, 'pnd-' + uPendingExp.slice(0, 8)])).rows[0].id;
   await q("insert into public.export_orders(user_id,store_id,plan,price,status,is_free) values($1,$2,'merchant',499,'pending',false)", [uPendingExp, sPendingExp]);
-  const uFresh = await mkUser({ daysAgo: 10 });
+  const uFresh = await mkUser({ daysAgo: 29 });
+  const uAdminAncient = await mkUser({ role: 'admin', daysAgo: 365 });
+
+  let auditDeniedAnon = false;
+  try { await as('anon', null, false, async () => q('select count(*) from public.inactivity_cleanup_audit')); }
+  catch (e) { auditDeniedAnon = /permission denied/i.test(e.message); }
+  ok(auditDeniedAnon, 'anon ممنوع من قراءة سجل التدقيق');
+
+  let auditDeniedUser = false;
+  try {
+    const r = await as('authenticated', uFresh, false, async () => q('select count(*)::int n from public.inactivity_cleanup_audit'));
+    auditDeniedUser = r.rows[0].n === 0;
+  } catch (e) { auditDeniedUser = /permission denied/i.test(e.message); }
+  ok(auditDeniedUser, 'المستخدم العادي لا يرى أي صفوف في سجل التدقيق');
 
   const warnRows = (await as('service_role', null, false, async () => q('select user_id from public.get_inactivity_warning_candidates()'))).rows.map(r => r.user_id);
   ok(warnRows.includes(uWarn), 'حساب 27 يوم يظهر في مرشحي تحذير الـ 5 أيام');
@@ -87,9 +100,13 @@ async function main() {
   ok((await q('select count(*)::int n from public.stores where id=$1', [sOldFree])).rows[0].n === 0, 'متجر الحساب المحذوف اتّمسح بالتبعية');
   ok(await exists(uWarn), 'حساب 27 يوم لم يُمسح');
   ok(await exists(uAdmin), 'حساب الأدمن مستثنى ولم يُمسح');
+  ok(await exists(uAdminAncient), 'حساب الأدمن (365 يوم) لا يُمسح أبدًا');
   ok(await exists(uPaid), 'حساب الباقة المدفوعة مستثنى ولم يُمسح');
   ok(await exists(uPendingExp), 'حساب طلب التصدير قيد التنفيذ مستثنى ولم يُمسح');
-  ok(await exists(uFresh), 'الحساب النشط (10 أيام) لم يُمسح');
+  ok(await exists(uFresh), 'الحساب النشط خلال 30 يوم (29 يوم) لم يُمسح');
+
+  const auditRows = (await as('service_role', null, false, async () => q('select dry_run, eligible_count, deleted_count from public.inactivity_cleanup_audit order by ran_at'))).rows;
+  ok(auditRows.length >= 2 && auditRows.some(r => r.dry_run === true && r.deleted_count === 0) && auditRows.some(r => r.dry_run === false && r.deleted_count >= 1), 'سجل التدقيق يسجل الأرقام فقط لـ dry_run والمسح الحقيقي');
 
   const runAgain = (await as('service_role', null, false, async () => q('select public.cleanup_inactive_accounts(false) r'))).rows[0].r;
   ok(!runAgain.user_ids.includes(uOldFree), 'التشغيل المتكرر idempotent بدون أخطاء');

@@ -20,6 +20,15 @@ create table public.profiles (
   created_at           timestamptz not null default now()
 );
 
+-- سجل تدقيق تنظيف الحسابات غير النشطة (أرقام فقط بدون بيانات شخصية)
+create table public.inactivity_cleanup_audit (
+  id             uuid primary key default gen_random_uuid(),
+  ran_at         timestamptz not null default now(),
+  dry_run        boolean not null default false,
+  eligible_count integer not null default 0 check (eligible_count >= 0),
+  deleted_count  integer not null default 0 check (deleted_count >= 0)
+);
+
 -- القوالب (id نصي زي المشروع الحالي: restaurant, clinic ...)
 create table public.templates (
   id            text primary key,
