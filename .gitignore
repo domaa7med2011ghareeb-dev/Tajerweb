@@ -7,4 +7,6 @@ tools/browser-tests/shots*/
 PROJECT_STATE.md
 supabase/.temp/
 submission_local/
-
+QA_REPORT.md
+.vscode/
+.idea/
