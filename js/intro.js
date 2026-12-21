@@ -791,14 +791,15 @@
         if(wAlpha>0.01){
           ctx2d.save();
           ctx2d.globalAlpha=wAlpha;
+          ctx2d.direction='ltr';
           ctx2d.textAlign='center';
           ctx2d.textBaseline='middle';
-          const wFz=Math.max(14,Math.min(24,Math.round(vw*0.022)));
+          const wFz=Math.max(13,Math.min(24,Math.round(vw*0.022)));
           ctx2d.font=`600 ${wFz}px "Playfair Display", Georgia, serif`;
           ctx2d.fillStyle='rgba(235,235,235,0.94)';
           ctx2d.shadowColor='rgba(0,0,0,0.85)';
           ctx2d.shadowBlur=14;
-          const wy=t<1.0?vh*0.50:Math.min(vh*0.76,vh*0.44+Math.max(38,vw*0.075));
+          const wy=t<1.0?vh*0.50:Math.min(vh*0.76,vh*0.44+Math.max(64,Math.round(vw*0.085)));
           ctx2d.fillText('Welcome to Tajer Web. Everything you need in one place.',vw/2,wy,vw*0.88);
           ctx2d.restore();
         }
