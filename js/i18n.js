@@ -1,4 +1,4 @@
-const _PL=(typeof PLAN_LIMITS!=='undefined')?PLAN_LIMITS:{FREE_PRODUCT_LIMIT:200,FREE_ZIP_DAYS:30,MERCHANT_MAX_STORES:3,MERCHANT_ZIP_PRICE:249,MERCHANT_LIST_ZIP_PRICE:499,PLUS_SUB_PRICE:599,PLUS_LIST_SUB_PRICE:999,PLUS_ZIP_PRICE:149,PRO_SUB_PRICE:1499,PRO_LIST_SUB_PRICE:2499,PRO_ZIP_PRICE:79};
+const _PL=(typeof PLAN_LIMITS!=='undefined')?PLAN_LIMITS:{FREE_PRODUCT_LIMIT:200,FREE_ZIP_DAYS:0,MERCHANT_MAX_STORES:3,MERCHANT_ZIP_PRICE:199,MERCHANT_LIST_ZIP_PRICE:199,PLUS_SUB_PRICE:599,PLUS_LIST_SUB_PRICE:999,PLUS_ZIP_PRICE:299,PRO_SUB_PRICE:1499,PRO_LIST_SUB_PRICE:2499,PRO_ZIP_PRICE:350};
 const T={
 ar:{brand:'تاجر ويب',home:'الرئيسية',templates:'القوالب',how:'إزاي بيشتغل',settings:'الإعدادات',contact:'تواصل معنا',
  contactMsg:'السلام عليكم كنت محتاج اسال عن تفاصيل تاجر ويب',
@@ -1281,6 +1281,10 @@ Object.assign(T.ar,{
     replayBtn:'شاهد المقدمة تاني',
     skipBtn:'تخطي المقدمة',
     choosePlanTitle:'اختر باقتك مع تاجر ويب',
+    subscribeNowBtn:'اشترك الآن',
+    choosePlanBtn:'اختر الباقة دي',
+    backToPlansBtn:'رجوع للباقات',
+    soundStartBtn:'تشغيل الصوت',
     barTxt:'سعر الإطلاق متاح الآن — ابدأ مجانًا وبدون عمولة',
     barBtn:'ابدأ مجاناً'
   }
@@ -1319,6 +1323,10 @@ Object.assign(T.en,{
     replayBtn:'Watch intro again',
     skipBtn:'Skip intro',
     choosePlanTitle:'Choose your plan with Tajer Web',
+    subscribeNowBtn:'Subscribe now',
+    choosePlanBtn:'Choose this plan',
+    backToPlansBtn:'Back to plans',
+    soundStartBtn:'Enable sound',
     barTxt:'Launch pricing live now — start free with 0% commission',
     barBtn:'Start free'
   }
@@ -1357,6 +1365,10 @@ Object.assign(T.de,{
     replayBtn:'Intro erneut ansehen',
     skipBtn:'Intro überspringen',
     choosePlanTitle:'Wählen Sie Ihr Paket bei Tajer Web',
+    subscribeNowBtn:'Jetzt abonnieren',
+    choosePlanBtn:'Dieses Paket wählen',
+    backToPlansBtn:'Zurück zu Paketen',
+    soundStartBtn:'Ton aktivieren',
     barTxt:'Startpreis jetzt aktiv — kostenlos ohne Provision starten',
     barBtn:'Kostenlos starten'
   }
@@ -1395,6 +1407,10 @@ Object.assign(T.fr,{
     replayBtn:'Revoir l’intro',
     skipBtn:'Passer l’intro',
     choosePlanTitle:'Choisissez votre forfait Tajer Web',
+    subscribeNowBtn:'S’abonner maintenant',
+    choosePlanBtn:'Choisir ce forfait',
+    backToPlansBtn:'Retour aux forfaits',
+    soundStartBtn:'Activer le son',
     barTxt:'Prix de lancement actif — démarrez gratuitement sans commission',
     barBtn:'Démarrer'
   }
@@ -1913,7 +1929,7 @@ ar:{title:'سياسة الخصوصية وشروط الاستخدام',updated:'�
  {h:'عزل البيانات وحمايتها (RLS)',p:'كل تاجر لا يرى إلا بيانات متاجره هو فقط عبر سياسات Row Level Security في قاعدة بيانات PostgreSQL (Supabase). الزوار والزبائن لا يرون سوى واجهة المتجر العامة بدون سعر التكلفة أو بيانات المالك.'},
  {h:'وضع التجربة بدون تسجيل',p:'جلسة التجربة تنشئ متجرًا تجريبيًا معزولًا ببيانات افتراضية وتُحذف تلقائيًا بعد 7 أيام أو فور ضغطك على «إنهاء التجربة».'},
  {h:'التتبع ومراقبة الأخطاء',p:'نحفظ عدادات زيارات عامة ومعلومات أعطال تقنية مختصرة (بدون أي كلمات مرور أو أسماء أو هواتف) فقط لتحسين استقرار الموقع، ولا نستخدم إعلانات أو بيع بيانات لأي طرف ثالث.'},
- {h:'الباقات وتصدير ZIP (الشروط البسيطة)',p:`الباقة المجانية (حتى ${_PL.MERCHANT_MAX_STORES} متاجر و${_PL.FREE_PRODUCT_LIMIT} منتجًا للمتجر، مع تصدير ZIP مجاني مرة واحدة خلال أول ${_PL.FREE_ZIP_DAYS} يومًا ثم ${_PL.MERCHANT_ZIP_PRICE} ج.م بسعر الإطلاق بدلًا من ${_PL.MERCHANT_LIST_ZIP_PRICE} ج.م) مجانية للأبد بدون عمولة. الترقيات المدفوعة وطلبات تصدير كود المتجر (.zip) هي رسوم لمرة واحدة وتُفعَّل بعد تأكيد التحويل عبر واتساب، ويُثبَّت السعر الظاهر لحظة الطلب. كل تاجر مسؤول عن صحة منتجاته وأسعاره وتعاملاته مع عملائه.`},
+ {h:'الباقات وتصدير ZIP (الشروط البسيطة)',p:`الباقة المجانية (حتى ${_PL.MERCHANT_MAX_STORES} متاجر و${_PL.FREE_PRODUCT_LIMIT} منتجًا للمتجر، وسعر تصدير ZIP ${_PL.MERCHANT_ZIP_PRICE} ج.م) مجانية للأبد بدون عمولة. الترقيات المدفوعة وطلبات تصدير كود المتجر (.zip) هي رسوم لمرة واحدة وتُفعَّل بعد تأكيد التحويل عبر واتساب، ويُثبَّت السعر الظاهر لحظة الطلب. كل تاجر مسؤول عن صحة منتجاته وأسعاره وتعاملاته مع عملائه.`},
  {h:'التواصل وحذف البيانات',p:'تقدر في أي وقت تطلب الاطلاع على بياناتك أو حذف حسابك نهائيًا عبر واتساب +20 100 826 1916 أو البريد الإلكتروني tajerweb1@gmail.com.'}
 ]},
 en:{title:'Privacy Policy & Simple Terms',updated:'Last updated: December 2026',sections:[
@@ -1922,7 +1938,7 @@ en:{title:'Privacy Policy & Simple Terms',updated:'Last updated: December 2026',
  {h:'Data isolation (RLS)',p:'Every merchant account is strictly isolated using PostgreSQL Row Level Security (RLS) on Supabase. Storefront visitors only see public product and store info — never your cost price or private owner data.'},
  {h:'Guest demo mode',p:'Demo sessions create an isolated sample workspace with mock data that is automatically cleaned up after 7 days or immediately when you exit Demo mode.'},
  {h:'Telemetry & error monitoring',p:'We log anonymous page counters and brief sanitized client crash messages (never passwords, names, or phones) strictly to keep the app reliable. We never sell user data or run ad trackers.'},
- {h:'Plans, ZIP export & terms',p:`The standard merchant tier (up to ${_PL.MERCHANT_MAX_STORES} stores, ${_PL.FREE_PRODUCT_LIMIT} products/store, plus 1 free ZIP export in the first ${_PL.FREE_ZIP_DAYS} days then ${_PL.MERCHANT_ZIP_PRICE} EGP launch price instead of ${_PL.MERCHANT_LIST_ZIP_PRICE} EGP) is free forever with 0% commission. Optional plan upgrades and standalone ZIP exports are one-time payments whose price is snapshotted at order time. Merchants are responsible for their own listings, prices, and customer fulfillment.`},
+ {h:'Plans, ZIP export & terms',p:`The standard merchant tier (up to ${_PL.MERCHANT_MAX_STORES} stores, ${_PL.FREE_PRODUCT_LIMIT} products/store, ZIP export ${_PL.MERCHANT_ZIP_PRICE} EGP) is free forever with 0% commission. Optional plan upgrades and standalone ZIP exports are one-time payments whose price is snapshotted at order time. Merchants are responsible for their own listings, prices, and customer fulfillment.`},
  {h:'Your rights & contact',p:'You can request export or deletion of your account data anytime via WhatsApp (+20 100 826 1916) or email at tajerweb1@gmail.com.'}
 ]},
 de:{title:'Datenschutz & Nutzungsbedingungen',updated:'Stand: Dezember 2026',sections:[

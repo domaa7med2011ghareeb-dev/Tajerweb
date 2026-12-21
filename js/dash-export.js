@@ -172,14 +172,10 @@ function renderPlansCardsHtml(opts){
     const storesTxt=pl.max_stores===null?(P.unlimited||'∞'):`${Number(pl.max_stores)} ${(P.storesWord||'stores')}`;
     const prodsTxt=id==='merchant'?(P.prods15||String(PLAN_LIMITS.FREE_PRODUCT_LIMIT)):(P.unlimitedProds||'∞');
     const expVal=Number(pl.effective_export_price??pl.export_price)||0;
-    const expListVal=Number(pl.export_list_price??expVal)||0;
-    const hasExpDiscount=launchActive&&expListVal>expVal&&expVal>0;
-    const expPriceStr=hasExpDiscount?`${fmt(expVal)} (${fmt(expListVal)})`:fmt(expVal);
+    const expPriceStr=fmt(expVal);
     const expTxt=Number(pl.free_exports_per_month)>0
       ?`${Number(pl.free_exports_per_month)} ${P.freePerMonth||''} (${P.thenLbl||''} ${expPriceStr})`
-      :(id==='merchant'&&P.freeOnce30d?`${P.freeOnce30d} (${P.thenLbl||''} ${expPriceStr})`:expPriceStr);
-    const daysLeft=pl.launch_ends_at?Math.max(0,Math.ceil((new Date(pl.launch_ends_at).getTime()-Date.now())/86400000)):0;
-    const showLaunchMeta=launchActive&&(hasSubDiscount||hasExpDiscount);
+      :expPriceStr;
 
     let cta='';
     if(isCur){
@@ -196,16 +192,12 @@ function renderPlansCardsHtml(opts){
     const extrasHtml=extrasList.length
       ?`<ul class="plan-perks">${extrasList.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
       :'';
-    const smartSavingHtml=(id==='merchant'&&P.smartSaving)
-      ?`<p class="note plan-smart-saving">${esc(String(P.smartSaving).replace('{total}',fmt(threeStoresTotal)).replace('{plus}',fmt(plusSubEff)))}</p>`
-      :'';
 
     return `<article class="panel stack plan-card${isCur?' plan-current':''}${id==='plus'?' plan-featured':''}">
       <div class="dhead">
         <h3 style="margin:0">${esc(name)}</h3>
         <div class="row" style="gap:6px">
           ${id==='plus'&&P.popularBadge?`<span class="badge-st plan-popular-badge">${esc(P.popularBadge)}</span>`:''}
-          ${showLaunchMeta&&P.launchBadge?`<span class="badge-st plan-launch-badge">${esc(P.launchBadge)}</span>`:''}
           ${isCur?`<span class="badge-st badge-ok">${esc(P.currentBadge||'Active')}</span>`:''}
         </div>
       </div>
@@ -213,7 +205,6 @@ function renderPlansCardsHtml(opts){
         ${hasSubDiscount?`<del class="plan-old-price">${esc(fmt(listSubVal))}</del> `:''}
         <span class="plan-new-price">${esc(subTxt)}</span>${subVal>0?` <span class="note">${esc(P.perSub||'')}</span>`:''}
       </div>
-      ${showLaunchMeta&&daysLeft>0&&P.daysLeftLbl?`<div class="note plan-launch-days">${esc(String(P.daysLeftLbl).replace('{d}',String(daysLeft)))}</div>`:''}
       <ul class="list plan-feats">
         <li><span>${esc(P.featStores||'Stores')}</span><strong>${esc(storesTxt)}</strong></li>
         <li><span>${esc(P.featProds||'Products')}</span><strong>${esc(prodsTxt)}</strong></li>
@@ -221,7 +212,6 @@ function renderPlansCardsHtml(opts){
         <li><span>${esc(P.featExport||'ZIP Export')}</span><strong>${esc(expTxt)}</strong></li>
         <li><span>${esc(P.featHost||'Live link + Dashboard')}</span><strong>✓</strong></li>
       </ul>
-      ${smartSavingHtml}
       ${extrasHtml}
       ${isCur?'':cta}
     </article>`;

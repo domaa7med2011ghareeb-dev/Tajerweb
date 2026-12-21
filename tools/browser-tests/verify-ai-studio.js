@@ -87,7 +87,7 @@ async function main() {
   const codeTxt = await m2.page.textContent('.ai-code');
   ok(codeTxt && codeTxt.includes("Content-Security-Policy") && codeTxt.includes("script-src 'self'"), 'عرض كود vercel.json يظهر CSP الصارم للمتجر المصدَّر');
 
-  // Check Plans tab shows launch prices (599 / 1,499), struck-through list prices (999 / 2,499), badges & smart saving
+  // Check Plans tab shows clean prices (599/999, 1,499/2,499) & single ZIP prices (199 / 299 / 350)
   await m2.page.click('[data-act="dashTab"][data-tab="plans"]');
   await m2.page.waitForSelector('.plans-grid .plan-card');
   const plansCheck = await m2.page.evaluate(() => {
@@ -96,13 +96,13 @@ async function main() {
     return {
       hasLaunchPlus: txt.includes('599') && txt.includes('999'),
       hasLaunchPro: txt.includes('1,499') && txt.includes('2,499'),
-      hasBadges: txt.includes('سعر الإطلاق') && txt.includes('الأكثر طلباً'),
-      hasSaving: txt.includes('747'),
+      hasZipPrices: txt.includes('199') && txt.includes('299') && txt.includes('350'),
+      noClutter: !txt.includes('سعر الإطلاق') && !txt.includes('ينتهي العرض'),
       hasUnlimited: txt.includes('بلا حدود'),
       perksCount
     };
   });
-  ok(plansCheck.hasLaunchPlus && plansCheck.hasLaunchPro && plansCheck.hasBadges && plansCheck.hasSaving && plansCheck.hasUnlimited && plansCheck.perksCount === 9, `الباقات تعرض سعر الإطلاق (599 / 1,499) والسعر الأصلي مشطوبًا (999 / 2,499) والشارات وسط التوفير الذكي (747)`);
+  ok(plansCheck.hasLaunchPlus && plansCheck.hasLaunchPro && plansCheck.hasZipPrices && plansCheck.noClutter && plansCheck.hasUnlimited && plansCheck.perksCount === 9, `الباقات تعرض الأسعار النظيفة (599/999 و1,499/2,499) وأسعار ZIP (199 / 299 / 350) بدون زحمة`);
   await m2.ctx.close();
 
   // 3) Pro Merchant on 390px mobile: Unlimited mode + no overflow
