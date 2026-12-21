@@ -1,12 +1,9 @@
 (function(){
   let blobUrl='';
   let scriptEl=null;
-  let renderedOnce=false;
 
-  function applyPreview(payload){
+  function applyPreview(payload, version){
     if(!payload||typeof payload!=='object') return;
-    if(renderedOnce) return;
-    renderedOnce=true;
     const htmlEl=document.documentElement;
     if(payload.lang) htmlEl.setAttribute('lang', String(payload.lang).slice(0,12));
     if(payload.dir) htmlEl.setAttribute('dir', payload.dir==='ltr'?'ltr':'rtl');
@@ -28,12 +25,15 @@
       scriptEl.src=blobUrl;
       document.body.appendChild(scriptEl);
     }
+    if(window.parent&&window.parent!==window){
+      window.parent.postMessage({ type:'TW_AI_PREVIEW_ACK', version: version||0 }, '*');
+    }
   }
 
   window.addEventListener('message', function(e){
     if(e.source!==window.parent) return;
     if(!e.data||e.data.type!=='TW_AI_PREVIEW_RENDER') return;
-    applyPreview(e.data.payload);
+    applyPreview(e.data.payload, e.data.version);
   });
 
   if(window.parent&&window.parent!==window){

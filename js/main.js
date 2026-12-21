@@ -438,6 +438,7 @@ document.addEventListener('click',e=>{
   }
   else if(a==='aiDirectExport'&&typeof handleAiDirectExport==='function') handleAiDirectExport(el);
   else if(a==='aiResetProject'&&typeof handleAiResetProject==='function') handleAiResetProject(el);
+  else if(a==='aiReloadPreview'&&typeof reloadAiPreviewFrame==='function') reloadAiPreviewFrame();
   else if(a==='aiToggleDevice'){
     if(!state.ai) state.ai=createEmptyAiState();
     state.ai.previewDevice=state.ai.previewDevice==='mobile'?'desktop':'mobile';

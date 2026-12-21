@@ -53,6 +53,9 @@ function runAiSecurityAudit(files){
 }
 
 let latestAiPreviewPayload=null;
+let aiPreviewVersion=0;
+let aiPreviewReady=false;
+let aiLastAckVersion=0;
 
 function buildAiPreviewPayload(files){
   const byPath=new Map((files||[]).map(f=>[f.path,String(f.content||'')]));
@@ -85,19 +88,41 @@ function buildAiPreviewPayload(files){
 function pushAiPreviewToFrame(iframe, payload){
   if(!iframe||!iframe.contentWindow||!payload) return;
   try{
-    iframe.contentWindow.postMessage({ type:'TW_AI_PREVIEW_RENDER', payload }, '*');
+    aiPreviewVersion++;
+    iframe.contentWindow.postMessage({ type:'TW_AI_PREVIEW_RENDER', payload, version:aiPreviewVersion }, '*');
   }catch(_){}
+}
+
+function syncMountedAiPreview(files){
+  latestAiPreviewPayload=buildAiPreviewPayload(files);
+  if(!aiPreviewReady) return;
+  const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+  for(const f of frames) pushAiPreviewToFrame(f, latestAiPreviewPayload);
+}
+
+function reloadAiPreviewFrame(){
+  aiPreviewReady=false;
+  const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+  for(const f of frames){
+    try{ f.src='/ai-preview.html?v='+Date.now(); }catch(_){}
+  }
 }
 
 if(typeof window!=='undefined'&&!window.__twAiPreviewMsgBound){
   window.__twAiPreviewMsgBound=true;
   window.addEventListener('message', function(e){
-    if(!e.data||e.data.type!=='TW_AI_PREVIEW_READY'||!latestAiPreviewPayload) return;
-    const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
-    for(const f of frames){
-      if(f.contentWindow===e.source){
-        pushAiPreviewToFrame(f, latestAiPreviewPayload);
+    if(!e.data) return;
+    if(e.data.type==='TW_AI_PREVIEW_READY'){
+      aiPreviewReady=true;
+      if(!latestAiPreviewPayload) return;
+      const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+      for(const f of frames){
+        if(f.contentWindow===e.source){
+          pushAiPreviewToFrame(f, latestAiPreviewPayload);
+        }
       }
+    }else if(e.data.type==='TW_AI_PREVIEW_ACK'){
+      aiLastAckVersion=Number(e.data.version)||aiLastAckVersion;
     }
   });
 }
@@ -188,7 +213,7 @@ function updateAiLivePhaseDom(step,key){
 async function consumeAiSseStream(resp,idleTimeoutMs){
   const reader=resp.body.getReader();
   const dec=new TextDecoder();
-  const idleMs=idleTimeoutMs||100000;
+  const idleMs=idleTimeoutMs||120000;
   let buf='';
   let finalData=null;
   let streamErr=null;
@@ -208,8 +233,10 @@ async function consumeAiSseStream(resp,idleTimeoutMs){
     while((idx=buf.indexOf('\n\n'))!==-1){
       const rawEv=buf.slice(0,idx);
       buf=buf.slice(idx+2);
+      if(rawEv.trim().startsWith(':')) continue;
       let evName='message',dataStr='';
       for(const line of rawEv.split('\n')){
+        if(line.startsWith(':')) continue;
         if(line.startsWith('event:')) evName=line.slice(6).trim();
         else if(line.startsWith('data:')) dataStr+=line.slice(5).trim();
       }
@@ -264,7 +291,7 @@ async function handleAiPromptSubmit(f){
           'Authorization':'Bearer '+state.session.access_token
         },
         body:JSON.stringify({prompt,lang:state.lang,store_id:store?store.id:null,files:baseFiles,stream:true})
-      }),90000,'ai timeout');
+      }),125000,'ai timeout');
 
       const ct=String(r.headers.get('content-type')||'');
       if(r.ok&&ct.includes('text/event-stream')&&r.body&&typeof r.body.getReader==='function'){
@@ -321,8 +348,11 @@ async function handleAiPromptSubmit(f){
         {role:'assistant',content:String(resData.reply||L.updatedOk),files_changed:Array.isArray(resData.files_changed)?resData.files_changed:[]}
       ].slice(-40);
       state.ai.draftPrompt='';
-      state.ai.notice=resData.mode==='chat'?L.repliedOk:L.updatedOk;
+      if(resData.status==='no_change') state.ai.notice=L.noChangeNotice||L.repliedOk;
+      else if(resData.status==='clarify') state.ai.notice=L.clarifyNotice||L.repliedOk;
+      else state.ai.notice=resData.mode==='chat'?L.repliedOk:L.updatedOk;
       if(resData.files_changed&&resData.files_changed[0]) state.ai.activeFile=resData.files_changed[0];
+      if(Array.isArray(resData.files)&&resData.files.length) syncMountedAiPreview(resData.files);
     }else{
       state.ai.error=L.errGeneric;
     }
@@ -594,7 +624,7 @@ function renderAiStudioTab(store){
           <div class="row">
             <button type="button" class="btn sm ${state.ai.viewMode==='preview'?'':'ghost'}" data-act="aiViewMode" data-mode="preview">${esc(A.previewTab)}</button>
             <button type="button" class="btn sm ${state.ai.viewMode==='code'?'':'ghost'}" data-act="aiViewMode" data-mode="code">${esc(A.codeTab)}</button>
-            ${state.ai.viewMode==='preview'?`<button type="button" class="btn ghost sm" data-act="aiToggleDevice">${esc(state.ai.previewDevice==='mobile'?A.deviceDesktop:A.deviceMobile)}</button>`:''}
+            ${state.ai.viewMode==='preview'?`<button type="button" class="btn ghost sm" data-act="aiToggleDevice">${esc(state.ai.previewDevice==='mobile'?A.deviceDesktop:A.deviceMobile)}</button><button type="button" class="btn ghost sm" data-act="aiReloadPreview">${esc(A.reloadPreviewBtn||'↻')}</button>`:''}
           </div>
           <div class="row">
             ${previewUrlBtn}
