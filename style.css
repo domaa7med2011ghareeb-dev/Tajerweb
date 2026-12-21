@@ -701,6 +701,31 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .store-limit-msg{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--accent)}
 @media (max-width:640px){.onboard-steps{grid-template-columns:1fr}}
 
+/* ---- المقدمة السينمائية وشريط الإطلاق ---- */
+.intro-overlay{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#2c251d 0%,#14110e 70%,#0b0a08 100%);color:#f7f2e8;overflow:hidden;perspective:900px}
+.intro-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.intro-stage{position:relative;z-index:2;text-align:center;padding:24px;max-width:92vw;display:flex;flex-direction:column;align-items:center;gap:14px}
+.intro-holo{font-family:var(--head-font,inherit);font-size:calc(clamp(26px,4.5vw,48px) * var(--fz));font-weight:800;letter-spacing:.02em;color:#f3dfc1;text-shadow:0 0 18px rgba(184,162,122,.55),0 10px 28px rgba(0,0,0,.6);transform:rotateX(14deg) rotateY(-6deg);animation:introHoloIn 1.4s ease forwards}
+.intro-overlay.is-shatter .intro-holo{opacity:0;transform:scale(1.16) rotateX(24deg);transition:opacity .35s ease,transform .35s ease}
+.intro-overlay.is-shatter{animation:introShake .35s ease}
+.intro-split{display:flex;align-items:center;justify-content:center;gap:14px;font-size:calc(clamp(32px,6vw,64px) * var(--fz));font-weight:900;opacity:0;transform:scale(.55) translateZ(-120px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.intro-overlay.is-reveal .intro-split{opacity:1;transform:scale(1) translateZ(0)}
+.intro-half{display:inline-block;color:#fff;text-shadow:0 8px 30px rgba(184,162,122,.45)}
+.intro-half-1{color:#D9B98A}
+.intro-sub{margin:0;font-size:calc(clamp(16px,2.4vw,22px) * var(--fz));color:#e6dccb;opacity:0;transform:translateY(14px);transition:opacity .7s ease .25s,transform .7s ease .25s}
+.intro-overlay.is-reveal .intro-sub{opacity:1;transform:translateY(0)}
+.intro-controls{position:fixed;top:16px;inset-inline-end:16px;z-index:210;display:flex;align-items:center;gap:8px}
+.intro-close{min-width:44px;min-height:44px;border-radius:999px;font-size:calc(18px * var(--fz));font-weight:800;padding:0 14px}
+.intro-mute{color:#f7f2e8;border-color:rgba(247,242,232,.35)}
+.intro-overlay.is-reduced .intro-holo,.intro-overlay.is-lightweight .intro-holo{animation:none;transform:none}
+.intro-overlay.is-reduced .intro-split{opacity:1;transform:none;transition:none}
+.intro-overlay.is-reduced .intro-sub{opacity:1;transform:none;transition:none}
+.intro-overlay.is-reduced.is-shatter{animation:none}
+.intro-promo-bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:65;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--accent);box-shadow:0 12px 28px rgba(0,0,0,.22);font-size:calc(13px * var(--fz))}
+@keyframes introHoloIn{0%{opacity:0;transform:rotateX(26deg) rotateY(-12deg) scale(.86)}100%{opacity:1;transform:rotateX(12deg) rotateY(-4deg) scale(1)}}
+@keyframes introShake{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
+@media (prefers-reduced-motion:reduce){.intro-holo,.intro-overlay.is-shatter{animation:none!important}.intro-split,.intro-sub{transition:none!important;opacity:1;transform:none}}
+
 /* ---- طباعة التقارير ---- */
 @media print{
   .top,.foot,.bg3d,.wm,.no-print,.dash-tabs,.demo-banner,.skip-link{display:none!important}

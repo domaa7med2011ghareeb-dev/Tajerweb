@@ -394,6 +394,19 @@ document.addEventListener('click',e=>{
     if(typeof setOnbFlag==='function') setOnbFlag('profit');
     setDashTab('summary');
   }
+  else if(a==='replayIntro'){
+    launchIntro(true,el);
+  }
+  else if(a==='introBarGo'){
+    const bar=document.getElementById('introPromoBar');
+    if(bar) bar.remove();
+    if((location.hash.slice(1)||'home')!=='home') location.hash='home';
+    setTimeout(()=>{const g=document.querySelector('.plans-grid');if(g&&typeof g.scrollIntoView==='function')g.scrollIntoView({behavior:'smooth'})},80);
+  }
+  else if(a==='introBarClose'){
+    const bar=document.getElementById('introPromoBar');
+    if(bar) bar.remove();
+  }
   else if(a==='aiQuickPrompt'){
     if(!state.ai) state.ai=createEmptyAiState();
     state.ai.draftPrompt=String(el.dataset.prompt||'');
@@ -660,8 +673,44 @@ window.addEventListener('hashchange',()=>{
   resetSmartHeader();
   trackRoute();
 });
+function shouldShowIntro(){
+  try{
+    if(typeof navigator!=='undefined'&&navigator.webdriver) return false;
+    const qs=new URLSearchParams(location.search||'');
+    if(qs.get('intro')==='1') return true;
+    if(qs.get('skipintro')==='1') return false;
+    if(/ai-preview\.html$/i.test(location.pathname||'')) return false;
+    const h=location.hash.slice(1)||'';
+    if(h==='demo'||h==='ai'||h.startsWith('preview-')||h.startsWith('store-')||h.endsWith('-store')) return false;
+    if(typeof isAnonymousSession==='function'&&isAnonymousSession(state.session)) return false;
+    if(!window.localStorage) return false;
+    if(window.localStorage.getItem('tw_intro_seen')==='1') return false;
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+
+let introScriptPromise=null;
+function launchIntro(force,trigger){
+  const run=()=>{if(typeof window.startTajerIntro==='function') window.startTajerIntro({force:!!force,trigger:trigger||null})};
+  if(typeof window.startTajerIntro==='function'){run();return}
+  if(!introScriptPromise){
+    introScriptPromise=new Promise((res,rej)=>{
+      const sc=document.createElement('script');
+      sc.src='js/intro.js';
+      sc.async=true;
+      sc.onload=()=>res();
+      sc.onerror=()=>rej();
+      document.head.appendChild(sc);
+    }).catch(()=>{introScriptPromise=null});
+  }
+  introScriptPromise.then(run);
+}
+
 render();
 trackRoute();
+if(shouldShowIntro()) setTimeout(()=>{launchIntro(false,null)},0);
 initSmartHeader();
 if(typeof initErrorMonitoring==='function') initErrorMonitoring();
 initAuth();

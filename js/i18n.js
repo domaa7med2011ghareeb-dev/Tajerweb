@@ -1269,6 +1269,18 @@ Object.assign(T.ar,{
     daysLeftLbl:'ينتهي العرض خلال {d} يومًا',
     smartSaving:'تصدير متاجرك التلاتة = {total}، مع بلس {plus} + ZIP أرخص',
     names:{merchant:'التاجر العادي',plus:'تاجر بلس',pro:'تاجر برو'}
+  },
+  intro:{
+    dialogLbl:'مقدمة تاجر ويب',
+    welcomeHolo:'مرحباً بك في تاجر ويب',
+    brandSplit:'تاجر ويب',
+    subFly:'اشترك في أي باقة تريدها',
+    closeLbl:'إغلاق المقدمة والدخول للموقع',
+    muteLbl:'كتم الصوت',
+    unmuteLbl:'تشغيل الصوت',
+    replayBtn:'شاهد المقدمة تاني',
+    barTxt:'سعر الإطلاق متاح الآن — ابدأ مجانًا وبدون عمولة',
+    barBtn:'ابدأ مجاناً'
   }
 });
 Object.assign(T.en,{
@@ -1293,6 +1305,18 @@ Object.assign(T.en,{
     daysLeftLbl:'Offer ends in {d} days',
     smartSaving:'Exporting 3 stores = {total}; with Plus {plus} + cheaper ZIP',
     names:{merchant:'Regular Merchant',plus:'Tajer Plus',pro:'Tajer Pro'}
+  },
+  intro:{
+    dialogLbl:'Tajer Web Intro',
+    welcomeHolo:'Welcome to Tajer Web',
+    brandSplit:'Tajer Web',
+    subFly:'Choose any plan you want',
+    closeLbl:'Close intro and enter site',
+    muteLbl:'Mute sound',
+    unmuteLbl:'Enable sound',
+    replayBtn:'Watch intro again',
+    barTxt:'Launch pricing live now — start free with 0% commission',
+    barBtn:'Start free'
   }
 });
 Object.assign(T.de,{
@@ -1317,6 +1341,18 @@ Object.assign(T.de,{
     daysLeftLbl:'Angebot endet in {d} Tagen',
     smartSaving:'3 Shops exportieren = {total}; mit Plus {plus} + günstigerem ZIP',
     names:{merchant:'Standard-Händler',plus:'Tajer Plus',pro:'Tajer Pro'}
+  },
+  intro:{
+    dialogLbl:'Tajer Web Intro',
+    welcomeHolo:'Willkommen bei Tajer Web',
+    brandSplit:'Tajer Web',
+    subFly:'Wählen Sie Ihr Wunschpaket',
+    closeLbl:'Intro schließen',
+    muteLbl:'Ton aus',
+    unmuteLbl:'Ton ein',
+    replayBtn:'Intro erneut ansehen',
+    barTxt:'Startpreis jetzt aktiv — kostenlos ohne Provision starten',
+    barBtn:'Kostenlos starten'
   }
 });
 Object.assign(T.fr,{
@@ -1341,6 +1377,18 @@ Object.assign(T.fr,{
     daysLeftLbl:'L’offre se termine dans {d} jours',
     smartSaving:'Exporter 3 boutiques = {total} ; avec Plus {plus} + ZIP réduit',
     names:{merchant:'Commerçant',plus:'Tajer Plus',pro:'Tajer Pro'}
+  },
+  intro:{
+    dialogLbl:'Introduction Tajer Web',
+    welcomeHolo:'Bienvenue sur Tajer Web',
+    brandSplit:'Tajer Web',
+    subFly:'Choisissez votre forfait',
+    closeLbl:'Fermer l’intro',
+    muteLbl:'Couper le son',
+    unmuteLbl:'Activer le son',
+    replayBtn:'Revoir l’intro',
+    barTxt:'Prix de lancement actif — démarrez gratuitement sans commission',
+    barBtn:'Démarrer'
   }
 });
 
