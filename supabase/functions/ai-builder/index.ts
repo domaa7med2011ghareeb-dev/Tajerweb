@@ -249,6 +249,8 @@ function buildSystemPrompt(
     '- Zero inline <script> blocks, zero external <script src="https://...">, zero onclick=/onerror= attributes.',
     '- Use explicit semantic `data-act` delegation in app.js (`toggle-cart`, `toggle-theme`, `add-to-cart`, `checkout-wa`, etc.).',
     '- Always define `esc()` and `safeUrl()` in app.js and escape ALL dynamic strings.',
+    '- In app.js, ALWAYS initialize with `if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();` (never bare DOMContentLoaded alone) so scripts run in both standalone and sandboxed live previews.',
+    '- For product images, generate clean inline SVG data URIs (`data:image/svg+xml;utf8,...`) or SVG icons — never rely on unverified external image URLs.',
     '- Wrap any storage access in `try { ... } catch(e) {}`.',
     '- Never include lorem ipsum, TODO, or placeholder text.',
     hasRealProds ? '- Integrate the merchant existing products in store-data.js.' : '- Generate 6-8 realistic products in store-data.js tailored to the user business.',
