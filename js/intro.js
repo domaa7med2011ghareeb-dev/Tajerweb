@@ -17,7 +17,7 @@
   let active=false,exiting=false,rafId=0,paused=false,elapsedMs=0,lastFrameTs=0;
   let lastTrigger=null,onDoneCb=null,plansShown=false,selectedPlan='';
   let audioCtx=null,masterGain=null,rumbleGain=null,rumbleOsc1=null,rumbleOsc2=null;
-  let audioUnlocked=false,muted=false,voicePlayed=false,crack1Played=false,crack2Played=false,fallIdx=0,lastUnlockTs=0;
+  let audioUnlocked=false,htmlUnlockDone=false,muted=false,voicePlayed=false,crack1Played=false,crack2Played=false,fallIdx=0,lastUnlockTs=0;
   const audioBuffers={};
   const rawAudio={};
   const htmlAudio={};
@@ -85,8 +85,7 @@
     try{
       el.muted=false;
       el.volume=Math.min(1,gainVal||0.8);
-      if(offsetSec&&offsetSec>0&&el.readyState>=1){try{el.currentTime=offsetSec;}catch(e){}}
-      else if(!offsetSec&&el.readyState>=1){try{el.currentTime=0;}catch(e){}}
+      try{el.currentTime=offsetSec||0;}catch(e){}
       const pr=el.play();
       if(pr&&pr.catch) pr.catch(err=>dbg('html-audio play rejected:',hKey,err&&err.name));
       dbg('html-audio played:',hKey);
@@ -162,25 +161,33 @@
         ss.buffer=sb;ss.connect(audioCtx.destination);ss.start(0);
       }
       const willPlayVoiceNow=tSec<CFG.VOICE_SEC&&!voicePlayed;
-      // فك قفل عناصر HTML <audio> داخل نفس التفاعل لتجاوز مفتاح الصامت على iPhone
-      Object.keys(htmlAudio).forEach(k=>{
-        if(k==='voice'&&willPlayVoiceNow) return;
-        const el=htmlAudio[k];
-        try{
-          el.muted=true;
-          const p=el.play();
-          if(p&&p.then) p.then(()=>{el.pause();try{el.currentTime=0;}catch(_){}el.muted=false;markAudioUnlocked(soundPill,muteBtn,I);}).catch(()=>{el.muted=false;});
-        }catch(e){}
-      });
+      // فك قفل عناصر HTML <audio> داخل نفس التفاعل لتجاوز مفتاح الصامت على iPhone (مرة واحدة فقط ولا يلمس voice بعد بدء تشغيله)
+      if(!htmlUnlockDone){
+        htmlUnlockDone=true;
+        Object.keys(htmlAudio).forEach(k=>{
+          if(k==='voice'&&(willPlayVoiceNow||voicePlayed)) return;
+          const el=htmlAudio[k];
+          try{
+            el.muted=true;
+            const p=el.play();
+            if(p&&p.then) p.then(()=>{el.pause();try{el.currentTime=0;}catch(_){}el.muted=false;markAudioUnlocked(soundPill,muteBtn,I);}).catch(()=>{el.muted=false;});
+          }catch(e){}
+        });
+      }
       if(willPlayVoiceNow&&htmlAudio.voice){
         voicePlayed=true;
         const off=tSec<2.2?0:Math.max(0,tSec);
         try{
           const v=htmlAudio.voice;
           v.muted=false;v.volume=0.95;
-          if(off>0&&v.readyState>=1){try{v.currentTime=off;}catch(_){}}
+          try{v.currentTime=off;}catch(_){}
           const vp=v.play();
-          if(vp&&vp.then) vp.then(()=>markAudioUnlocked(soundPill,muteBtn,I)).catch(err=>{voicePlayed=false;dbg('voice play blocked:',err&&err.name);});
+          if(vp&&vp.then){
+            vp.then(()=>markAudioUnlocked(soundPill,muteBtn,I)).catch(err=>{
+              voicePlayed=false;
+              dbg('voice play blocked:',err&&err.name);
+            });
+          }
         }catch(e){voicePlayed=false;}
       }
       if(audioCtx&&audioCtx.state==='running') markAudioUnlocked(soundPill,muteBtn,I);
@@ -429,7 +436,7 @@
     const el=document.getElementById('twIntro');if(el) el.remove();
     const sm=document.getElementById('twIntroSmoke');if(sm) sm.remove();
     const app=document.getElementById('app');if(app) app.removeAttribute('aria-hidden');
-    try{Object.values(htmlAudio).forEach(a=>{a.pause();a.muted=true;})}catch(e){}
+    try{Object.values(htmlAudio).forEach(a=>{a.pause();a.muted=false;try{a.currentTime=0;}catch(_){}})}catch(e){}
     try{if(audioCtx&&typeof audioCtx.close==='function') audioCtx.close().catch(()=>{});}catch(e){}
     audioCtx=null;masterGain=null;rumbleGain=null;
     document.removeEventListener('keydown',onKeyDown);
@@ -538,7 +545,7 @@
     window.__TW_INTRO_ACTIVE=true;
     lastTrigger=o.trigger||null;
     active=true;exiting=false;paused=!!document.hidden;
-    elapsedMs=0;plansShown=false;audioUnlocked=false;voicePlayed=false;crack1Played=false;crack2Played=false;fallIdx=0;
+    elapsedMs=0;plansShown=false;audioUnlocked=false;htmlUnlockDone=false;voicePlayed=false;crack1Played=false;crack2Played=false;fallIdx=0;
     initHtmlAudioElements();
     prefetchRawAudio();
 
