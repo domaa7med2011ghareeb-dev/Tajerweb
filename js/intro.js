@@ -123,8 +123,11 @@
         const ss=audioCtx.createBufferSource();
         ss.buffer=sb;ss.connect(audioCtx.destination);ss.start(0);
       }
+      const willPlayVoiceNow=tSec<CFG.VOICE_SEC&&!voicePlayed;
       // فك قفل عناصر HTML <audio> داخل نفس التفاعل لتجاوز مفتاح الصامت على iPhone
-      Object.values(htmlAudio).forEach(el=>{
+      Object.keys(htmlAudio).forEach(k=>{
+        if(k==='voice'&&willPlayVoiceNow) return;
+        const el=htmlAudio[k];
         try{
           el.muted=true;
           const p=el.play();
@@ -135,10 +138,10 @@
       if(soundPill) soundPill.hidden=true;
       if(muteBtn&&I) muteBtn.textContent=I.muteLbl||'كتم الصوت';
       dbg('unlocked at t=',tSec.toFixed(2),'ctxState=',audioCtx?audioCtx.state:'none');
-      if(tSec<CFG.VOICE_SEC&&!voicePlayed){
+      if(willPlayVoiceNow){
         voicePlayed=true;
-        const off=Math.max(0,tSec);
-        playBuffer('voice',0.95,off,Math.max(0.5,CFG.VOICE_SEC-off));
+        const off=tSec<2.2?0:Math.max(0,tSec);
+        playBuffer('voice',0.95,off,Math.max(0.8,CFG.VOICE_SEC-off));
       }
     }catch(e){}
   }
@@ -778,6 +781,26 @@
             }
             ctx2d.restore();
           }
+        }
+      }
+
+      if(t>=0.15&&t<CFG.VOICE_SEC){
+        const wIn=Math.min(1,(t-0.15)/0.55);
+        const wOut=t>(CFG.VOICE_SEC-0.6)?Math.max(0,(CFG.VOICE_SEC-t)/0.6):1;
+        const wAlpha=wIn*wOut;
+        if(wAlpha>0.01){
+          ctx2d.save();
+          ctx2d.globalAlpha=wAlpha;
+          ctx2d.textAlign='center';
+          ctx2d.textBaseline='middle';
+          const wFz=Math.max(14,Math.min(24,Math.round(vw*0.022)));
+          ctx2d.font=`600 ${wFz}px "Playfair Display", Georgia, serif`;
+          ctx2d.fillStyle='rgba(235,235,235,0.94)';
+          ctx2d.shadowColor='rgba(0,0,0,0.85)';
+          ctx2d.shadowBlur=14;
+          const wy=t<1.0?vh*0.50:Math.min(vh*0.76,vh*0.44+Math.max(38,vw*0.075));
+          ctx2d.fillText('Welcome to Tajer Web. Everything you need in one place.',vw/2,wy,vw*0.88);
+          ctx2d.restore();
         }
       }
 
