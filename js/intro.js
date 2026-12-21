@@ -17,8 +17,9 @@
   let active=false,exiting=false,rafId=0,paused=false,elapsedMs=0,lastFrameTs=0;
   let lastTrigger=null,onDoneCb=null,plansShown=false,selectedPlan='';
   let audioCtx=null,masterGain=null,rumbleGain=null,rumbleOsc1=null,rumbleOsc2=null;
-  let audioUnlocked=false,muted=false,voicePlayed=false,crack1Played=false,crack2Played=false,fallIdx=0;
+  let audioUnlocked=false,muted=false,voicePlayed=false,crack1Played=false,crack2Played=false,fallIdx=0,lastUnlockTs=0;
   const audioBuffers={};
+  const rawAudio={};
   const htmlAudio={};
 
   function dbg(){
@@ -47,9 +48,21 @@
         const el=new Audio(map[k]);
         el.preload='auto';
         el.playsInline=true;
+        try{el.setAttribute('playsinline','');el.setAttribute('webkit-playsinline','');el.load();}catch(e){}
         htmlAudio[k]=el;
       });
     }catch(e){}
+  }
+
+  function prefetchRawAudio(){
+    const files={
+      voice:'assets/intro/voice.mp3',crack1:'assets/intro/crack-1.mp3',crack2:'assets/intro/crack-2.mp3',
+      fall1:'assets/intro/fall-1.mp3',fall2:'assets/intro/fall-2.mp3',fall3:'assets/intro/fall-3.mp3'
+    };
+    Object.keys(files).forEach(k=>{
+      if(rawAudio[k]) return;
+      fetch(files[k]).then(r=>r.ok?r.arrayBuffer():null).then(ab=>{if(ab) rawAudio[k]=ab;}).catch(()=>{});
+    });
   }
 
   function preloadBuffers(ctx){
@@ -58,15 +71,36 @@
       fall1:'assets/intro/fall-1.mp3',fall2:'assets/intro/fall-2.mp3',fall3:'assets/intro/fall-3.mp3'
     };
     Object.keys(files).forEach(k=>{
-      if(audioBuffers[k]) return;
-      fetch(files[k]).then(r=>r.ok?r.arrayBuffer():null).then(ab=>{
+      if(audioBuffers[k]||!ctx) return;
+      const p=rawAudio[k]?Promise.resolve(rawAudio[k].slice(0)):fetch(files[k]).then(r=>r.ok?r.arrayBuffer():null);
+      p.then(ab=>{
         if(ab&&ctx) return ctx.decodeAudioData(ab).then(buf=>{audioBuffers[k]=buf}).catch(()=>{});
       }).catch(()=>{});
     });
   }
 
+  function playHtmlAudioEl(hKey,gainVal,offsetSec){
+    const el=htmlAudio[hKey];
+    if(!el) return false;
+    try{
+      el.muted=false;
+      el.volume=Math.min(1,gainVal||0.8);
+      if(offsetSec&&offsetSec>0&&el.readyState>=1){try{el.currentTime=offsetSec;}catch(e){}}
+      else if(!offsetSec&&el.readyState>=1){try{el.currentTime=0;}catch(e){}}
+      const pr=el.play();
+      if(pr&&pr.catch) pr.catch(err=>dbg('html-audio play rejected:',hKey,err&&err.name));
+      dbg('html-audio played:',hKey);
+      return true;
+    }catch(e){return false}
+  }
+
   function playBuffer(key,gainVal,offsetSec,durSec){
     if(muted) return;
+    // على iPhone: HTML <audio> يتخطى مفتاح الصامت المادي (Silent Switch) للصوت المنطوق
+    if(key==='voice'&&htmlAudio.voice){
+      playHtmlAudioEl('voice',gainVal,offsetSec);
+      return;
+    }
     if(audioCtx&&audioCtx.state==='running'&&audioBuffers[key]){
       try{
         const src=audioCtx.createBufferSource();
@@ -87,15 +121,15 @@
     }
     // مسار HTML <audio> الاحتياطي لتخطي كتم مفتاح الصامت على iPhone
     const hKey=key.startsWith('crack')?'crack':(key.startsWith('fall')?'fall':key);
-    const el=htmlAudio[hKey];
-    if(el){
-      try{
-        el.currentTime=offsetSec||0;
-        el.volume=Math.min(1,gainVal||0.8);
-        el.play().catch(()=>{});
-        dbg('html-audio played:',hKey);
-      }catch(e){}
-    }
+    playHtmlAudioEl(hKey,gainVal,offsetSec);
+  }
+
+  function markAudioUnlocked(soundPill,muteBtn,I){
+    if(audioUnlocked) return;
+    audioUnlocked=true;
+    lastUnlockTs=Date.now();
+    if(soundPill) soundPill.hidden=true;
+    if(muteBtn&&I) muteBtn.textContent=I.muteLbl||'كتم الصوت';
   }
 
   function unlockAudioNow(tSec,soundPill,muteBtn,I){
@@ -117,7 +151,11 @@
         rumbleOsc1.start();rumbleOsc2.start();
       }
       if(audioCtx){
-        if(audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
+        if(audioCtx.state==='suspended'){
+          audioCtx.resume().then(()=>{
+            if(audioCtx&&audioCtx.state==='running') markAudioUnlocked(soundPill,muteBtn,I);
+          }).catch(()=>{});
+        }
         // تشغيل buffer صامت بعينة واحدة لفك قفل iOS Safari
         const sb=audioCtx.createBuffer(1,1,22050);
         const ss=audioCtx.createBufferSource();
@@ -131,18 +169,22 @@
         try{
           el.muted=true;
           const p=el.play();
-          if(p&&p.then) p.then(()=>{el.pause();el.currentTime=0;el.muted=false;}).catch(()=>{el.muted=false;});
+          if(p&&p.then) p.then(()=>{el.pause();try{el.currentTime=0;}catch(_){}el.muted=false;markAudioUnlocked(soundPill,muteBtn,I);}).catch(()=>{el.muted=false;});
         }catch(e){}
       });
-      audioUnlocked=true;
-      if(soundPill) soundPill.hidden=true;
-      if(muteBtn&&I) muteBtn.textContent=I.muteLbl||'كتم الصوت';
-      dbg('unlocked at t=',tSec.toFixed(2),'ctxState=',audioCtx?audioCtx.state:'none');
-      if(willPlayVoiceNow){
+      if(willPlayVoiceNow&&htmlAudio.voice){
         voicePlayed=true;
         const off=tSec<2.2?0:Math.max(0,tSec);
-        playBuffer('voice',0.95,off,Math.max(0.8,CFG.VOICE_SEC-off));
+        try{
+          const v=htmlAudio.voice;
+          v.muted=false;v.volume=0.95;
+          if(off>0&&v.readyState>=1){try{v.currentTime=off;}catch(_){}}
+          const vp=v.play();
+          if(vp&&vp.then) vp.then(()=>markAudioUnlocked(soundPill,muteBtn,I)).catch(err=>{voicePlayed=false;dbg('voice play blocked:',err&&err.name);});
+        }catch(e){voicePlayed=false;}
       }
+      if(audioCtx&&audioCtx.state==='running') markAudioUnlocked(soundPill,muteBtn,I);
+      dbg('unlock attempt at t=',tSec.toFixed(2),'ctxState=',audioCtx?audioCtx.state:'none','unlocked=',audioUnlocked);
     }catch(e){}
   }
 
@@ -387,6 +429,7 @@
     const el=document.getElementById('twIntro');if(el) el.remove();
     const sm=document.getElementById('twIntroSmoke');if(sm) sm.remove();
     const app=document.getElementById('app');if(app) app.removeAttribute('aria-hidden');
+    try{Object.values(htmlAudio).forEach(a=>{a.pause();a.muted=true;})}catch(e){}
     try{if(audioCtx&&typeof audioCtx.close==='function') audioCtx.close().catch(()=>{});}catch(e){}
     audioCtx=null;masterGain=null;rumbleGain=null;
     document.removeEventListener('keydown',onKeyDown);
@@ -496,6 +539,8 @@
     lastTrigger=o.trigger||null;
     active=true;exiting=false;paused=!!document.hidden;
     elapsedMs=0;plansShown=false;audioUnlocked=false;voicePlayed=false;crack1Played=false;crack2Played=false;fallIdx=0;
+    initHtmlAudioElements();
+    prefetchRawAudio();
 
     const L=(typeof T!=='undefined'&&state&&T[state.lang])?T[state.lang]:{};
     const I=L.intro||{};
@@ -542,10 +587,12 @@
     muteBtn.textContent=I.soundStartBtn||'تشغيل الصوت';muteBtn.setAttribute('aria-pressed','false');
     muteBtn.addEventListener('click',()=>{
       if(!audioUnlocked){unlockAudioNow(elapsedMs/1000,soundPill,muteBtn,I);return;}
+      if(Date.now()-lastUnlockTs<350) return;
       muted=!muted;
       muteBtn.setAttribute('aria-pressed',muted?'true':'false');
       muteBtn.textContent=muted?(I.unmuteLbl||'تشغيل الصوت'):(I.muteLbl||'كتم الصوت');
       if(masterGain) masterGain.gain.value=muted?0:0.85;
+      Object.values(htmlAudio).forEach(a=>{a.muted=muted;if(muted)try{a.pause()}catch(_){}});
     });
     soundPill.addEventListener('click',()=>unlockAudioNow(elapsedMs/1000,soundPill,muteBtn,I));
 
@@ -644,9 +691,15 @@
       });
     }
 
-    const onFirstInteract=()=>{unlockAudioNow(elapsedMs/1000,soundPill,muteBtn,I)};
-    ['touchend','touchstart','pointerup','click','keydown'].forEach(evName=>{
-      overlay.addEventListener(evName,onFirstInteract,{once:true,passive:true});
+    const onInteractGesture=()=>{
+      if(audioUnlocked){
+        ['touchend','pointerup','click','keydown'].forEach(evName=>overlay.removeEventListener(evName,onInteractGesture));
+        return;
+      }
+      unlockAudioNow(elapsedMs/1000,soundPill,muteBtn,I);
+    };
+    ['touchend','pointerup','click','keydown'].forEach(evName=>{
+      overlay.addEventListener(evName,onInteractGesture,{passive:true});
     });
 
     document.body.appendChild(overlay);
