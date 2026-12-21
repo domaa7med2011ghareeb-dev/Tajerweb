@@ -274,6 +274,74 @@ function renderDashSummaryTab(store){
   return `<div class="stack"><div class="row" role="group" aria-label="${esc(store.name)}">${periodBtns}</div>${body}${renderStoreLinkCard(store,{allowChange:false,statusId:'copySlugSummary'})}</div>`;
 }
 
+function getMerchantMaxStores(){
+  const plan=(state.profile&&state.profile.plan)||'merchant';
+  if(Array.isArray(state.plans)){
+    const row=state.plans.find(p=>p.id===plan);
+    if(row) return row.max_stores===null?null:Number(row.max_stores);
+  }
+  if(plan==='pro') return null;
+  if(plan==='plus') return (typeof PLAN_LIMITS==='object'&&PLAN_LIMITS.PLUS_MAX_STORES)||15;
+  return (typeof PLAN_LIMITS==='object'&&PLAN_LIMITS.MERCHANT_MAX_STORES)||3;
+}
+
+function getOnbFlag(key){
+  const uid=state.session&&state.session.user?state.session.user.id:'';
+  if(!uid) return false;
+  try{return localStorage.getItem('tw_onb_'+key+'_'+uid)==='1'}catch(e){return false}
+}
+
+function setOnbFlag(key){
+  const uid=state.session&&state.session.user?state.session.user.id:'';
+  if(!uid) return;
+  try{localStorage.setItem('tw_onb_'+key+'_'+uid,'1')}catch(e){}
+}
+
+function renderOnboardingBar(stores){
+  if(!state.session||isAnonymousSession(state.session)) return '';
+  const L=T[state.lang];
+  const stList=Array.isArray(stores)?stores:[];
+  const done1=stList.length>0;
+  if(Array.isArray(state.dash.products)&&state.dash.products.length>0) setOnbFlag('prod');
+  const hasStatsActivity=Boolean(state.dash.stats&&(Number(state.dash.stats.orders)>0||Number(state.dash.stats.revenue)>0));
+  if(hasStatsActivity) setOnbFlag('prod');
+  const done2=done1&&(getOnbFlag('prod')||(Array.isArray(state.dash.products)&&state.dash.products.length>0)||hasStatsActivity);
+  const done3=done1&&done2&&getOnbFlag('profit');
+  if(done1&&done2&&done3) return '';
+  const step1=`<div class="onboard-step ${done1?'is-done':'is-cur'}"><span class="onboard-num">${done1?'✓':'1'}</span><span>${esc(L.onboardStep1)}</span></div>`;
+  const step2=done1&&!done2
+    ?`<button type="button" class="onboard-step is-cur onboard-btn" data-act="dashTab" data-tab="products"><span class="onboard-num">2</span><span>${esc(L.onboardStep2)}</span></button>`
+    :`<div class="onboard-step ${done2?'is-done':''}"><span class="onboard-num">${done2?'✓':'2'}</span><span>${esc(L.onboardStep2)}</span></div>`;
+  const step3=done1&&done2&&!done3
+    ?`<button type="button" class="onboard-step is-cur onboard-btn" data-act="onboardViewProfits"><span class="onboard-num">3</span><span>${esc(L.onboardStep3)}</span></button>`
+    :`<div class="onboard-step ${done3?'is-done':''}"><span class="onboard-num">${done3?'✓':'3'}</span><span>${esc(L.onboardStep3)}</span></div>`;
+  return `<div class="panel onboard-bar" role="region" aria-label="${esc(L.onboardTitle)}">
+    <strong class="onboard-title">${esc(L.onboardTitle)}</strong>
+    <div class="onboard-steps">${step1}${step2}${step3}</div>
+  </div>`;
+}
+
+function renderCreateStoreFormHtml(opts){
+  const L=T[state.lang];
+  const D=L.dash||{};
+  const o=opts||{};
+  const tplList=typeof getTemplatesList==='function'?getTemplatesList():[];
+  const cancelBtn=o.cancelAct?`<button type="button" class="btn ghost" data-act="${esc(o.cancelAct)}">${esc(D.cancelBtn||L.cancelBtn)}</button>`:'';
+  return `<form data-form="create-store" class="stack panel" style="margin-top:20px" novalidate>
+    <h2 style="font-size:calc(20px * var(--fz))">${L.createStoreTitle}</h2>
+    <p class="note">${L.createStoreSub}</p>
+    <label><span class="lbl">${L.storeName} <span class="req">*</span></span><input name="name" minlength="2" maxlength="80" placeholder="${esc(L.storeNamePh)}" required></label>
+    <label><span class="lbl">${L.storeSlug} <span class="req">*</span></span><input name="slug" dir="ltr" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="${esc(L.storeSlugPh)}" required><span class="note">${L.storeSlugHint}</span></label>
+    <div id="slugStatus" class="note" aria-live="polite" hidden></div>
+    <label><span class="lbl">${L.storeType} <span class="req">*</span></span><select name="store_type" required><option value="shop">${esc(L.storeTypes.shop)}</option><option value="home_business">${esc(L.storeTypes.home_business)}</option></select></label>
+    <label><span class="lbl">${L.storeTemplate} <span class="req">*</span></span><select name="template_id" required>${tplList.map(t=>{const label=(L.tpl&&L.tpl[t.id])?L.tpl[t.id].n:(t.name||t.id);return `<option value="${esc(t.id)}">${esc(label)}</option>`}).join('')}</select></label>
+    <label><span class="lbl">${L.storePhone} <span class="req">*</span></span><input name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
+    <label><span class="lbl">${L.storeWhatsapp} <span class="req">*</span></span><input name="whatsapp" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
+    <p class="err" id="storeErr" aria-live="polite" hidden></p>
+    <div class="row"><button class="btn" type="submit">${L.createStoreBtn}</button>${cancelBtn}</div>
+  </form>`;
+}
+
 function renderDashWorkspace(stores){
   const L=T[state.lang];
   const D=L.dash;
@@ -284,13 +352,38 @@ function renderDashWorkspace(stores){
   const slugOkBanner=state.dash.slugChangeOk?`<p class="banner" aria-live="polite">${esc(state.dash.slugChangeOk)}</p>`:'';
   state.dash.slugChangeOk='';
 
-  const switcher=stores.length>1?`<div class="panel row" style="justify-content:space-between">
-    <label class="dash-switch-lbl">
-      <span class="lbl" style="flex:none">${D.switchStore}</span>
-      <select data-act="dashStoreSelect">${stores.map(s=>`<option value="${esc(s.id)}" ${s.id===store.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
-    </label>
-  </div>`:`<div class="panel"><strong style="font-size:calc(18px * var(--fz))">${esc(store.name)}</strong></div>`;
   const demoMode=isAnonymousSession(state.session);
+  const maxStores=getMerchantMaxStores();
+  const plan=(state.profile&&state.profile.plan)||'merchant';
+  const counterTxt=maxStores===null
+    ?String(L.storeCounterUnlim||'').replace('{n}',String(stores.length))
+    :String(L.storeCounterOf||'').replace('{n}',String(stores.length)).replace('{max}',String(maxStores));
+  const canAddStore=!demoMode&&(maxStores===null||stores.length<maxStores);
+  const upgradePlanName=(L.plansUi&&L.plansUi.names&&L.plansUi.names[plan==='plus'?'pro':'plus'])||(plan==='plus'?'تاجر برو':'تاجر بلس');
+  const limitReachedBox=(!demoMode&&maxStores!==null&&stores.length>=maxStores)
+    ?`<div class="store-limit-msg"><span class="note">${esc(String(L.storeLimitUpgradeMsg||'').replace('{max}',String(maxStores)).replace('{plan}',upgradePlanName))}</span> <button type="button" class="btn ghost sm" data-act="dashTab" data-tab="plans">${esc(L.upgradeNowBtn)}</button></div>`
+    :'';
+  const addStoreAction=canAddStore
+    ?`<button type="button" class="btn sm" data-act="openNewStore">+ ${esc(L.addStoreBtn)}</button>`
+    :'';
+
+  const switcherControl=stores.length>1
+    ?`<label class="dash-switch-lbl">
+        <span class="lbl" style="flex:none">${D.switchStore}</span>
+        <select data-act="dashStoreSelect">${stores.map(s=>`<option value="${esc(s.id)}" ${s.id===store.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+      </label>`
+    :`<strong style="font-size:calc(18px * var(--fz))">${esc(store.name)}</strong>`;
+
+  const switcher=`<div class="panel stack">
+    <div class="row store-bar" style="justify-content:space-between;align-items:center">
+      ${switcherControl}
+      ${!demoMode?`<div class="row" style="align-items:center;gap:10px"><span class="badge store-counter-badge">${esc(counterTxt)}</span>${addStoreAction}</div>`:''}
+    </div>
+    ${limitReachedBox}
+  </div>`;
+
+  const newStoreForm=(canAddStore&&state.dash.newStoreOpen)?renderCreateStoreFormHtml({cancelAct:'closeNewStore'}):'';
+  const onboardHtml=demoMode?'':renderOnboardingBar(stores);
   const demoBanner=demoMode?`<div class="banner demo-banner" role="status"><span>${esc(L.demoBannerText)}</span> <a class="demo-banner-link" href="#register">${esc(L.demoBannerCta)}</a></div>`:'';
   const linkCard=renderStoreLinkCard(store,{allowChange:!demoMode,statusId:'copySlugHeader'});
 
@@ -318,5 +411,5 @@ function renderDashWorkspace(stores){
   else if(tab==='profile'&&typeof renderDashProfileTab==='function') panelHtml=renderDashProfileTab(store);
   else if(tab==='plans'&&typeof renderDashPlansTab==='function') panelHtml=renderDashPlansTab(store);
 
-  return `${demoBanner}${createdBanner}${slugOkBanner}${aiSpotlight}${switcher}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>`;
+  return `${demoBanner}${createdBanner}${slugOkBanner}${onboardHtml}${switcher}${newStoreForm}${aiSpotlight}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>`;
 }

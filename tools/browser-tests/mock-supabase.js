@@ -78,6 +78,7 @@
   let rpcCount=0;
   async function rpc(name,args){
     note('rpc:'+name,args);await delay(CFG.latency||30);
+    if(name==='touch_last_seen') return {data:null,error:null};
     if(name==='create_demo_workspace'){
       rpcCount++;
       if(CFG.rpcMode==='fail') return {data:null,error:{message:'boom',status:500}};

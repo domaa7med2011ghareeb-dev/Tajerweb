@@ -353,7 +353,10 @@ async function handleCreateStore(f){
     state.myStoresError=false;
     state.storeCreatedOk=true;
     state.slugManual=false;
-    if(data&&typeof state.dash==='object') state.dash.storeId=data.id;
+    if(data&&typeof state.dash==='object'){
+      state.dash.storeId=data.id;
+      state.dash.newStoreOpen=false;
+    }
     if(typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
     render();
   }catch(e){

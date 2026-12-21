@@ -681,6 +681,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .ai-step-active{color:var(--fg);font-weight:600}
 @media (max-width:860px){.ai-grid,.ai-audit-list{grid-template-columns:1fr}.ai-quota-box{width:100%}}
 
+/* ---- شريط خطوات التاجر الجديد وعداد المتاجر ---- */
+.onboard-bar{display:flex;flex-direction:column;gap:10px;border-color:var(--accent)}
+.onboard-title{font-size:calc(15px * var(--fz))}
+.onboard-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.onboard-step{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:calc(13px * var(--fz));text-align:start}
+.onboard-step.is-cur{border-color:var(--accent);color:var(--fg);font-weight:700}
+.onboard-step.is-done{border-color:#1F6E4A;color:#1F6E4A;font-weight:600}
+.onboard-btn{cursor:pointer;font-family:inherit}
+.onboard-num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid currentColor;font-size:calc(12px * var(--fz));flex:none}
+.store-bar{gap:10px;flex-wrap:wrap}
+.store-counter-badge{font-size:calc(12px * var(--fz));padding:5px 10px;white-space:nowrap}
+.store-limit-msg{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--accent)}
+@media (max-width:640px){.onboard-steps{grid-template-columns:1fr}}
+
 /* ---- طباعة التقارير ---- */
 @media print{
   .top,.foot,.bg3d,.wm,.no-print,.dash-tabs,.demo-banner,.skip-link{display:none!important}

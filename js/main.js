@@ -380,6 +380,20 @@ document.addEventListener('click',e=>{
   else if(a==='cartDel') cartDel(el.dataset.id);
   else if(a==='newStoreOrder'){state.storeOrderLast=null;render()}
   else if(a==='dashTab') setDashTab(el.dataset.tab);
+  else if(a==='openNewStore'){
+    closeAcctMenu(false);
+    state.dash.newStoreOpen=true;
+    if((location.hash.slice(1)||'home')!=='dashboard') location.hash='dashboard';
+    else render();
+  }
+  else if(a==='closeNewStore'){
+    state.dash.newStoreOpen=false;
+    render();
+  }
+  else if(a==='onboardViewProfits'){
+    if(typeof setOnbFlag==='function') setOnbFlag('profit');
+    setDashTab('summary');
+  }
   else if(a==='aiQuickPrompt'){
     if(!state.ai) state.ai=createEmptyAiState();
     state.ai.draftPrompt=String(el.dataset.prompt||'');

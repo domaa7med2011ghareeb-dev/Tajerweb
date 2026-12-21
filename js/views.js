@@ -54,6 +54,7 @@ function accountNavHtml(){
       </div>
       <hr class="acct-sep" aria-hidden="true">
       <a class="acct-item" role="menuitem" href="#dashboard">${L.dashboard}</a>
+      ${demo?'':`<button type="button" class="acct-item" role="menuitem" data-act="openNewStore">+ ${esc(L.addStoreBtn)}</button>`}
       <a class="acct-item" role="menuitem" href="#account">${L.accountSettings}</a>
       ${isAdminUser()?`<a class="acct-item" role="menuitem" href="#admin">${esc(L.adminMenu)}</a>`:''}
       <button type="button" class="acct-item" role="menuitem" data-act="${demo?'endDemo':'logout'}">${demo?L.demoEnd:L.logout}</button>
@@ -582,30 +583,24 @@ function vDashboard(){const L=T[state.lang];
     storeSection=`<div class="panel stack"><h2 style="font-size:calc(20px * var(--fz))">${L.demoSetupTitle}</h2><p class="note">${L.demoSetupBody}</p><div class="row"><button type="button" class="btn" data-act="startDemo" data-label="${esc(L.demoSetupTitle)}">${L.demoSetupTitle}</button></div><p class="note" id="demoProgress" aria-live="polite" hidden></p><p class="err" id="demoErr" aria-live="polite" hidden></p><button type="button" id="demoRetryBtn" class="btn ghost sm" data-act="retryDemo" data-label="${esc(L.demoSetupTitle)}" hidden>${esc(L.retryBtn)}</button></div>`;
   }else if(stores.length===0){
     const P=L.plansUi||{};
+    const onboardHtml=typeof renderOnboardingBar==='function'?renderOnboardingBar(stores):'';
+    const createFormHtml=typeof renderCreateStoreFormHtml==='function'?renderCreateStoreFormHtml():'';
     const aiBlock=typeof renderAiStudioTab==='function'?renderAiStudioTab(null):'';
     const plansBlock=typeof renderPlansCardsHtml==='function'
-      ?`<div class="panel stack" style="margin-top:20px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
+      ?`<div class="panel stack" style="margin-top:14px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
       :'';
     return `<section class="dash-wrap"><h1>${L.dashTitle}</h1>
     <div class="panel">
       <h2 style="font-size:calc(22px * var(--fz))">${L.welcome} ${esc(name)}</h2>
       <p class="muted">${L.roleLabel}: <strong>${esc(roleText)}</strong></p>
     </div>
-    ${aiBlock}
-    <form data-form="create-store" class="stack panel" style="margin-top:20px" novalidate>
-      <h2 style="font-size:calc(20px * var(--fz))">${L.createStoreTitle}</h2>
-      <p class="note">${L.createStoreSub}</p>
-      <label><span class="lbl">${L.storeName} <span class="req">*</span></span><input name="name" minlength="2" maxlength="80" placeholder="${esc(L.storeNamePh)}" required></label>
-      <label><span class="lbl">${L.storeSlug} <span class="req">*</span></span><input name="slug" dir="ltr" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="${esc(L.storeSlugPh)}" required><span class="note">${L.storeSlugHint}</span></label>
-      <div id="slugStatus" class="note" aria-live="polite" hidden></div>
-      <label><span class="lbl">${L.storeType} <span class="req">*</span></span><select name="store_type" required><option value="shop">${esc(L.storeTypes.shop)}</option><option value="home_business">${esc(L.storeTypes.home_business)}</option></select></label>
-      <label><span class="lbl">${L.storeTemplate} <span class="req">*</span></span><select name="template_id" required>${tplList.map(t=>{const label=(L.tpl&&L.tpl[t.id])?L.tpl[t.id].n:(t.name||t.id);return `<option value="${esc(t.id)}">${esc(label)}</option>`}).join('')}</select></label>
-      <label><span class="lbl">${L.storePhone} <span class="req">*</span></span><input name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
-      <label><span class="lbl">${L.storeWhatsapp} <span class="req">*</span></span><input name="whatsapp" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
-      <p class="err" id="storeErr" aria-live="polite" hidden></p>
-      <button class="btn" type="submit">${L.createStoreBtn}</button>
-    </form>
+    ${onboardHtml}
+    ${createFormHtml}
     ${plansBlock}
+    <details class="panel" style="margin-top:16px">
+      <summary>${esc(L.moreOptionsLbl)}</summary>
+      <div class="stack" style="margin-top:12px">${aiBlock}</div>
+    </details>
     </section>`;
   }else{
     if(typeof renderDashWorkspace==='function'){

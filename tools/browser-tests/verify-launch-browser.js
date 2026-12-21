@@ -253,7 +253,7 @@ async function newPage(browser, cfg, opts = {}) {
   await realPage.click('main [data-act="logout"]');
   await realPage.waitForSelector('#logoutModal');
   const realModalTxt = await realPage.textContent('#logoutModal');
-  ok(realModalTxt.includes('محفوظة بأمان') && !realModalTxt.includes('سيتم مسح'), 'خروج الحساب العادي يعرض تأكيدًا واحدًا بدون تحذير كاذب بمسح البيانات');
+  ok(realModalTxt.includes('30 يومًا') && realModalTxt.includes('محفوظة') && !realModalTxt.includes('سيتم مسح'), 'خروج الحساب العادي يعرض تأكيدًا واحدًا مع رسالة الحفظ لمدة 30 يومًا');
   await realPage.keyboard.press('Escape');
   await realPage.waitForFunction(() => !document.getElementById('logoutModal'));
   await realPage.click('main [data-act="logout"]');

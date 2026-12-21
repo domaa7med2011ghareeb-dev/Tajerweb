@@ -184,6 +184,11 @@ async function syncAuthState(session,event){
       if(profileUserId!==uid||state.profileError||event==='USER_UPDATED'){
         await loadProfile(uid,seq);
       }
+      if(!isAnonymousSession(state.session)&&(!state.authReady||prevUid!==uid||event==='SIGNED_IN')){
+        if(sb&&typeof sb.rpc==='function'){
+          try{sb.rpc('touch_last_seen').catch(()=>{})}catch(e){}
+        }
+      }
     }else{
       profileUserId=null;
       state.profile=null;

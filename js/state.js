@@ -13,7 +13,8 @@ function createEmptyDash(){
     analytics:null,analyticsLoading:false,analyticsError:'',analyticsLoadedKey:'',
     exports:null,exportsLoading:false,exportsError:'',exportBusyId:'',exportMsg:'',exportErr:'',
     calcCost:'',calcExtra:'',calcMargin:'30',calcQty:'10',
-    slugEditOpen:false,slugChangeErr:'',slugChangeOk:''
+    slugEditOpen:false,slugChangeErr:'',slugChangeOk:'',
+    newStoreOpen:false
   };
 }
 function createEmptyAdmin(){

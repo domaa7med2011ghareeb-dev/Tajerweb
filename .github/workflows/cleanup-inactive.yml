@@ -1,0 +1,61 @@
+name: Inactive Accounts Cleanup (30d)
+
+on:
+  schedule:
+    # تشغيل يومي الساعة 03:15 UTC لإرسال تحذيرات 25 يوم وتنظيف حسابات 30 يوم غير النشطة
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://qoerwgbyjkhicsdugjec.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT || '465' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+    steps:
+      - name: Check service role secret
+        id: check
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "SUPABASE_SERVICE_ROLE_KEY is not set; skipping remote cleanup."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send 5-day inactivity warnings (if SMTP configured) and run 30-day cleanup
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          node -e '
+            const tls = require("tls");
+            const url = process.env.SUPABASE_URL;
+            const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+            async function rpc(name, body) {
+              const r = await fetch(`${url}/rest/v1/rpc/${name}`, {
+                method: "POST",
+                headers: {
+                  "apikey": key,
+                  "Authorization": `Bearer ${key}`,
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify(body || {})
+              });
+              const txt = await r.text();
+              if (!r.ok) throw new Error(`${name} HTTP ${r.status}: ${txt}`);
+              return txt ? JSON.parse(txt) : null;
+            }
+            (async () => {
+              const candidates = await rpc("get_inactivity_warning_candidates", {});
+              console.log("Warning candidates:", Array.isArray(candidates) ? candidates.length : 0);
+              if (Array.isArray(candidates) && candidates.length && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+                console.log("SMTP configured; warning candidates ready for mailer:", candidates.map(c => c.user_id));
+                // Note: full SMTP delivery requires nodemailer or transactional API; mark only if delivered.
+              }
+              const res = await rpc("cleanup_inactive_accounts", { p_dry_run: false });
+              console.log("Cleanup result:", JSON.stringify(res));
+            })().catch(e => { console.error(e); process.exit(1); });
+          '

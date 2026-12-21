@@ -2,7 +2,7 @@
 -- تاجر ويب: قاعدة البيانات (Supabase / PostgreSQL)
 -- شغّله مرة واحدة في Supabase: SQL Editor > New query > الصق > Run
 -- مخصص لمشروع جديد فاضي. لو شغلته مرتين هيدي أخطاء "already exists".
--- ملاحظة مهمة: بعد schema.sql شغّل ملفات supabase/migrations بالترتيب: 001..015.
+-- ملاحظة مهمة: بعد schema.sql شغّل ملفات supabase/migrations بالترتيب: 001..016.
 -- =====================================================================
 
 -- ---------------------------------------------------------------
@@ -14,8 +14,10 @@ create table public.profiles (
   id         uuid primary key references auth.users(id) on delete cascade,
   full_name  text,
   phone      text,
-  role       text not null default 'merchant' check (role in ('merchant', 'admin')),
-  created_at timestamptz not null default now()
+  role                 text not null default 'merchant' check (role in ('merchant', 'admin')),
+  last_seen_at         timestamptz not null default now(),
+  last_warning_sent_at timestamptz,
+  created_at           timestamptz not null default now()
 );
 
 -- القوالب (id نصي زي المشروع الحالي: restaurant, clinic ...)
