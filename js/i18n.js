@@ -1,4 +1,4 @@
-const _PL=(typeof PLAN_LIMITS!=='undefined')?PLAN_LIMITS:{FREE_PRODUCT_LIMIT:200,FREE_ZIP_DAYS:30,MERCHANT_MAX_STORES:3,MERCHANT_ZIP_PRICE:499,PLUS_ZIP_PRICE:299,PRO_ZIP_PRICE:150};
+const _PL=(typeof PLAN_LIMITS!=='undefined')?PLAN_LIMITS:{FREE_PRODUCT_LIMIT:200,FREE_ZIP_DAYS:30,MERCHANT_MAX_STORES:3,MERCHANT_ZIP_PRICE:249,MERCHANT_LIST_ZIP_PRICE:499,PLUS_SUB_PRICE:599,PLUS_LIST_SUB_PRICE:999,PLUS_ZIP_PRICE:149,PRO_SUB_PRICE:1499,PRO_LIST_SUB_PRICE:2499,PRO_ZIP_PRICE:79};
 const T={
 ar:{brand:'تاجر ويب',home:'الرئيسية',templates:'القوالب',how:'إزاي بيشتغل',settings:'الإعدادات',contact:'تواصل معنا',
  contactMsg:'السلام عليكم كنت محتاج اسال عن تفاصيل تاجر ويب',
@@ -1264,6 +1264,10 @@ Object.assign(T.ar,{
     upgradeBtn:'طلب الترقية عبر واتساب',
     upgradeWaMsg:'مرحبًا، أريد ترقية حسابي ({email}) إلى باقة: {plan}',
     startBtn:'ابدأ بهذه الباقة',
+    launchBadge:'سعر الإطلاق',
+    popularBadge:'الأكثر طلباً',
+    daysLeftLbl:'ينتهي العرض خلال {d} يومًا',
+    smartSaving:'تصدير متاجرك التلاتة = {total}، مع بلس {plus} + ZIP أرخص',
     names:{merchant:'التاجر العادي',plus:'تاجر بلس',pro:'تاجر برو'}
   }
 });
@@ -1284,6 +1288,10 @@ Object.assign(T.en,{
     upgradeBtn:'Upgrade via WhatsApp',
     upgradeWaMsg:'Hello, I want to upgrade my account ({email}) to plan: {plan}',
     startBtn:'Start with this plan',
+    launchBadge:'Launch price',
+    popularBadge:'Most popular',
+    daysLeftLbl:'Offer ends in {d} days',
+    smartSaving:'Exporting 3 stores = {total}; with Plus {plus} + cheaper ZIP',
     names:{merchant:'Regular Merchant',plus:'Tajer Plus',pro:'Tajer Pro'}
   }
 });
@@ -1304,6 +1312,10 @@ Object.assign(T.de,{
     upgradeBtn:'Per WhatsApp upgraden',
     upgradeWaMsg:'Hallo, ich möchte mein Konto ({email}) auf das Paket {plan} upgraden.',
     startBtn:'Mit diesem Paket starten',
+    launchBadge:'Startpreis',
+    popularBadge:'Am beliebtesten',
+    daysLeftLbl:'Angebot endet in {d} Tagen',
+    smartSaving:'3 Shops exportieren = {total}; mit Plus {plus} + günstigerem ZIP',
     names:{merchant:'Standard-Händler',plus:'Tajer Plus',pro:'Tajer Pro'}
   }
 });
@@ -1324,6 +1336,10 @@ Object.assign(T.fr,{
     upgradeBtn:'Passer à ce forfait',
     upgradeWaMsg:'Bonjour, je souhaite passer mon compte ({email}) au forfait : {plan}',
     startBtn:'Commencer avec ce forfait',
+    launchBadge:'Prix de lancement',
+    popularBadge:'Le plus populaire',
+    daysLeftLbl:'L’offre se termine dans {d} jours',
+    smartSaving:'Exporter 3 boutiques = {total} ; avec Plus {plus} + ZIP réduit',
     names:{merchant:'Commerçant',plus:'Tajer Plus',pro:'Tajer Pro'}
   }
 });
@@ -1829,7 +1845,7 @@ ar:{title:'سياسة الخصوصية وشروط الاستخدام',updated:'�
  {h:'عزل البيانات وحمايتها (RLS)',p:'كل تاجر لا يرى إلا بيانات متاجره هو فقط عبر سياسات Row Level Security في قاعدة بيانات PostgreSQL (Supabase). الزوار والزبائن لا يرون سوى واجهة المتجر العامة بدون سعر التكلفة أو بيانات المالك.'},
  {h:'وضع التجربة بدون تسجيل',p:'جلسة التجربة تنشئ متجرًا تجريبيًا معزولًا ببيانات افتراضية وتُحذف تلقائيًا بعد 7 أيام أو فور ضغطك على «إنهاء التجربة».'},
  {h:'التتبع ومراقبة الأخطاء',p:'نحفظ عدادات زيارات عامة ومعلومات أعطال تقنية مختصرة (بدون أي كلمات مرور أو أسماء أو هواتف) فقط لتحسين استقرار الموقع، ولا نستخدم إعلانات أو بيع بيانات لأي طرف ثالث.'},
- {h:'الباقات وتصدير ZIP (الشروط البسيطة)',p:`الباقة المجانية (حتى ${_PL.MERCHANT_MAX_STORES} متاجر و${_PL.FREE_PRODUCT_LIMIT} منتجًا للمتجر، مع تصدير ZIP مجاني مرة واحدة خلال أول ${_PL.FREE_ZIP_DAYS} يومًا ثم ${_PL.MERCHANT_ZIP_PRICE} ج.م) مجانية للأبد بدون عمولة. الترقيات المدفوعة وطلبات تصدير كود المتجر (.zip) هي رسوم لمرة واحدة وتُفعَّل بعد تأكيد التحويل عبر واتساب. كل تاجر مسؤول عن صحة منتجاته وأسعاره وتعاملاته مع عملائه.`},
+ {h:'الباقات وتصدير ZIP (الشروط البسيطة)',p:`الباقة المجانية (حتى ${_PL.MERCHANT_MAX_STORES} متاجر و${_PL.FREE_PRODUCT_LIMIT} منتجًا للمتجر، مع تصدير ZIP مجاني مرة واحدة خلال أول ${_PL.FREE_ZIP_DAYS} يومًا ثم ${_PL.MERCHANT_ZIP_PRICE} ج.م بسعر الإطلاق بدلًا من ${_PL.MERCHANT_LIST_ZIP_PRICE} ج.م) مجانية للأبد بدون عمولة. الترقيات المدفوعة وطلبات تصدير كود المتجر (.zip) هي رسوم لمرة واحدة وتُفعَّل بعد تأكيد التحويل عبر واتساب، ويُثبَّت السعر الظاهر لحظة الطلب. كل تاجر مسؤول عن صحة منتجاته وأسعاره وتعاملاته مع عملائه.`},
  {h:'التواصل وحذف البيانات',p:'تقدر في أي وقت تطلب الاطلاع على بياناتك أو حذف حسابك نهائيًا عبر واتساب +20 100 826 1916 أو البريد الإلكتروني tajerweb1@gmail.com.'}
 ]},
 en:{title:'Privacy Policy & Simple Terms',updated:'Last updated: December 2026',sections:[
@@ -1838,7 +1854,7 @@ en:{title:'Privacy Policy & Simple Terms',updated:'Last updated: December 2026',
  {h:'Data isolation (RLS)',p:'Every merchant account is strictly isolated using PostgreSQL Row Level Security (RLS) on Supabase. Storefront visitors only see public product and store info — never your cost price or private owner data.'},
  {h:'Guest demo mode',p:'Demo sessions create an isolated sample workspace with mock data that is automatically cleaned up after 7 days or immediately when you exit Demo mode.'},
  {h:'Telemetry & error monitoring',p:'We log anonymous page counters and brief sanitized client crash messages (never passwords, names, or phones) strictly to keep the app reliable. We never sell user data or run ad trackers.'},
- {h:'Plans, ZIP export & terms',p:`The standard merchant tier (up to ${_PL.MERCHANT_MAX_STORES} stores, ${_PL.FREE_PRODUCT_LIMIT} products/store, plus 1 free ZIP export in the first ${_PL.FREE_ZIP_DAYS} days then ${_PL.MERCHANT_ZIP_PRICE} EGP) is free forever with 0% commission. Optional plan upgrades and standalone ZIP exports are one-time payments activated upon manual payment confirmation. Merchants are responsible for their own listings, prices, and customer fulfillment.`},
+ {h:'Plans, ZIP export & terms',p:`The standard merchant tier (up to ${_PL.MERCHANT_MAX_STORES} stores, ${_PL.FREE_PRODUCT_LIMIT} products/store, plus 1 free ZIP export in the first ${_PL.FREE_ZIP_DAYS} days then ${_PL.MERCHANT_ZIP_PRICE} EGP launch price instead of ${_PL.MERCHANT_LIST_ZIP_PRICE} EGP) is free forever with 0% commission. Optional plan upgrades and standalone ZIP exports are one-time payments whose price is snapshotted at order time. Merchants are responsible for their own listings, prices, and customer fulfillment.`},
  {h:'Your rights & contact',p:'You can request export or deletion of your account data anytime via WhatsApp (+20 100 826 1916) or email at tajerweb1@gmail.com.'}
 ]},
 de:{title:'Datenschutz & Nutzungsbedingungen',updated:'Stand: Dezember 2026',sections:[

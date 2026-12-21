@@ -28,9 +28,9 @@ async function main(){
   console.log('A) جدول الباقات');
   const pl=(await q('select * from public.plans order by sort_order')).rows;
   ok(pl.length===3,'3 باقات');
-  ok(Number(pl[0].export_price)===499&&pl[0].max_stores===3&&pl[0].free_exports_per_month===0,'merchant: 499 / 3 متاجر / 0 شهري');
-  ok(Number(pl[1].subscription_price)===999&&Number(pl[1].export_price)===299&&pl[1].max_stores===15,'plus: 999 / 299 / 15 متجر');
-  ok(Number(pl[2].subscription_price)===2499&&Number(pl[2].export_price)===150&&pl[2].max_stores===null&&pl[2].free_exports_per_month===3,'pro: 2499 / 150 / بلا حدود / 3 مجاني');
+  ok(Number(pl[0].export_price)===249&&pl[0].max_stores===3&&pl[0].free_exports_per_month===0,'merchant: 249 / 3 متاجر / 0 شهري');
+  ok(Number(pl[1].subscription_price)===599&&Number(pl[1].export_price)===149&&pl[1].max_stores===15,'plus: 599 / 149 / 15 متجر');
+  ok(Number(pl[2].subscription_price)===1499&&Number(pl[2].export_price)===79&&pl[2].max_stores===null&&pl[2].free_exports_per_month===3,'pro: 1499 / 79 / بلا حدود / 3 مجاني');
   const pubPlans=await as('anon',null,false,async()=>(await q('select count(*)::int n from public.plans')).rows[0].n);
   ok(pubPlans===3,'الزائر يقرأ الباقات');
 
@@ -50,20 +50,20 @@ async function main(){
   ok((await q('select plan from public.profiles where id=$1',[m])).rows[0].plan==='plus','الأدمن غيّر الباقة');
   await q("update public.profiles set plan='merchant' where id=$1",[m]);
 
-  console.log('D) merchant: مجاني مرة واحدة أول 30 يوم، ثم 499 لكل متجر، وإعادة تحميل');
+  console.log('D) merchant: مجاني مرة واحدة أول 30 يوم، ثم 249 لكل متجر، وإعادة تحميل');
   const [s1,s2]=(await q('select id from public.stores where owner_id=$1 order by created_at limit 2',[m])).rows.map(r=>r.id);
   // حساب مجاني خلال أول 30 يوم يحصل على ZIP مجاني واحد
   const rFree30=await req(m,s2);
   ok(rFree30.status==='paid'&&rFree30.is_free===true&&Number(rFree30.price)===0,'merchant: أول ZIP خلال 30 يوم = مجاني');
   // المتجر الثاني لنفس الحساب (أو بعد 30 يوم) = 499 pending
   const r1=await req(m,s1);
-  ok(r1.status==='pending'&&Number(r1.price)===499&&r1.is_free===false,'pending بسعر 499 بعد استهلاك المجاني');
+  ok(r1.status==='pending'&&Number(r1.price)===249&&r1.is_free===false,'pending بسعر 249 بعد استهلاك المجاني');
   // حساب مجاني عدّى عليه 31 يوم ما ياخدش ZIP مجاني
   const mOld=await mkUser();
   await q("update public.profiles set created_at=now()-interval '31 days' where id=$1",[mOld]);
   const sOld=await mkStore(mOld,1);
   const rOld=await req(mOld,sOld);
-  ok(rOld.status==='pending'&&Number(rOld.price)===499&&!rOld.is_free,'merchant بعد 30 يوم = 499 (لا يوجد مجاني)');
+  ok(rOld.status==='pending'&&Number(rOld.price)===249&&!rOld.is_free,'merchant بعد 30 يوم = 249 (لا يوجد مجاني)');
   const r1b=await req(m,s1);
   ok(r1b.order_id===r1.order_id&&r1b.existing===true,'طلب ثاني لنفس المتجر = نفس الطلب');
   await expectErr('التحميل قبل الدفع مرفوض',/لم يُدفع/,'authenticated',m,async()=>q('select public.get_export_data($1)',[r1.order_id]));
@@ -97,22 +97,22 @@ async function main(){
   await expectErr('ما يقدرش يعدّل status مباشرة',/permission denied/,'authenticated',m,async()=>q("update public.export_orders set status='paid' where id=$1",[r1.order_id]));
   await expectErr('ما يقدرش يعمل insert مباشر',/permission denied/,'authenticated',m,async()=>q("insert into public.export_orders(user_id,store_id,plan,price) values($1,$2,'merchant',0)",[m,s1]));
 
-  console.log('F) plus: 299');
+  console.log('F) plus: 149');
   const [sp]=(await q('select id from public.stores where owner_id=$1 limit 1',[p])).rows.map(r=>r.id);
   const rp=await req(p,sp);
-  ok(Number(rp.price)===299&&rp.status==='pending','plus: 299 pending');
+  ok(Number(rp.price)===149&&rp.status==='pending','plus: 149 pending');
   await as('authenticated',adm,false,async()=>q('select public.reject_export($1)',[rp.order_id]));
   const rp2=await req(p,sp);
   ok(rp2.order_id!==rp.order_id&&rp2.status==='pending','بعد الرفض ينفع طلب جديد');
 
-  console.log('G) pro: 3 مجاني شهريًا ثم 150');
+  console.log('G) pro: 3 مجاني شهريًا ثم 79');
   const prStores=(await q('select id from public.stores where owner_id=$1 limit 4',[pr])).rows.map(r=>r.id);
   const pr1=await req(pr,prStores[0]),pr2=await req(pr,prStores[1]),pr3=await req(pr,prStores[2]);
   ok([pr1,pr2,pr3].every(x=>x.status==='paid'&&x.is_free&&Number(x.price)===0),'أول 3 ملفات مجانية ومدفوعة تلقائيًا');
   const pr4=await req(pr,prStores[3]);
-  ok(pr4.status==='pending'&&Number(pr4.price)===150&&!pr4.is_free,'الرابع = 150 pending');
+  ok(pr4.status==='pending'&&Number(pr4.price)===79&&!pr4.is_free,'الرابع = 79 pending');
   const pr1again=await req(pr,prStores[0]);
-  ok(pr1again.order_id!==pr1.order_id&&pr1again.status==='pending'&&Number(pr1again.price)===150,'pro: تصدير جديد لنفس المتجر بعد استهلاك المجاني = 150');
+  ok(pr1again.order_id!==pr1.order_id&&pr1again.status==='pending'&&Number(pr1again.price)===79,'pro: تصدير جديد لنفس المتجر بعد استهلاك المجاني = 79');
   await q("update public.export_orders set created_at=created_at - interval '40 days' where user_id=$1 and is_free",[pr]);
   const prNext=await req(pr,prStores[1]);
   ok(prNext.is_free&&prNext.status==='paid','الشهر الجديد: المجاني اتجدد');

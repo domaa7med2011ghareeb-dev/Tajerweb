@@ -27,12 +27,12 @@
     {id:'44444444-4444-4444-4444-444444444444',full_name:'سارة للأعمال اليدوية',email:'sara@test.com',role:'merchant',plan:'plus',stores_count:2}
   ];
   const plansRows=[
-    {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,max_stores:3,export_price:499,free_exports_per_month:0,sort_order:1},
-    {id:'plus',name_ar:'تاجر بلس',subscription_price:999,max_stores:15,export_price:299,free_exports_per_month:0,sort_order:2},
-    {id:'pro',name_ar:'تاجر برو',subscription_price:2499,max_stores:null,export_price:150,free_exports_per_month:3,sort_order:3}
+    {id:'merchant',name_ar:'التاجر العادي',subscription_price:0,list_price:0,launch_price:0,effective_subscription_price:0,max_stores:3,export_price:249,export_list_price:499,export_launch_price:249,effective_export_price:249,launch_ends_at:'2027-03-31T23:59:59Z',is_launch_active:true,free_exports_per_month:0,sort_order:1},
+    {id:'plus',name_ar:'تاجر بلس',subscription_price:599,list_price:999,launch_price:599,effective_subscription_price:599,max_stores:15,export_price:149,export_list_price:299,export_launch_price:149,effective_export_price:149,launch_ends_at:'2027-03-31T23:59:59Z',is_launch_active:true,free_exports_per_month:0,sort_order:2},
+    {id:'pro',name_ar:'تاجر برو',subscription_price:1499,list_price:2499,launch_price:1499,effective_subscription_price:1499,max_stores:null,export_price:79,export_list_price:150,export_launch_price:79,effective_export_price:79,launch_ends_at:'2027-03-31T23:59:59Z',is_launch_active:true,free_exports_per_month:3,sort_order:3}
   ];
   const adminExports=[
-    {id:'55555555-5555-5555-5555-555555555555',user_id:uid,store_id:D.store.id,plan:'merchant',price:499,is_free:false,status:'pending',created_at:new Date().toISOString(),download_count:0}
+    {id:'55555555-5555-5555-5555-555555555555',user_id:uid,store_id:D.store.id,plan:'merchant',price:249,is_free:false,status:'pending',created_at:new Date().toISOString(),download_count:0}
   ];
   let userExports=CFG.userExports?CFG.userExports.slice():[];
   const emit=(ev,s)=>setTimeout(()=>listeners.forEach(cb=>{try{cb(ev,s)}catch(e){console.error(e)}}),0);
@@ -79,6 +79,7 @@
   async function rpc(name,args){
     note('rpc:'+name,args);await delay(CFG.latency||30);
     if(name==='touch_last_seen') return {data:null,error:null};
+    if(name==='get_plans_pricing') return {data:plansRows,error:null};
     if(name==='create_demo_workspace'){
       rpcCount++;
       if(CFG.rpcMode==='fail') return {data:null,error:{message:'boom',status:500}};

@@ -87,15 +87,22 @@ async function main() {
   const codeTxt = await m2.page.textContent('.ai-code');
   ok(codeTxt && codeTxt.includes("Content-Security-Policy") && codeTxt.includes("script-src 'self'"), 'عرض كود vercel.json يظهر CSP الصارم للمتجر المصدَّر');
 
-  // Check Plans tab shows 2,499 & perks
+  // Check Plans tab shows launch prices (599 / 1,499), struck-through list prices (999 / 2,499), badges & smart saving
   await m2.page.click('[data-act="dashTab"][data-tab="plans"]');
   await m2.page.waitForSelector('.plans-grid .plan-card');
   const plansCheck = await m2.page.evaluate(() => {
     const txt = document.querySelector('.plans-grid')?.textContent || '';
     const perksCount = document.querySelectorAll('.plan-perks li').length;
-    return { has2499: txt.includes('2,499'), has999: txt.includes('999'), hasUnlimited: txt.includes('بلا حدود'), perksCount };
+    return {
+      hasLaunchPlus: txt.includes('599') && txt.includes('999'),
+      hasLaunchPro: txt.includes('1,499') && txt.includes('2,499'),
+      hasBadges: txt.includes('سعر الإطلاق') && txt.includes('الأكثر طلباً'),
+      hasSaving: txt.includes('747'),
+      hasUnlimited: txt.includes('بلا حدود'),
+      perksCount
+    };
   });
-  ok(plansCheck.has2499 && plansCheck.has999 && plansCheck.hasUnlimited && plansCheck.perksCount === 9, `الباقات تعرض 999 ج.م لبلس و2,499 ج.م لبرو و"بلا حدود" و9 نقاط واضحة تحت الباقات`);
+  ok(plansCheck.hasLaunchPlus && plansCheck.hasLaunchPro && plansCheck.hasBadges && plansCheck.hasSaving && plansCheck.hasUnlimited && plansCheck.perksCount === 9, `الباقات تعرض سعر الإطلاق (599 / 1,499) والسعر الأصلي مشطوبًا (999 / 2,499) والشارات وسط التوفير الذكي (747)`);
   await m2.ctx.close();
 
   // 3) Pro Merchant on 390px mobile: Unlimited mode + no overflow

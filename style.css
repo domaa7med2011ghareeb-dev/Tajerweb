@@ -638,6 +638,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .plan-feats{margin:0}
 .plan-feats li{padding:8px 0;font-size:calc(14px * var(--fz))}
 .plan-badge-cur{align-self:flex-start}
+.plan-old-price{color:var(--muted);font-size:calc(16px * var(--fz));font-weight:600;text-decoration:line-through}
+.plan-new-price{font-size:calc(24px * var(--fz));font-weight:800}
+.plan-launch-badge{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--fg)}
+.plan-popular-badge{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.plan-launch-days{font-weight:600;color:var(--accent)}
+.plan-smart-saving{padding:8px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--accent);font-weight:600}
 .plan-perks{margin:6px 0 4px;padding-inline-start:18px;display:flex;flex-direction:column;gap:5px;font-size:calc(13px * var(--fz));color:var(--muted)}
 @media (max-width:860px){.plans-grid{grid-template-columns:1fr}}
 

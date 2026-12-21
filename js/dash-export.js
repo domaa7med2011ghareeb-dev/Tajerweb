@@ -1,8 +1,8 @@
 // الباقات (العادي / بلس / برو) + طلبات التصدير وتنزيل ملف ZIP الجاهز للمتجر
 const FALLBACK_PLANS=[
-  {id:'merchant',name_ar:'التاجر العادي',subscription_price:PLAN_LIMITS.MERCHANT_SUB_PRICE,max_stores:PLAN_LIMITS.MERCHANT_MAX_STORES,export_price:PLAN_LIMITS.MERCHANT_ZIP_PRICE,free_exports_per_month:0,sort_order:1},
-  {id:'plus',name_ar:'تاجر بلس',subscription_price:PLAN_LIMITS.PLUS_SUB_PRICE,max_stores:PLAN_LIMITS.PLUS_MAX_STORES,export_price:PLAN_LIMITS.PLUS_ZIP_PRICE,free_exports_per_month:0,sort_order:2},
-  {id:'pro',name_ar:'تاجر برو',subscription_price:PLAN_LIMITS.PRO_SUB_PRICE,max_stores:PLAN_LIMITS.PRO_MAX_STORES,export_price:PLAN_LIMITS.PRO_ZIP_PRICE,free_exports_per_month:PLAN_LIMITS.PRO_FREE_EXPORTS_MO,sort_order:3}
+  {id:'merchant',name_ar:'التاجر العادي',subscription_price:PLAN_LIMITS.MERCHANT_SUB_PRICE,list_price:PLAN_LIMITS.MERCHANT_LIST_SUB_PRICE,launch_price:PLAN_LIMITS.MERCHANT_SUB_PRICE,effective_subscription_price:PLAN_LIMITS.MERCHANT_SUB_PRICE,max_stores:PLAN_LIMITS.MERCHANT_MAX_STORES,export_price:PLAN_LIMITS.MERCHANT_ZIP_PRICE,export_list_price:PLAN_LIMITS.MERCHANT_LIST_ZIP_PRICE,export_launch_price:PLAN_LIMITS.MERCHANT_ZIP_PRICE,effective_export_price:PLAN_LIMITS.MERCHANT_ZIP_PRICE,launch_ends_at:PLAN_LIMITS.LAUNCH_ENDS_AT,is_launch_active:true,free_exports_per_month:0,sort_order:1},
+  {id:'plus',name_ar:'تاجر بلس',subscription_price:PLAN_LIMITS.PLUS_SUB_PRICE,list_price:PLAN_LIMITS.PLUS_LIST_SUB_PRICE,launch_price:PLAN_LIMITS.PLUS_SUB_PRICE,effective_subscription_price:PLAN_LIMITS.PLUS_SUB_PRICE,max_stores:PLAN_LIMITS.PLUS_MAX_STORES,export_price:PLAN_LIMITS.PLUS_ZIP_PRICE,export_list_price:PLAN_LIMITS.PLUS_LIST_ZIP_PRICE,export_launch_price:PLAN_LIMITS.PLUS_ZIP_PRICE,effective_export_price:PLAN_LIMITS.PLUS_ZIP_PRICE,launch_ends_at:PLAN_LIMITS.LAUNCH_ENDS_AT,is_launch_active:true,free_exports_per_month:0,sort_order:2},
+  {id:'pro',name_ar:'تاجر برو',subscription_price:PLAN_LIMITS.PRO_SUB_PRICE,list_price:PLAN_LIMITS.PRO_LIST_SUB_PRICE,launch_price:PLAN_LIMITS.PRO_SUB_PRICE,effective_subscription_price:PLAN_LIMITS.PRO_SUB_PRICE,max_stores:PLAN_LIMITS.PRO_MAX_STORES,export_price:PLAN_LIMITS.PRO_ZIP_PRICE,export_list_price:PLAN_LIMITS.PRO_LIST_ZIP_PRICE,export_launch_price:PLAN_LIMITS.PRO_ZIP_PRICE,effective_export_price:PLAN_LIMITS.PRO_ZIP_PRICE,launch_ends_at:PLAN_LIMITS.LAUNCH_ENDS_AT,is_launch_active:true,free_exports_per_month:PLAN_LIMITS.PRO_FREE_EXPORTS_MO,sort_order:3}
 ];
 
 let plansStarted=false;
@@ -22,12 +22,20 @@ function getUserPlanId(){
 async function loadPlans(force){
   if(plansStarted&&!force) return;
   plansStarted=true;
-  if(!sb||!sb.from){state.plans=FALLBACK_PLANS.slice();return}
+  if(!sb){state.plans=FALLBACK_PLANS.slice();return}
   const seq=++plansSeq;
   try{
-    const {data,error}=await sb.from('plans')
-      .select('id,name_ar,subscription_price,max_stores,export_price,free_exports_per_month,sort_order')
-      .order('sort_order',{ascending:true});
+    let data=null,error=null;
+    if(typeof sb.rpc==='function'){
+      const r=await sb.rpc('get_plans_pricing');
+      data=r&&r.data;error=r&&r.error;
+    }
+    if((error||!Array.isArray(data)||!data.length)&&typeof sb.from==='function'){
+      const r2=await sb.from('plans')
+        .select('id,name_ar,subscription_price,list_price,launch_price,launch_ends_at,max_stores,export_price,export_list_price,export_launch_price,free_exports_per_month,sort_order')
+        .order('sort_order',{ascending:true});
+      data=r2&&r2.data;error=r2&&r2.error;
+    }
     if(seq!==plansSeq) return;
     if(!error&&Array.isArray(data)&&data.length){
       const prev=JSON.stringify(getPlansList());
@@ -146,18 +154,32 @@ function renderPlansCardsHtml(opts){
   const uid=state.session&&state.session.user?state.session.user.id:'';
   const uEmail=state.session&&state.session.user&&state.session.user.email?state.session.user.email:'';
 
+  const merchPlan=plans.find(x=>x.id==='merchant')||FALLBACK_PLANS[0];
+  const plusPlan=plans.find(x=>x.id==='plus')||FALLBACK_PLANS[1];
+  const merchZipEff=Number(merchPlan.effective_export_price??merchPlan.export_price??PLAN_LIMITS.MERCHANT_ZIP_PRICE);
+  const plusSubEff=Number(plusPlan.effective_subscription_price??plusPlan.subscription_price??PLAN_LIMITS.PLUS_SUB_PRICE);
+  const threeStoresTotal=merchZipEff*(Number(merchPlan.max_stores)||PLAN_LIMITS.MERCHANT_MAX_STORES);
+
   const cards=plans.map(pl=>{
     const id=pl.id;
     const isCur=o.showCurrent&&currentId===id;
     const name=state.lang==='ar'?(pl.name_ar||id):((P.names&&P.names[id])||pl.name_ar||id);
-    const subVal=Number(pl.subscription_price)||0;
+    const launchActive=pl.is_launch_active!==undefined?Boolean(pl.is_launch_active):(pl.launch_ends_at?Date.now()<=new Date(pl.launch_ends_at).getTime():false);
+    const subVal=Number(pl.effective_subscription_price??pl.subscription_price)||0;
+    const listSubVal=Number(pl.list_price??subVal)||0;
+    const hasSubDiscount=launchActive&&listSubVal>subVal&&subVal>0;
     const subTxt=subVal===0?(P.freeForever||'0'):fmt(subVal);
     const storesTxt=pl.max_stores===null?(P.unlimited||'∞'):`${Number(pl.max_stores)} ${(P.storesWord||'stores')}`;
     const prodsTxt=id==='merchant'?(P.prods15||String(PLAN_LIMITS.FREE_PRODUCT_LIMIT)):(P.unlimitedProds||'∞');
-    const expVal=Number(pl.export_price)||0;
+    const expVal=Number(pl.effective_export_price??pl.export_price)||0;
+    const expListVal=Number(pl.export_list_price??expVal)||0;
+    const hasExpDiscount=launchActive&&expListVal>expVal&&expVal>0;
+    const expPriceStr=hasExpDiscount?`${fmt(expVal)} (${fmt(expListVal)})`:fmt(expVal);
     const expTxt=Number(pl.free_exports_per_month)>0
-      ?`${Number(pl.free_exports_per_month)} ${P.freePerMonth||''} (${P.thenLbl||''} ${fmt(expVal)})`
-      :(id==='merchant'&&P.freeOnce30d?`${P.freeOnce30d} (${P.thenLbl||''} ${fmt(expVal)})`:fmt(expVal));
+      ?`${Number(pl.free_exports_per_month)} ${P.freePerMonth||''} (${P.thenLbl||''} ${expPriceStr})`
+      :(id==='merchant'&&P.freeOnce30d?`${P.freeOnce30d} (${P.thenLbl||''} ${expPriceStr})`:expPriceStr);
+    const daysLeft=pl.launch_ends_at?Math.max(0,Math.ceil((new Date(pl.launch_ends_at).getTime()-Date.now())/86400000)):0;
+    const showLaunchMeta=launchActive&&(hasSubDiscount||hasExpDiscount);
 
     let cta='';
     if(isCur){
@@ -174,13 +196,24 @@ function renderPlansCardsHtml(opts){
     const extrasHtml=extrasList.length
       ?`<ul class="plan-perks">${extrasList.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
       :'';
+    const smartSavingHtml=(id==='merchant'&&P.smartSaving)
+      ?`<p class="note plan-smart-saving">${esc(String(P.smartSaving).replace('{total}',fmt(threeStoresTotal)).replace('{plus}',fmt(plusSubEff)))}</p>`
+      :'';
 
     return `<article class="panel stack plan-card${isCur?' plan-current':''}${id==='plus'?' plan-featured':''}">
       <div class="dhead">
         <h3 style="margin:0">${esc(name)}</h3>
-        ${isCur?`<span class="badge-st badge-ok">${esc(P.currentBadge||'Active')}</span>`:''}
+        <div class="row" style="gap:6px">
+          ${id==='plus'&&P.popularBadge?`<span class="badge-st plan-popular-badge">${esc(P.popularBadge)}</span>`:''}
+          ${showLaunchMeta&&P.launchBadge?`<span class="badge-st plan-launch-badge">${esc(P.launchBadge)}</span>`:''}
+          ${isCur?`<span class="badge-st badge-ok">${esc(P.currentBadge||'Active')}</span>`:''}
+        </div>
       </div>
-      <div class="plan-price">${esc(subTxt)}${subVal>0?` <span class="note">${esc(P.perSub||'')}</span>`:''}</div>
+      <div class="plan-price">
+        ${hasSubDiscount?`<del class="plan-old-price">${esc(fmt(listSubVal))}</del> `:''}
+        <span class="plan-new-price">${esc(subTxt)}</span>${subVal>0?` <span class="note">${esc(P.perSub||'')}</span>`:''}
+      </div>
+      ${showLaunchMeta&&daysLeft>0&&P.daysLeftLbl?`<div class="note plan-launch-days">${esc(String(P.daysLeftLbl).replace('{d}',String(daysLeft)))}</div>`:''}
       <ul class="list plan-feats">
         <li><span>${esc(P.featStores||'Stores')}</span><strong>${esc(storesTxt)}</strong></li>
         <li><span>${esc(P.featProds||'Products')}</span><strong>${esc(prodsTxt)}</strong></li>
@@ -188,6 +221,7 @@ function renderPlansCardsHtml(opts){
         <li><span>${esc(P.featExport||'ZIP Export')}</span><strong>${esc(expTxt)}</strong></li>
         <li><span>${esc(P.featHost||'Live link + Dashboard')}</span><strong>✓</strong></li>
       </ul>
+      ${smartSavingHtml}
       ${extrasHtml}
       ${isCur?'':cta}
     </article>`;
