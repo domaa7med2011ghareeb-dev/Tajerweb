@@ -8,5 +8,6 @@ PROJECT_STATE.md
 supabase/.temp/
 submission_local/
 QA_REPORT.md
+reference/
 .vscode/
 .idea/

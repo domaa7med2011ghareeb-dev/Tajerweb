@@ -225,7 +225,8 @@ async function syncAuthState(session,event){
     }else if(hadTokens){
       target='home';
     }
-    const shouldRender=!wasReady||prevUid!==nextUid||event==='SIGNED_OUT'||event==='USER_UPDATED'||event==='PASSWORD_RECOVERY'||hadTokens;
+    const publicGuestRoute=!state.session&&!prevUid&&!['dashboard','account','admin','login','register','verify-email','reset-password','ai'].includes(h);
+    const shouldRender=(!wasReady&&!publicGuestRoute)||prevUid!==nextUid||event==='SIGNED_OUT'||event==='USER_UPDATED'||event==='PASSWORD_RECOVERY'||hadTokens;
     if(target){
       if(hadTokens){setCleanHash(target);render()}
       else location.hash=target;

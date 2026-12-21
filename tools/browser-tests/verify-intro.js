@@ -60,8 +60,10 @@ async function mkCtx(browser, opts) {
   const browser = await chromium.launch(launchOpts);
 
   try {
-    // 1) أول زيارة: لا فلاش للموقع عند 0ms/100ms، تخطي ظاهر فورًا، و✕ مخفي قبل 5ث من ظهور الباقات ويظهر بعدها
+    // 1) أول زيارة: لا فلاش للموقع عند 0ms/100ms، تخطي ظاهر فورًا، و✕ مخفي قبل 5ث، ويظهر مع الباقات
     const v1 = await mkCtx(browser, { realVisitor: true });
+    let navCount = 0;
+    v1.page.on('framenavigated', f => { if (f === v1.page.mainFrame()) navCount++; });
     await v1.page.goto(BASE, { waitUntil: 'domcontentloaded' });
     const frame0 = await v1.page.evaluate(() => ({
       pending: document.documentElement.classList.contains('tw-intro-pending'),
@@ -74,27 +76,38 @@ async function mkCtx(browser, opts) {
     const at100 = await v1.page.evaluate(() => ({
       seen: localStorage.getItem('tw_intro_seen'),
       skipVisible: !document.getElementById('twIntroSkip')?.hidden,
+      soundHintVisible: !document.getElementById('twIntroSoundHint')?.hidden,
       closeHidden: document.getElementById('twIntroClose')?.hidden === true,
       appHidden: document.getElementById('app')?.getAttribute('aria-hidden') === 'true'
     }));
-    ok(at100.seen === '1' && at100.skipVisible && at100.closeHidden && at100.appHidden, '100ms: الإنترو ظاهر وتسجل في localStorage وزر التخطي ظاهر و✕ مخفي');
+    ok(at100.seen === '1' && at100.skipVisible && at100.soundHintVisible && at100.closeHidden && at100.appHidden, '100ms: الإنترو ظاهر وتسجل في localStorage وزر التخطي وتنبيه الصوت ظاهرين و✕ مخفي');
 
-    // عند 6 ثواني (قبل الباقات): زر ✕ ما زال مخفيًا
-    await v1.page.waitForTimeout(6000);
-    ok(await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === true), 'عند 6ث: زر ✕ ما زال مخفيًا');
+    // عند 5 ثواني: زر ✕ ما زال مخفيًا
+    await v1.page.waitForTimeout(5000);
+    ok(await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === true), 'عند 5ث: زر ✕ ما زال مخفيًا');
 
     // الانتظار حتى ظهور الباقات (يظهر زر ✕ فورًا معها + 3 أزرار اشترك الآن)
-    await v1.page.waitForSelector('.intro-plans-stage.is-burst', { timeout: 16000 });
+    await v1.page.waitForSelector('.intro-plans-stage.is-burst', { timeout: 14000 });
     const plansChecks = await v1.page.evaluate(() => ({
       closeVisible: document.getElementById('twIntroClose')?.hidden === false,
       subBtns: document.querySelectorAll('[data-intro-sub]').length
     }));
     ok(plansChecks.closeVisible && plansChecks.subBtns === 3, 'زر ✕ و3 أزرار اشترك الآن يظهرون فورًا مع الباقات');
 
-    // الضغط على اشترك الآن يفتح تسجيل الدخول داخل الإنترو بدون إظهار الموقع
+    // الضغط على اشترك الآن يفتح تسجيل الدخول داخل الإنترو، وإرسال خانات فاضية يظهر خطأ أحمر بدون الرجوع للباقات
     await v1.page.click('[data-intro-sub="plus"]');
     await v1.page.waitForSelector('.intro-auth-box:not([hidden])');
-    ok(await v1.page.evaluate(() => getComputedStyle(document.getElementById('app')).visibility === 'hidden'), 'زر اشترك الآن يفتح التسجيل داخل الإنترو والموقع ما زال مخفيًا');
+    await v1.page.click('.intro-auth-box button[type="submit"]');
+    const valInfo = await v1.page.evaluate(() => ({
+      stillAuthOpen: !document.querySelector('.intro-auth-box')?.hidden,
+      plansHidden: !!document.querySelector('.intro-plans-stage')?.hidden,
+      errTxt: document.getElementById('introAuthErr')?.textContent || '',
+      invalidCount: document.querySelectorAll('.intro-auth-box input.is-invalid').length,
+      focusedName: document.activeElement?.getAttribute('name') || '',
+      soundHintHiddenAfterTap: !!document.getElementById('twIntroSoundHint')?.hidden
+    }));
+    ok(valInfo.stillAuthOpen && valInfo.plansHidden && valInfo.errTxt.includes('يرجى ملء') && valInfo.invalidCount === 3 && valInfo.focusedName === 'full_name', 'خانات فاضية تبقى في النموذج وتعرض رسالة حمراء وحدود حمراء وتركز على أول خانة');
+    ok(valInfo.soundHintHiddenAfterTap, 'تنبيه الصوت يختفي بعد أول تفاعل حقيقي');
     await v1.page.click('[data-intro-back]');
 
     const perf = await v1.page.evaluate(() => ({ lt: window.__LT, fps: window.__FPS }));
@@ -103,9 +116,11 @@ async function mkCtx(browser, opts) {
 
     await v1.page.click('#twIntroClose');
     await v1.page.waitForSelector('#twIntroSmoke', { timeout: 2000 });
-    ok(true, 'الضغط على ✕ يبدأ انتقال الدخان واللوجو الدائري');
-    await v1.page.waitForFunction(() => !document.getElementById('twIntro') && !document.getElementById('twIntroSmoke') && getComputedStyle(document.getElementById('app')).visibility === 'visible', { timeout: 7000 });
-    ok((await v1.page.locator('#introPromoBar').count()) === 1, 'بعد الدخان واللوجو يفتح الموقع ويعرض شريط ابدأ مجانًا');
+    const clipVal = await v1.page.evaluate(() => getComputedStyle(document.getElementById('twIntroSmoke')).clipPath);
+    ok(!clipVal || clipVal === 'none', 'انتقال الدخان واللوجو الدائري بدون مثلث clip-path (' + clipVal + ')');
+    await v1.page.waitForFunction(() => !document.getElementById('twIntro') && !document.getElementById('twIntroSmoke') && getComputedStyle(document.getElementById('app')).visibility === 'visible', { timeout: 8000 });
+    await v1.page.waitForTimeout(800);
+    ok(navCount === 1 && (await v1.page.locator('#introPromoBar').count()) === 1 && (await v1.page.locator('.intro-promo-txt').count()) === 1, 'صفر reload تلقائي بعد الدخول (nav=' + navCount + ') وشريط العرض المستطيل ظاهر');
 
     // 2) Reload لا يعرض المقدمة مرة أخرى
     await v1.page.reload();

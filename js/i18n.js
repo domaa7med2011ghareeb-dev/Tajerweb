@@ -1285,6 +1285,10 @@ Object.assign(T.ar,{
     choosePlanBtn:'اختر الباقة دي',
     backToPlansBtn:'رجوع للباقات',
     soundStartBtn:'تشغيل الصوت',
+    tapForSound:'اضغط لتشغيل الصوت',
+    fillAllFields:'يرجى ملء البيانات في جميع الخانات',
+    invalidEmail:'يرجى إدخال بريد إلكتروني صحيح',
+    shortPass:'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
     barTxt:'سعر الإطلاق متاح الآن — ابدأ مجانًا وبدون عمولة',
     barBtn:'ابدأ مجاناً'
   }
@@ -1327,6 +1331,10 @@ Object.assign(T.en,{
     choosePlanBtn:'Choose this plan',
     backToPlansBtn:'Back to plans',
     soundStartBtn:'Enable sound',
+    tapForSound:'Tap to enable sound',
+    fillAllFields:'Please fill in all fields',
+    invalidEmail:'Please enter a valid email address',
+    shortPass:'Password must be at least 6 characters',
     barTxt:'Launch pricing live now — start free with 0% commission',
     barBtn:'Start free'
   }
@@ -1369,6 +1377,10 @@ Object.assign(T.de,{
     choosePlanBtn:'Dieses Paket wählen',
     backToPlansBtn:'Zurück zu Paketen',
     soundStartBtn:'Ton aktivieren',
+    tapForSound:'Tippen für Ton',
+    fillAllFields:'Bitte alle Felder ausfüllen',
+    invalidEmail:'Bitte gültige E-Mail-Adresse eingeben',
+    shortPass:'Passwort muss mindestens 6 Zeichen haben',
     barTxt:'Startpreis jetzt aktiv — kostenlos ohne Provision starten',
     barBtn:'Kostenlos starten'
   }
@@ -1411,6 +1423,10 @@ Object.assign(T.fr,{
     choosePlanBtn:'Choisir ce forfait',
     backToPlansBtn:'Retour aux forfaits',
     soundStartBtn:'Activer le son',
+    tapForSound:'Appuyez pour activer le son',
+    fillAllFields:'Veuillez remplir tous les champs',
+    invalidEmail:'Veuillez saisir une adresse e-mail valide',
+    shortPass:'Le mot de passe doit contenir au moins 6 caractères',
     barTxt:'Prix de lancement actif — démarrez gratuitement sans commission',
     barBtn:'Démarrer'
   }

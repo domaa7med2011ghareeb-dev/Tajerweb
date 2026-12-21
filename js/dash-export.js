@@ -38,9 +38,10 @@ async function loadPlans(force){
     }
     if(seq!==plansSeq) return;
     if(!error&&Array.isArray(data)&&data.length){
-      const prev=JSON.stringify(getPlansList());
+      const keyOf=arr=>arr.map(x=>[x.id,Number(x.effective_subscription_price??x.subscription_price),Number(x.effective_export_price??x.export_price),x.max_stores].join(':')).join('|');
+      const prev=keyOf(getPlansList());
       state.plans=data;
-      const next=JSON.stringify(data);
+      const next=keyOf(data);
       const h=location.hash.slice(1)||'home';
       if(prev!==next&&(h==='home'||h==='dashboard')) render();
     }else if(!state.plans){
