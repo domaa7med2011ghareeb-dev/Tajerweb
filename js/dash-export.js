@@ -120,18 +120,38 @@ async function downloadStoreExportZip(orderId,btn){
   d.exportBusyId=orderId;
   if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
   try{
+    const storeObj=typeof getDashStore==='function'?getDashStore():null;
+    const orderRow=Array.isArray(d.exports)?d.exports.find(ex=>ex.id===orderId):null;
+    const targetStoreId=(orderRow&&orderRow.store_id)||(storeObj&&storeObj.id)||null;
+
+    // تحميل آخر مشروع AI للمتجر من السيرفر قبل استهلاك طلب التصدير
+    let aiFiles=null;
+    try{
+      const wRes=await withTimeout(sb.rpc('get_ai_workspace',{p_store_id:targetStoreId}),15000,'ai workspace timeout');
+      if(!wRes||wRes.error) throw (wRes&&wRes.error)||new Error('ai_workspace_failed');
+      if(wRes.data&&wRes.data.project&&Array.isArray(wRes.data.files)&&wRes.data.files.length){
+        if(!state.ai&&typeof createEmptyAiState==='function') state.ai=createEmptyAiState();
+        if(state.ai){
+          state.ai.projectId=wRes.data.project.id||'';
+          state.ai.files=wRes.data.files;
+          state.ai.loadedForStore=targetStoreId||'';
+        }
+        aiFiles=wRes.data.files.map(f=>({name:f.path,content:f.content}));
+      }
+    }catch(aiErr){
+      if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(aiErr)){handleExpiredSession();return}
+      d.exportErr=D.errExportAiLoad||D.errExportDownload;
+      return;
+    }
+
     const {data,error}=await withTimeout(sb.rpc('get_export_data',{p_order_id:orderId}),15000,'export data timeout');
     if(error) throw error;
     if(!data||!data.store) throw new Error('missing export payload');
-    const storeObj=typeof getDashStore==='function'?getDashStore():null;
-    const aiFiles=(state.ai&&state.ai.projectId&&Array.isArray(state.ai.files)&&state.ai.files.length&&state.ai.loadedForStore===data.store.id)
-      ?state.ai.files.map(f=>({name:f.path,content:f.content}))
-      :null;
     const files=aiFiles&&aiFiles.length?aiFiles:buildExportedStoreFiles(data,storeObj);
     const blob=buildZipBlob(files);
     const slug=String(data.store.slug||'store').replace(/[^a-z0-9-]/gi,'')||'store';
     triggerBlobDownload(blob,`${slug}-tajerweb-site.zip`);
-    d.exportMsg=D.exportDownloadedMsg;
+    d.exportMsg=aiFiles&&aiFiles.length?(D.exportDownloadedAiMsg||D.exportDownloadedMsg):(D.exportDownloadedTplMsg||D.exportDownloadedMsg);
     await loadMyExports(true);
   }catch(e){
     if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(e)){handleExpiredSession();return}
@@ -185,7 +205,8 @@ function renderPlansCardsHtml(opts){
       const msg=(P.upgradeWaMsg||'').replace('{plan}',name).replace('{email}',uEmail||uid);
       cta=`<a class="btn sm ${id==='pro'?'':'ghost'}" href="${esc(safeUrl(waLink(msg)))}" target="_blank" rel="noopener noreferrer">${esc(P.upgradeBtn||'Upgrade')}</a>`;
     }else if(!o.loggedIn){
-      cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(P.startBtn||'Get started')}</a>`;
+      const btnTxt=id==='merchant'?(P.freeCtaBtn||P.startBtn||'Get started'):(P.startBtn||'Get started');
+      cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(btnTxt)}</a>`;
     }
 
     const aiTxt=id==='merchant'?(P.aiLocked||'—'):(id==='plus'?(P.aiPlus||'100% / day'):(P.aiPro||'Unlimited'));
@@ -226,6 +247,11 @@ function renderDashPlansTab(store){
   const D=L.dash;
   const P=L.plansUi||{};
   const demo=isAnonymousSession(state.session);
+  if(!demo&&store&&state.ai&&state.ai.loadedForStore!==store.id&&!state.ai.loading&&typeof loadAiStudioState==='function'){
+    loadAiStudioState(false);
+  }
+  const hasAiWorkspace=!!(state.ai&&state.ai.projectId&&Array.isArray(state.ai.files)&&state.ai.files.length&&state.ai.loadedForStore===store.id);
+  const sourceNoteHtml=!demo?`<p class="note" style="margin:0">${esc(hasAiWorkspace?(D.exportSourceAi||''):(D.exportSourceTpl||''))}</p>`:'';
   const exportsList=(Array.isArray(state.dash.exports)?state.dash.exports:[]).filter(ex=>ex.store_id===store.id);
   const msgHtml=state.dash.exportMsg?`<p class="banner" aria-live="polite">${esc(state.dash.exportMsg)}</p>`:'';
   const errHtml=state.dash.exportErr?`<p class="err" aria-live="polite">${esc(state.dash.exportErr)}</p>`:'';
@@ -278,7 +304,7 @@ function renderDashPlansTab(store){
         </div>
         <button type="button" class="btn" data-act="requestExport" data-store="${esc(store.id)}">${esc(D.requestExportBtn)}</button>
       </div>
-      ${msgHtml}${errHtml}
+      ${msgHtml}${errHtml}${sourceNoteHtml}
       <div><h3 style="font-size:calc(16px * var(--fz));margin:0 0 8px">${esc(D.exportOrdersTitle)}</h3>${ordersHtml}</div>
     </div>`;
   }

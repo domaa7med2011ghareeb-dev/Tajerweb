@@ -11,7 +11,7 @@ function createEmptyAiState(){
     projectId:'',files:[],messages:[],planSteps:[],
     livePhase:0,livePhaseText:'',
     activeFile:'index.html',viewMode:'preview',previewDevice:'desktop',
-    audit:null,draftPrompt:'',loadedForStore:'',
+    audit:null,draftPrompt:'',loadedForStore:'',previewError:'',
     standalonePreview:null,standaloneLoading:false,standaloneError:''
   };
 }
@@ -81,31 +81,64 @@ function buildAiPreviewPayload(files){
     bodyClass,
     bodyHtml:cleanBody,
     css:rawCss,
-    js:[rawData,rawApp].filter(Boolean).join('\n')
+    js:[rawData,rawApp].filter(Boolean).join(';\n')
   };
+}
+
+function showAiPreviewErrorDom(msg){
+  if(state.ai) state.ai.previewError=String(msg||'Preview error');
+  const box=document.getElementById('aiPreviewErrBox');
+  if(!box) return;
+  const txt=box.querySelector('[data-preview-err-txt]');
+  if(txt) txt.textContent=state.ai.previewError;
+  box.hidden=false;
+}
+
+function hideAiPreviewErrorDom(){
+  if(state.ai) state.ai.previewError='';
+  const box=document.getElementById('aiPreviewErrBox');
+  if(box) box.hidden=true;
+}
+
+let aiPreviewWatchTimer=0;
+function armAiPreviewWatchdog(){
+  if(aiPreviewWatchTimer) clearTimeout(aiPreviewWatchTimer);
+  aiPreviewWatchTimer=setTimeout(()=>{
+    const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+    if(!frames.length) return;
+    if(!aiPreviewReady||aiLastAckVersion<aiPreviewVersion){
+      const A=(typeof T!=='undefined'&&state&&T[state.lang]&&T[state.lang].ai)||{};
+      showAiPreviewErrorDom(A.previewErrLoad||'تعذر تحميل المعاينة الحية، اضغط إعادة المحاولة.');
+    }
+  },4500);
 }
 
 function pushAiPreviewToFrame(iframe, payload){
   if(!iframe||!iframe.contentWindow||!payload) return;
   try{
+    hideAiPreviewErrorDom();
     aiPreviewVersion++;
     iframe.contentWindow.postMessage({ type:'TW_AI_PREVIEW_RENDER', payload, version:aiPreviewVersion }, '*');
+    armAiPreviewWatchdog();
   }catch(_){}
 }
 
 function syncMountedAiPreview(files){
   latestAiPreviewPayload=buildAiPreviewPayload(files);
-  if(!aiPreviewReady) return;
+  hideAiPreviewErrorDom();
+  if(!aiPreviewReady){ armAiPreviewWatchdog(); return; }
   const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
   for(const f of frames) pushAiPreviewToFrame(f, latestAiPreviewPayload);
 }
 
 function reloadAiPreviewFrame(){
   aiPreviewReady=false;
+  hideAiPreviewErrorDom();
   const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
   for(const f of frames){
     try{ f.src='/ai-preview.html?v='+Date.now(); }catch(_){}
   }
+  armAiPreviewWatchdog();
 }
 
 if(typeof window!=='undefined'&&!window.__twAiPreviewMsgBound){
@@ -123,6 +156,16 @@ if(typeof window!=='undefined'&&!window.__twAiPreviewMsgBound){
       }
     }else if(e.data.type==='TW_AI_PREVIEW_ACK'){
       aiLastAckVersion=Number(e.data.version)||aiLastAckVersion;
+      if(aiPreviewWatchTimer){ clearTimeout(aiPreviewWatchTimer); aiPreviewWatchTimer=0; }
+      hideAiPreviewErrorDom();
+    }else if(e.data.type==='TW_AI_PREVIEW_ERROR'){
+      const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
+      const fromPreview=[...frames].some(f=>f.contentWindow===e.source);
+      if(!fromPreview) return;
+      if(aiPreviewWatchTimer){ clearTimeout(aiPreviewWatchTimer); aiPreviewWatchTimer=0; }
+      const A=(typeof T!=='undefined'&&state&&T[state.lang]&&T[state.lang].ai)||{};
+      const detail=String(e.data.message||'').trim();
+      showAiPreviewErrorDom(detail?`${A.previewErrJs||'خطأ في معاينة المتجر'}: ${detail}`:(A.previewErrLoad||'تعذر تحميل المعاينة الحية.'));
     }
   });
 }
@@ -474,6 +517,7 @@ function vAiStandalonePreview(projId){
     return `<section class="narrow"><div class="panel"><p class="muted">${esc(L.loading)}</p></div></section>`;
   }
   latestAiPreviewPayload=buildAiPreviewPayload(pv.files);
+  aiPreviewReady=false;
   return `<section class="dash-wrap stack">
     <div class="panel dhead">
       <div>
@@ -484,6 +528,10 @@ function vAiStandalonePreview(projId){
         <a class="btn ghost sm" href="#ai">${esc(A.backToAiBtn)}</a>
         <button type="button" class="btn sm" data-act="aiDirectExport">${esc(A.exportPaidBtn)}</button>
       </div>
+    </div>
+    <div id="aiPreviewErrBox" class="panel row" style="justify-content:space-between;border-color:var(--danger)" ${state.ai.previewError?'':'hidden'}>
+      <span class="err" data-preview-err-txt>${esc(state.ai.previewError||'')}</span>
+      <button type="button" class="btn sm" data-act="aiReloadPreview">${esc(L.retryBtn||'إعادة المحاولة')}</button>
     </div>
     <iframe class="ai-preview ai-preview-full" data-ai-preview="1" sandbox="allow-scripts" title="${esc(pv.title||A.previewTab)}" src="/ai-preview.html"></iframe>
   </section>`;
@@ -564,10 +612,13 @@ function renderAiStudioTab(store){
   const fileTreeHtml=files.map(f=>`<button type="button" class="ai-file-btn${f.path===activePath?' on':''}" data-act="aiSelectFile" data-path="${esc(f.path)}"><span dir="ltr">${esc(f.path)}</span></button>`).join('');
 
   const frameCls=state.ai.previewDevice==='mobile'?'ai-preview ai-preview-mob':'ai-preview';
-  if(state.ai.viewMode!=='code') latestAiPreviewPayload=buildAiPreviewPayload(files);
+  if(state.ai.viewMode!=='code'){
+    latestAiPreviewPayload=buildAiPreviewPayload(files);
+    aiPreviewReady=false;
+  }
   const mainPane=state.ai.viewMode==='code'
     ?`<div class="ai-code-wrap"><div class="dhead"><code dir="ltr">${esc(activePath)}</code><span class="note">${esc(A.cloudOnlyNote)}</span></div><pre class="ai-code" dir="ltr"><code>${esc(activeFileObj.content)}</code></pre></div>`
-    :`<div class="ai-preview-wrap"><iframe class="${frameCls}" data-ai-preview="1" sandbox="allow-scripts" title="${esc(A.previewTab)}" src="/ai-preview.html"></iframe></div>`;
+    :`<div class="ai-preview-wrap stack"><div id="aiPreviewErrBox" class="panel row" style="width:100%;justify-content:space-between;border-color:var(--danger)" ${state.ai.previewError?'':'hidden'}><span class="err" data-preview-err-txt>${esc(state.ai.previewError||'')}</span><button type="button" class="btn sm" data-act="aiReloadPreview">${esc(L.retryBtn||'إعادة المحاولة')}</button></div><iframe class="${frameCls}" data-ai-preview="1" sandbox="allow-scripts" title="${esc(A.previewTab)}" src="/ai-preview.html"></iframe></div>`;
 
   const auditChecksHtml=(audit.checks||[]).map(c=>`<li class="ai-audit-item ${c.ok?'is-pass':'is-fail'}"><span class="ai-audit-mark" aria-hidden="true">${c.ok?'✓':'!'}</span><span>${esc((A.auditItems&&A.auditItems[c.id])||c.label||c.id)}</span></li>`).join('');
 

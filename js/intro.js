@@ -404,12 +404,12 @@
     ];
     return `<h2 class="intro-plans-title">${escFn(I.choosePlanTitle||'اختر باقتك مع تاجر ويب')}</h2>
       <div class="intro-plans-row">
-        ${cards.map(c=>`<div class="intro-plan-card ${c.cls}">
+        ${cards.map(c=>{const cardBtnLbl=c.id==='merchant'?(P.freeCtaBtn||'استخدم تاجر ويب مجانًا'):btnLbl;return `<div class="intro-plan-card ${c.cls}">
           <div class="intro-plan-name">${escFn(c.name)}</div>
           <div class="intro-plan-price">${escFn(c.price)}${c.old?`<span class="intro-plan-old">${escFn(c.old)}</span>`:''}</div>
           <div class="intro-plan-meta">${escFn(c.meta)}</div>
-          <button type="button" class="btn sm intro-plan-cta" data-intro-sub="${escFn(c.id)}">${escFn(btnLbl)}</button>
-        </div>`).join('')}
+          <button type="button" class="btn sm intro-plan-cta" data-intro-sub="${escFn(c.id)}">${escFn(cardBtnLbl)}</button>
+        </div>`;}).join('')}
       </div>`;
   }
 
@@ -720,6 +720,7 @@
       const rmW=world.querySelector('.intro-reduced-word');
       if(rmW) rmW.style.display='none';
       plansStage.classList.add('is-burst');
+      skipBtn.hidden=true;
       closeBtn.hidden=false;
     }
 

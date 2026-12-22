@@ -391,6 +391,9 @@ begin
     raise exception 'بيانات العميل ناقصة';
   end if;
 
+  -- قفل معاملة ذرّي لكل متجر لمنع سباق التزامن على حد الطلبات في الساعة
+  perform pg_advisory_xact_lock(hashtext('place_order:' || p_store_id::text));
+
   -- حماية من الإغراق: حد إجمالي 40 طلبًا في الساعة لكل متجر (بغض النظر عن الرقم)
   if (select count(*) from public.orders
        where store_id = p_store_id

@@ -2,6 +2,8 @@ supabase/
 docs/
 tools/
 .github/
+submission_local/
+reference/
 *.bak
 *.tmp
 *.log

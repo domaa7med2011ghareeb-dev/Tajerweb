@@ -86,13 +86,16 @@ async function mkCtx(browser, opts) {
     await v1.page.waitForTimeout(5000);
     ok(await v1.page.evaluate(() => document.getElementById('twIntroClose')?.hidden === true), 'عند 5ث: زر ✕ ما زال مخفيًا');
 
-    // الانتظار حتى ظهور الباقات (يظهر زر ✕ فورًا معها + 3 أزرار اشترك الآن)
+    // الانتظار حتى ظهور الباقات (يظهر زر ✕ فورًا معها ويختفي تخطي المقدمة وزر المجاني يتحدّث)
     await v1.page.waitForSelector('.intro-plans-stage.is-burst', { timeout: 14000 });
     const plansChecks = await v1.page.evaluate(() => ({
       closeVisible: document.getElementById('twIntroClose')?.hidden === false,
-      subBtns: document.querySelectorAll('[data-intro-sub]').length
+      skipHidden: document.getElementById('twIntroSkip')?.hidden === true,
+      subBtns: document.querySelectorAll('[data-intro-sub]').length,
+      freeTxt: document.querySelector('[data-intro-sub="merchant"]')?.textContent?.trim(),
+      plusTxt: document.querySelector('[data-intro-sub="plus"]')?.textContent?.trim()
     }));
-    ok(plansChecks.closeVisible && plansChecks.subBtns === 3, 'زر ✕ و3 أزرار اشترك الآن يظهرون فورًا مع الباقات');
+    ok(plansChecks.closeVisible && plansChecks.skipHidden && plansChecks.subBtns === 3 && plansChecks.freeTxt === 'استخدم تاجر ويب مجانًا' && plansChecks.plusTxt === 'اشترك الآن', 'زر ✕ ظاهر و«تخطي المقدمة» مخفي وزر الباقة المجانية «استخدم تاجر ويب مجانًا»');
 
     // الضغط على اشترك الآن يفتح تسجيل الدخول داخل الإنترو، وإرسال خانات فاضية يظهر خطأ أحمر بدون الرجوع للباقات
     await v1.page.click('[data-intro-sub="plus"]');

@@ -11,10 +11,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 type VirtualFile = { path: string; content: string };
 
 const ALLOWED_FILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(html|css|js|json|txt|svg|md)$/;
-const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://tajerweb.vercel.app,http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:5500')
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://tajerweb.vercel.app')
   .split(',')
   .map(s => s.trim())
-  .filter(Boolean);
+  .filter(s => s && s !== '*');
 
 const LAYOUT_STYLES = [
   'editorial-split', 'bento-mosaic', 'minimal-gallery', 'bold-catalog',
@@ -91,7 +91,7 @@ type IntentType = 'chat' | 'clarify' | 'partial_edit' | 'build';
 function classifyEgyptianIntent(prompt: string, hasExistingProject: boolean): { intent: IntentType; clarifyReply?: string } {
   const p = prompt.trim();
   const lower = p.toLowerCase();
-  const isQuestion = /^(ليه|ازاي|إزاي|ما هي|ما هو|ايه |إيه |كيف|هل|كم|اشرح|نصيحة|ممكن تقولي|why|how|what|explain)\b/i.test(p) || (p.includes('؟') && !/(اعمل|صمم|غيّر|غير|عدّل|عدل|زوّد|زود|ابني|أنشئ|انشئ|ضيف)/.test(p));
+  const isQuestion = /^(?:(?:ليه|ازاي|إزاي|ما هي|ما هو|ايه|إيه|كيف|هل|كم|اشرح|نصيحة|ممكن تقولي)(?=$|[\s،؟?!.,])|(?:why|how|what|explain)\b)/i.test(p) || (p.includes('؟') && !/(اعمل|صمم|غيّر|غير|عدّل|عدل|زوّد|زود|ابني|أنشئ|انشئ|ضيف)/.test(p));
   if (isQuestion) return { intent: 'chat' };
 
   const partialMatch = /(غيّر|غير|بدّل|بدل|عدّل|عدل|زوّد|زود|أضف|ضيف|احذف|شيل|لون|الألوان|الخط|قسم|بانر|تقييمات|أسئلة|فوتر|هيدر|change color|add section|update|edit)/i.test(p);
@@ -229,7 +229,7 @@ function buildSystemPrompt(
   design: ReturnType<typeof pickDesignDirection>,
 ) {
   const isPro = tier === 'pro';
-  const langName = lang === 'ar' ? 'Arabic' : lang === 'de' ? 'German' : lang === 'fr' ? 'French' : 'English';
+  const langName = lang === 'ar' ? 'Egyptian Arabic (العامية المصرية الطبيعية والودودة في reply و plan_steps)' : lang === 'de' ? 'German' : lang === 'fr' ? 'French' : 'English';
   const hasRealProds = Array.isArray(storeInfo.products) && storeInfo.products.length > 0;
   const editGuidance = intent === 'partial_edit'
     ? 'PARTIAL EDIT MODE: Modify ONLY what the user asked to change (e.g., colors in style.css, adding one section in index.html/app.js, updating text). Preserve existing catalog, working data-act bindings, and unaffected sections instead of rebuilding from scratch.'
@@ -568,7 +568,7 @@ Deno.serve(async (req: Request) => {
 
     const intentInfo = classifyEgyptianIntent(prompt, Boolean(projectId || incomingFiles.length > 0));
     if (intentInfo.intent === 'clarify') {
-      await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }).catch(() => {});
+      try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
       return {
         ok: true,
         status: 'clarify',
@@ -674,7 +674,7 @@ Deno.serve(async (req: Request) => {
 
     const diff = computeFileDiff(incomingFiles, mergedFiles);
     if (parsed.mode === 'build' && diff.files_changed.length === 0) {
-      await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }).catch(() => {});
+      try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
       return {
         ok: true,
         status: 'no_change',
