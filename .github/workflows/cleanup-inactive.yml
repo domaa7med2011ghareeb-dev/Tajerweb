@@ -32,8 +32,11 @@ jobs:
         run: |
           node -e '
             const tls = require("tls");
+            const net = require("net");
             const url = process.env.SUPABASE_URL;
             const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+            const siteUrl = process.env.SITE_URL || "https://tajerweb.vercel.app";
+
             async function rpc(name, body) {
               const r = await fetch(`${url}/rest/v1/rpc/${name}`, {
                 method: "POST",
@@ -48,12 +51,135 @@ jobs:
               if (!r.ok) throw new Error(`${name} HTTP ${r.status}: ${txt}`);
               return txt ? JSON.parse(txt) : null;
             }
+
+            function sendSmtpMail({ host, port, user, pass, to, subject, text }) {
+              return new Promise((resolve, reject) => {
+                const useTls = Number(port) === 465;
+                let sock = useTls
+                  ? tls.connect({ host, port: Number(port), servername: host })
+                  : net.connect({ host, port: Number(port) });
+                let buf = "";
+                let step = 0;
+                const clean = s => String(s || "").replace(/[\r\n]+/g, " ").trim();
+                const safeTo = clean(to);
+                const safeFrom = clean(user);
+                if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(safeTo)) {
+                  try { sock.destroy(); } catch (_) {}
+                  return reject(new Error("Invalid recipient address"));
+                }
+                const b64 = s => Buffer.from(String(s), "utf8").toString("base64");
+                const subB64 = "=?UTF-8?B?" + b64(clean(subject)) + "?=";
+                const bodyB64 = b64(text).replace(/(.{76})/g, "$1\r\n");
+                const mime = [
+                  `From: "Tajer Web" <${safeFrom}>`,
+                  `To: <${safeTo}>`,
+                  `Subject: ${subB64}`,
+                  "MIME-Version: 1.0",
+                  "Content-Type: text/plain; charset=UTF-8",
+                  "Content-Transfer-Encoding: base64",
+                  "",
+                  bodyB64,
+                  "."
+                ].join("\r\n");
+
+                const commands = [
+                  () => `EHLO tajerweb.local\r\n`,
+                  () => "AUTH LOGIN\r\n",
+                  () => `${b64(user)}\r\n`,
+                  () => `${b64(pass)}\r\n`,
+                  () => `MAIL FROM:<${safeFrom}>\r\n`,
+                  () => `RCPT TO:<${safeTo}>\r\n`,
+                  () => "DATA\r\n",
+                  () => `${mime}\r\n`,
+                  () => "QUIT\r\n"
+                ];
+
+                function onData(chunk) {
+                  buf += chunk.toString("utf8");
+                  const lines = buf.split(/\r?\n/);
+                  buf = lines.pop() || "";
+                  for (const line of lines) {
+                    if (!line || /^\d{3}-/.test(line)) continue;
+                    const code = Number(line.slice(0, 3));
+                    if (step === 0 && code === 220) {
+                      if (!useTls) {
+                        sock.write("EHLO tajerweb.local\r\n");
+                        step = -1;
+                        return;
+                      }
+                      sock.write(commands[0]());
+                      step = 1;
+                    } else if (step === -1 && code === 250) {
+                      sock.write("STARTTLS\r\n");
+                      step = -2;
+                    } else if (step === -2 && code === 220) {
+                      sock.removeListener("data", onData);
+                      sock = tls.connect({ socket: sock, servername: host }, () => {
+                        sock.on("data", onData);
+                        sock.write(commands[0]());
+                        step = 1;
+                      });
+                      sock.on("error", reject);
+                      return;
+                    } else if (step >= 1 && step <= 8 && (code === 250 || code === 334 || code === 235 || code === 354)) {
+                      if (step === 8) {
+                        sock.write(commands[8]());
+                        sock.end();
+                        return resolve(true);
+                      }
+                      sock.write(commands[step]());
+                      step++;
+                    } else {
+                      sock.destroy();
+                      return reject(new Error(`SMTP error at step ${step}: code ${code}`));
+                    }
+                  }
+                }
+                sock.setTimeout(15000, () => { sock.destroy(); reject(new Error("SMTP timeout")); });
+                sock.on("error", reject);
+                sock.on("data", onData);
+              });
+            }
+
             (async () => {
               const candidates = await rpc("get_inactivity_warning_candidates", {});
-              console.log("Warning candidates:", Array.isArray(candidates) ? candidates.length : 0);
-              if (Array.isArray(candidates) && candidates.length && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-                console.log("SMTP configured; warning candidates ready for mailer:", candidates.map(c => c.user_id));
-                // Note: full SMTP delivery requires nodemailer or transactional API; mark only if delivered.
+              const list = Array.isArray(candidates) ? candidates : [];
+              console.log("Warning candidates:", list.length);
+              if (list.length && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+                const sentIds = [];
+                for (const c of list) {
+                  const name = String(c.full_name || "التاجر").replace(/[\r\n]+/g, " ").trim();
+                  const msg = [
+                    `أهلًا ${name}،`,
+                    "",
+                    "لم تسجّل الدخول إلى حسابك المجاني في تاجر ويب منذ أكثر من 25 يومًا.",
+                    "حفاظًا على الخصوصية وتنظيف الحسابات غير النشطة، سيتم حذف الحساب وبياناته تلقائيًا بعد 5 أيام إذا لم يتم تسجيل الدخول.",
+                    "",
+                    `للاحتفاظ بحسابك ومتاجرك، سجّل الدخول الآن عبر: ${siteUrl}`,
+                    "",
+                    "فريق تاجر ويب"
+                  ].join("\n");
+                  try {
+                    await sendSmtpMail({
+                      host: process.env.SMTP_HOST,
+                      port: process.env.SMTP_PORT || "465",
+                      user: process.env.SMTP_USER,
+                      pass: process.env.SMTP_PASS,
+                      to: c.email,
+                      subject: "تنبيه: حسابك في تاجر ويب سيتم مسحه خلال 5 أيام لعدم النشاط",
+                      text: msg
+                    });
+                    sentIds.push(c.user_id);
+                  } catch (mailErr) {
+                    console.warn("Warning email failed for 1 candidate:", mailErr.message);
+                  }
+                }
+                if (sentIds.length) {
+                  const marked = await rpc("mark_inactivity_warning_sent", { p_user_ids: sentIds });
+                  console.log("Warning emails sent & marked:", marked);
+                }
+              } else if (list.length) {
+                console.log("SMTP secrets not set; skipping warning emails.");
               }
               const dry = await rpc("cleanup_inactive_accounts", { p_dry_run: true });
               console.log("Dry-run result:", JSON.stringify({ dry_run: dry.dry_run, eligible_count: dry.eligible_count }));
