@@ -172,7 +172,7 @@ function auditProjectFiles(files: VirtualFile[]) {
   add('no_eval', !/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js), 'No eval() or dynamic Function()');
   add('no_secret_keys', !/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all), 'No leaked API keys or service_role');
   add('xss_esc', /\b(?:function|const|let|var)\s+esc\b/.test(js) && /\bsafeUrl\b/.test(js), 'Output escaping (esc) and URL validation (safeUrl)');
-  add('strict_csp', /Content-Security-Policy/i.test(vercel) && /script-src\s+'self'/i.test(vercel), 'Strict CSP header in vercel.json');
+  add('strict_csp', /Content-Security-Policy/i.test(vercel) && /script-src\s+'self'/i.test(vercel) && !/script-src[^;]*'unsafe-inline'/i.test(vercel), 'Strict CSP header in vercel.json');
   add('css_responsive', /@media\s*\(/.test(css), 'Responsive CSS media queries present');
 
   let jsonOk = true;
@@ -627,7 +627,17 @@ Deno.serve(async (req: Request) => {
       for (const f of incomingFiles) mergedMap.set(f.path, f.content);
       for (const f of pObj.files) mergedMap.set(f.path, f.content);
       if (pObj.mode === 'build') {
-        if (!mergedMap.has('vercel.json')) {
+        const curVercel = mergedMap.get('vercel.json') || '';
+        let vercelValid = false;
+        try {
+          if (curVercel) {
+            JSON.parse(curVercel);
+            vercelValid = /Content-Security-Policy/i.test(curVercel)
+              && /script-src\s+'self'/i.test(curVercel)
+              && !/script-src[^;]*'unsafe-inline'/i.test(curVercel);
+          }
+        } catch { vercelValid = false; }
+        if (!vercelValid) {
           mergedMap.set('vercel.json', JSON.stringify({
             headers: [{
               source: '/(.*)',
@@ -640,7 +650,10 @@ Deno.serve(async (req: Request) => {
             }]
           }, null, 2));
         }
-        if (!mergedMap.has('manifest.json')) {
+        const curManifest = mergedMap.get('manifest.json') || '';
+        let manifestValid = false;
+        try { if (curManifest) { JSON.parse(curManifest); manifestValid = true; } } catch { manifestValid = false; }
+        if (!manifestValid) {
           mergedMap.set('manifest.json', JSON.stringify({
             name: String(storeInfo.name || 'Tajer Store').slice(0, 60),
             short_name: String(storeInfo.name || 'Store').slice(0, 20),

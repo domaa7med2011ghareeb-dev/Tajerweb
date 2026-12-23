@@ -453,8 +453,19 @@ document.addEventListener('click',e=>{
     if(!state.ai) state.ai=createEmptyAiState();
     const store=typeof getDashStore==='function'?getDashStore():null;
     const files=typeof getAiSafeFiles==='function'?getAiSafeFiles(store):[];
-    if(typeof runAiSecurityAudit==='function') state.ai.audit=runAiSecurityAudit(files);
-    state.ai.notice=T[state.lang].ai.auditDoneMsg;
+    const A=T[state.lang].ai;
+    state.ai.error='';
+    state.ai.notice='';
+    if(typeof runAiSecurityAudit==='function'){
+      const res=runAiSecurityAudit(files);
+      state.ai.audit=res;
+      const failed=(res.checks||[]).filter(c=>!c.ok).map(c=>(A.auditItems&&A.auditItems[c.id])||c.label||c.id);
+      if(res.score<100||failed.length){
+        state.ai.error=(A.auditWarnMsg||'{score}/100: {issues}').replace('{score}',String(res.score)).replace('{issues}',failed.join('، '));
+      }else{
+        state.ai.notice=A.auditDoneMsg;
+      }
+    }
     render();
   }
   else if(a==='aiDirectExport'&&typeof handleAiDirectExport==='function') handleAiDirectExport(el);

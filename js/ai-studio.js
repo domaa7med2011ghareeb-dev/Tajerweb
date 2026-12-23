@@ -43,7 +43,7 @@ function runAiSecurityAudit(files){
     {id:'no_eval',ok:!/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(js)},
     {id:'no_secret_keys',ok:!/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/i.test(all)},
     {id:'xss_esc',ok:/\b(?:function|const|let|var)\s+esc\b/.test(js)&&/\bsafeUrl\b/.test(js)},
-    {id:'strict_csp',ok:/Content-Security-Policy/i.test(vercel)&&/script-src\s+'self'/i.test(vercel)},
+    {id:'strict_csp',ok:/Content-Security-Policy/i.test(vercel)&&/script-src\s+'self'/i.test(vercel)&&!/script-src[^;]*'unsafe-inline'/i.test(vercel)},
     {id:'css_responsive',ok:/@media\s*\(/.test(css)},
     {id:'valid_json',ok:arr.filter(f=>f.path.endsWith('.json')).every(f=>{try{JSON.parse(f.content);return true}catch(e){return false}})}
   ];
@@ -201,7 +201,7 @@ async function loadAiStudioState(force){
   const wSeq=++aiWsSeq;
   state.ai.loading=true;
   try{
-    const prevSig=JSON.stringify({q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
+    const prevSig=JSON.stringify({s:state.ai.loadedForStore,q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
     const qRes=await sb.rpc('ai_quota_status');
     if(qSeq===aiQuotaSeq&&!qRes.error&&qRes.data){
       state.ai.quota=qRes.data;
@@ -213,7 +213,7 @@ async function loadAiStudioState(force){
         state.ai.projectId=wRes.data.project.id||'';
         state.ai.files=wRes.data.files;
         state.ai.messages=Array.isArray(wRes.data.messages)?wRes.data.messages:[];
-        state.ai.audit=wRes.data.project.last_audit||runAiSecurityAudit(state.ai.files);
+        state.ai.audit=runAiSecurityAudit(state.ai.files);
       }else{
         state.ai.projectId='';
         state.ai.messages=[];
@@ -222,7 +222,7 @@ async function loadAiStudioState(force){
       }
       state.ai.loadedForStore=storeId;
     }
-    const nextSig=JSON.stringify({q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
+    const nextSig=JSON.stringify({s:state.ai.loadedForStore,q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
     state.ai.__changed=prevSig!==nextSig;
   }catch(e){
     if(!state.ai.files.length) state.ai.files=getAiSafeFiles(store);
