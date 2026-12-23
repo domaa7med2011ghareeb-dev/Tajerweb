@@ -425,7 +425,7 @@ function vSettings(){const L=T[state.lang];
     <p class="note">${L.ratesNote}</p>
     <label class="chk"><input type="checkbox" data-set="sound" ${state.sound?'checked':''}> ${L.soundLbl}</label>
   </div>
-  <details class="panel"><summary>${L.privacy}</summary><div class="policy" style="margin-top:12px">${policyHtml()}</div></details>
+  <details id="regPrivacyDetails" class="panel"${state.regPrivacyOpen?' open':''}><summary>${L.privacy}</summary><div class="policy" style="margin-top:12px">${policyHtml()}</div></details>
   </section>`}
 
 function eyeIcon(shown){
@@ -597,7 +597,7 @@ function vDashboard(){const L=T[state.lang];
     ${onboardHtml}
     ${createFormHtml}
     ${plansBlock}
-    <details class="panel" style="margin-top:16px">
+    <details id="dashMoreOptions" class="panel" style="margin-top:16px"${state.dash&&state.dash.moreOptionsOpen?' open':''}>
       <summary>${esc(L.moreOptionsLbl)}</summary>
       <div class="stack" style="margin-top:12px">${aiBlock}</div>
     </details>

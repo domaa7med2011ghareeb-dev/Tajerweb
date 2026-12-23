@@ -150,6 +150,10 @@ function render(){
   if(h==='admin'&&state.authReady&&isAdminUser()&&typeof loadAdminData==='function'){
     loadAdminData(false);
   }
+  const moreEl=document.getElementById('dashMoreOptions');
+  if(moreEl&&state.dash) state.dash.moreOptionsOpen=!!moreEl.open;
+  const privEl=document.getElementById('regPrivacyDetails');
+  if(privEl) state.regPrivacyOpen=!!privEl.open;
   let m,body;
   if(h==='home') body=vHome();
   else if(h==='templates'||h==='how'||h==='plans'){pendingScroll=h;body=vHome()}
