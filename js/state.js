@@ -44,7 +44,14 @@ function safeUrl(u){
   if(/^(\/[^/]|#|[a-z0-9._-]+(\/|$))/i.test(s)&&!/^[a-z0-9+.-]+:/i.test(s)) return s;
   return '#';
 }
-function waLink(text){return 'https://wa.me/'+WA+'?text='+encodeURIComponent(text)}
+function normalizeWaPhone(raw){
+  const en=String(raw||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776));
+  const digits=en.replace(/\D/g,'').replace(/^00+/,'');
+  if(!digits) return '';
+  if(/^01\d{9}$/.test(digits)) return '20'+digits.slice(1);
+  return digits;
+}
+function waLink(text){return 'https://wa.me/'+normalizeWaPhone(WA)+'?text='+encodeURIComponent(text)}
 function roundMoney(n){return Math.round((Number(n)||0)*100)/100}
 function parseMoneyInput(raw,max){
   const s=String(raw===undefined||raw===null?'':raw).trim();

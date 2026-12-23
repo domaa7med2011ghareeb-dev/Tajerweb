@@ -312,7 +312,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     t3:'تجربة آمنة',t3d:'بدون حفظ بيانات بطاقات بنكية أو تتبع مزعج.',
     f1q:'كيف أطلب منتج؟',f1a:'أضف المنتجات التي تريدها إلى السلة، ثم افتح السلة وأدخل اسمك ورقمك وعنوانك واضغط إرسال الطلب على واتساب.',
     f2q:'ما طرق الدفع المتاحة؟',f2a:'يتم تنسيق الدفع والتوصيل مباشرة مع صاحب المتجر عبر واتساب بعد تأكيد الطلب.',
-    viewDetails:'تفاصيل'
+    viewDetails:'تفاصيل',
+    waConfirmNote:'مهم: لازم تأكد طلبك على واتساب علشان صاحب المتجر يستلم تفاصيله. دوس على الزرار تحت واضغط إرسال.'
   }:{
     contact:'WhatsApp',shopNow:'Shop now',searchPh:'Search products...',
     all:'All',favOnly:'Saved',sortDef:'Default sort',sortAsc:'Price: Low to High',sortDesc:'Price: High to Low',
@@ -326,12 +327,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     t3:'Privacy First',t3d:'Zero card storage and no ad trackers.',
     f1q:'How do I place an order?',f1a:'Add items to your cart, open the cart drawer, enter your contact details, and tap Send order on WhatsApp.',
     f2q:'How do I pay?',f2a:'Payment and delivery are arranged directly with the merchant via WhatsApp.',
-    viewDetails:'Details'
+    viewDetails:'Details',
+    waConfirmNote:'Important: Confirm your order on WhatsApp so the store owner receives its details. Tap the button below and press Send.'
   };
 
   const esc=v=>String(v||'').replace(/[&<>"'\`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','\`':'&#96;'}[c]));
   const safeUrl=u=>{const s=String(u||'').trim();return /^(https?:|mailto:|tel:)/i.test(s)?s:'#'};
-  const waClean=String(S.whatsapp||S.phone||'').replace(/\\D/g,'');
+  function normalizeWaPhone(raw){
+    const en=String(raw||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776));
+    const digits=en.replace(/\\D/g,'').replace(/^00+/,'');
+    if(!digits) return '';
+    if(/^01\\d{9}$/.test(digits)) return '20'+digits.slice(1);
+    return digits;
+  }
+  const waClean=normalizeWaPhone(S.whatsapp||S.phone||'');
   const fmtMoney=n=>new Intl.NumberFormat(AR?'ar-EG-u-nu-latn':'en-US',{maximumFractionDigits:2}).format(Number(n)||0)+' '+TXT.cur;
 
   let saved={cart:[],favs:[],theme:'light'};
@@ -428,6 +437,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
         <label>\${esc(TXT.addr)}<input name="addr" required></label>
         <label>\${esc(TXT.note)}<textarea name="note" rows="2"></textarea></label>
         <p id="orderErr" class="err" hidden></p>
+        <p class="note" style="margin:0;font-weight:700">\${esc(TXT.waConfirmNote)}</p>
         <button type="submit" class="btn" \${saved.cart.length?'':'disabled'}>\${esc(TXT.send)}</button>
       </form>
     </section>\`;
@@ -558,8 +568,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     if(!saved.cart.length||n.length<2||ph.replace(/\\D/g,'').length<8||ad.length<4){err.textContent=TXT.errFill;err.hidden=false;return}
     err.hidden=true;
     const tot=saved.cart.reduce((s,i)=>s+i.sell_price*i.qty,0);
-    const lines=saved.cart.map(i=>'- '+i.name+' x'+i.qty+' = '+(i.sell_price*i.qty)+' '+TXT.cur).join('\\n');
-    const msg=[S.name,TXT.name+': '+n,TXT.phone+': '+ph,TXT.addr+': '+ad,nt?TXT.note+': '+nt:'',lines,TXT.total+': '+tot+' '+TXT.cur].filter(Boolean).join('\\n');
+    const lines=saved.cart.map(i=>'- '+i.name+' × '+i.qty+' — '+fmtMoney(i.sell_price*i.qty)).join('\\n');
+    const msg=[S.name,TXT.name+': '+n,TXT.phone+': '+ph,TXT.addr+': '+ad,nt?TXT.note+': '+nt:'','',lines,'',TXT.total+': '+fmtMoney(tot)].filter(v=>v!==undefined&&v!==null).join('\\n').replace(/\\n{3,}/g,'\\n\\n');
     if(waClean.length>=8) window.open('https://wa.me/'+waClean+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
   });
 

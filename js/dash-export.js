@@ -201,12 +201,13 @@ function renderPlansCardsHtml(opts){
     let cta='';
     if(isCur){
       cta=`<span class="badge-st badge-ok plan-badge-cur">${esc(P.currentBadge||'Active')}</span>`;
+    }else if(id==='merchant'){
+      cta=!o.loggedIn?`<a class="btn sm ghost" href="#register">${esc(P.freeCtaBtn||P.startBtn||'Get started')}</a>`:'';
     }else if(o.loggedIn&&!o.demo){
       const msg=(P.upgradeWaMsg||'').replace('{plan}',name).replace('{email}',uEmail||uid);
       cta=`<a class="btn sm ${id==='pro'?'':'ghost'}" href="${esc(safeUrl(waLink(msg)))}" target="_blank" rel="noopener noreferrer">${esc(P.upgradeBtn||'Upgrade')}</a>`;
     }else if(!o.loggedIn){
-      const btnTxt=id==='merchant'?(P.freeCtaBtn||P.startBtn||'Get started'):(P.startBtn||'Get started');
-      cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(btnTxt)}</a>`;
+      cta=`<a class="btn sm ${id==='plus'?'':'ghost'}" href="#register">${esc(P.startBtn||'Get started')}</a>`;
     }
 
     const aiTxt=id==='merchant'?(P.aiLocked||'—'):(id==='plus'?(P.aiPlus||'100% / day'):(P.aiPro||'Unlimited'));

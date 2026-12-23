@@ -126,9 +126,9 @@ function setDashOrderPage(nextPage){
 
 function customerWaUrl(store,order){
   const D=T[state.lang].dash;
-  const digits=String(order&&order.customer_phone||'').replace(/\D/g,'');
+  const digits=normalizeWaPhone(order&&order.customer_phone||'');
   if(digits.length<8) return '';
-  const msg=`${D.waOrderMsg} #${order.id} (${store.name})`;
+  const msg=`${D.waOrderMsg} #${String(order.id||'').slice(0,8)} (${store.name})`;
   return safeUrl('https://wa.me/'+digits+'?text='+encodeURIComponent(msg));
 }
 

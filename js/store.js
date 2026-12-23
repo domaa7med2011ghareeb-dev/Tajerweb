@@ -481,17 +481,21 @@ function placeOrderErrMsg(err){
 
 function storeWaUrl(store,order){
   const L=T[state.lang];
-  const digits=String((store&&(store.whatsapp||store.phone))||'').replace(/\D/g,'');
+  const digits=normalizeWaPhone((store&&(store.whatsapp||store.phone))||'');
   if(digits.length<8) return '';
-  const itemsText=(order.items||[]).map(it=>`- ${it.name} x${it.qty} (${fmt(Number(it.sell_price)*Number(it.qty))})`).join('\n');
+  const shortId=order&&order.orderId?String(order.orderId).slice(0,8):'';
+  const itemsText=(order.items||[]).map(it=>`- ${it.name} × ${Number(it.qty)} — ${fmt(Number(it.sell_price)*Number(it.qty))}`).join('\n');
   const lines=[
-    `${L.waStoreGreeting} ${store.name}`,
-    order.orderId?`${L.orderNumLbl}: ${order.orderId}`:'',
+    `${L.waNewOrderFrom||L.waStoreGreeting}: ${store.name}`,
+    shortId?`${L.orderNumLbl}: ${shortId}`:'',
     `${L.custName}: ${order.customer_name}`,
+    order.customer_phone?`${L.custPhone}: ${order.customer_phone}`:'',
     `${L.waAddress}: ${order.address}`,
+    '',
     `${L.waOrderItems}:\n${itemsText}`,
+    '',
     `${L.cartTotal}: ${fmt(order.total)}`
-  ].filter(Boolean).join('\n');
+  ].filter(v=>v!==undefined&&v!==null&&!(v===''&&!shortId)).join('\n').replace(/\n{3,}/g,'\n\n');
   return safeUrl('https://wa.me/'+digits+'?text='+encodeURIComponent(lines));
 }
 
@@ -533,6 +537,7 @@ async function handlePlaceStoreOrder(f){
       orderId:data||'',
       store,
       customer_name:name,
+      customer_phone:phone,
       address,
       items:snapshot,
       total:cartTotal(snapshot)

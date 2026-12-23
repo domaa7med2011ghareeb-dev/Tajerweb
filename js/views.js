@@ -686,6 +686,7 @@ function vStore(slug){const L=T[state.lang];
       <h1>${L.storeOrderThanks}</h1>
       <p class="muted">${esc(s.name)}</p>
       ${order.orderId?`<p class="note">${L.orderNumLbl}: <code dir="ltr">${esc(order.orderId)}</code></p>`:''}
+      <p class="banner" role="status" style="margin:4px 0">${esc(L.orderWaImportant||'')}</p>
       <ul class="list">${order.items.map(it=>`<li><span>${esc(it.name)} × ${Number(it.qty)}</span><strong>${fmt(Number(it.sell_price)*Number(it.qty))}</strong></li>`).join('')}</ul>
       <p class="price store-order-total">${L.cartTotal}: ${fmt(order.total)}</p>
       <div class="row store-order-actions">
@@ -696,7 +697,7 @@ function vStore(slug){const L=T[state.lang];
   }
   const prods=Array.isArray(sv.products)?sv.products:[];
   const typeTxt=(L.storeTypes&&L.storeTypes[s.store_type])?L.storeTypes[s.store_type]:(s.field||'');
-  const waClean=String(s.whatsapp||s.phone||'').replace(/\D/g,'');
+  const waClean=typeof normalizeWaPhone==='function'?normalizeWaPhone(s.whatsapp||s.phone||''):String(s.whatsapp||s.phone||'').replace(/\D/g,'');
   const waDirect=waClean.length>=8?safeUrl('https://wa.me/'+waClean):'#';
   const logoSrc=s.logo_url&&typeof safeImgPreview==='function'?safeImgPreview(s.logo_url):(s.logo_url&&safeUrl(s.logo_url)!=='#'?safeUrl(s.logo_url):'');
   const logoHtml=logoSrc

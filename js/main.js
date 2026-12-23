@@ -380,6 +380,23 @@ document.addEventListener('click',e=>{
   else if(a==='cartDel') cartDel(el.dataset.id);
   else if(a==='newStoreOrder'){state.storeOrderLast=null;render()}
   else if(a==='dashTab') setDashTab(el.dataset.tab);
+  else if(a==='goToPlans'){
+    if(!state.dash) state.dash=createEmptyDash();
+    state.dash.tab='plans';
+    if((location.hash.slice(1)||'home')!=='dashboard'){
+      location.hash='dashboard';
+    }else if(typeof setDashTab==='function'){
+      setDashTab('plans');
+    }
+    setTimeout(()=>{
+      const target=document.querySelector('.plans-grid')||document.querySelector('.plan-featured');
+      if(!target) return;
+      const hdr=document.querySelector('.top');
+      const hdrH=hdr?hdr.getBoundingClientRect().height:76;
+      const y=target.getBoundingClientRect().top+window.scrollY-hdrH-12;
+      window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+    },80);
+  }
   else if(a==='openNewStore'){
     closeAcctMenu(false);
     state.dash.newStoreOpen=true;

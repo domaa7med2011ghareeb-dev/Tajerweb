@@ -579,7 +579,7 @@ function renderAiStudioTab(store){
     </div>
     <div class="row">
       ${state.session
-        ?`<button type="button" class="btn sm" data-act="dashTab" data-tab="plans">${esc(A.upgradeCta)}</button>`
+        ?`<button type="button" class="btn sm" data-act="goToPlans">${esc(A.upgradeCta)}</button>`
         :`<a class="btn sm" href="#register">${esc(L.register)}</a><a class="btn ghost sm" href="#home">${esc(L.home)}</a>`}
     </div>
   </div>`:'';

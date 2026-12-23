@@ -55,14 +55,19 @@
   }
 
   function prefetchRawAudio(){
-    const files={
-      voice:'assets/intro/voice.mp3',crack1:'assets/intro/crack-1.mp3',crack2:'assets/intro/crack-2.mp3',
-      fall1:'assets/intro/fall-1.mp3',fall2:'assets/intro/fall-2.mp3',fall3:'assets/intro/fall-3.mp3'
-    };
-    Object.keys(files).forEach(k=>{
+    const fetchOne=(k,url)=>{
       if(rawAudio[k]) return;
-      fetch(files[k]).then(r=>r.ok?r.arrayBuffer():null).then(ab=>{if(ab) rawAudio[k]=ab;}).catch(()=>{});
-    });
+      fetch(url).then(r=>r.ok?r.arrayBuffer():null).then(ab=>{if(ab) rawAudio[k]=ab;}).catch(()=>{});
+    };
+    fetchOne('voice','assets/intro/voice.mp3');
+    setTimeout(()=>{
+      if(!active) return;
+      fetchOne('crack1','assets/intro/crack-1.mp3');
+      fetchOne('crack2','assets/intro/crack-2.mp3');
+      fetchOne('fall1','assets/intro/fall-1.mp3');
+      fetchOne('fall2','assets/intro/fall-2.mp3');
+      fetchOne('fall3','assets/intro/fall-3.mp3');
+    },900);
   }
 
   function preloadBuffers(ctx){
@@ -619,6 +624,11 @@
       const subBtn=e.target.closest&&e.target.closest('[data-intro-sub]');
       if(subBtn){
         selectedPlan=subBtn.getAttribute('data-intro-sub')||'plus';
+        if(selectedPlan==='merchant'){
+          try{localStorage.removeItem('tw_intro_pending_plan')}catch(_){}
+          triggerSmokeExit(false);
+          return;
+        }
         const loggedIn=!!(typeof state!=='undefined'&&state.session&&typeof isAnonymousSession==='function'&&!isAnonymousSession(state.session));
         if(loggedIn){
           const L2=(typeof T!=='undefined'&&state&&T[state.lang])?T[state.lang]:{};
