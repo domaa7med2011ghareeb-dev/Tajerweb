@@ -12,6 +12,7 @@ function createEmptyAiState(){
     livePhase:0,livePhaseText:'',
     activeFile:'index.html',viewMode:'preview',previewDevice:'desktop',
     audit:null,draftPrompt:'',loadedForStore:'',previewError:'',
+    pendingPlan:null,buildProgress:null,historyStack:[],
     standalonePreview:null,standaloneLoading:false,standaloneError:''
   };
 }
@@ -64,22 +65,35 @@ function buildAiPreviewPayload(files){
   const rawData=byPath.get('store-data.js')||'';
   const rawApp=byPath.get('app.js')||'';
 
-  const bodyMatch=rawHtml.match(/<body([^>]*)>([\s\S]*?)<\/body>/i);
-  const bodyAttrs=bodyMatch?bodyMatch[1]:'';
-  const classMatch=bodyAttrs.match(/class=["']([^"']*)["']/i);
-  const bodyClass=classMatch?classMatch[1]:'';
-  const rawBody=bodyMatch?bodyMatch[2]:'<div id="storeApp"></div>';
-  const cleanBody=rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
-  const htmlMatch=rawHtml.match(/<html([^>]*)>/i);
-  const htmlAttrs=htmlMatch?htmlMatch[1]:'';
-  const langMatch=htmlAttrs.match(/lang=["']([^"']*)["']/i);
-  const dirMatch=htmlAttrs.match(/dir=["']([^"']*)["']/i);
+  const parseHtml=(html)=>{
+    const bodyMatch=html.match(/<body([^>]*)>([\s\S]*?)<\/body>/i);
+    const bodyAttrs=bodyMatch?bodyMatch[1]:'';
+    const classMatch=bodyAttrs.match(/class=["']([^"']*)["']/i);
+    const rawBody=bodyMatch?bodyMatch[2]:'<div id="storeApp"></div>';
+    const cleanBody=rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+    const htmlMatch=html.match(/<html([^>]*)>/i);
+    const htmlAttrs=htmlMatch?htmlMatch[1]:'';
+    const langMatch=htmlAttrs.match(/lang=["']([^"']*)["']/i);
+    const dirMatch=htmlAttrs.match(/dir=["']([^"']*)["']/i);
+    return {
+      lang:langMatch?langMatch[1]:(state.lang||'ar'),
+      dir:dirMatch?dirMatch[1]:(DIR[state.lang]||'rtl'),
+      bodyClass:classMatch?classMatch[1]:'',
+      bodyHtml:cleanBody
+    };
+  };
+  const pages={};
+  for(const f of (files||[])){
+    if(f.path&&f.path.endsWith('.html')) pages[f.path]=parseHtml(String(f.content||''));
+  }
+  const mainPage=pages['index.html']||parseHtml(rawHtml);
 
   return {
-    lang:langMatch?langMatch[1]:(state.lang||'ar'),
-    dir:dirMatch?dirMatch[1]:(DIR[state.lang]||'rtl'),
-    bodyClass,
-    bodyHtml:cleanBody,
+    lang:mainPage.lang,
+    dir:mainPage.dir,
+    bodyClass:mainPage.bodyClass,
+    bodyHtml:mainPage.bodyHtml,
+    pages,
     css:rawCss,
     js:[rawData,rawApp].filter(Boolean).join(';\n')
   };
@@ -324,6 +338,32 @@ async function handleAiPromptSubmit(f){
     const baseFiles=getAiSafeFiles(store).filter(x=>x.path!=='README.txt');
     let resData=null,errCode='',errDetail='';
 
+    const wantPlanFirst=!state.ai.projectId||/من الصفر|من جديد|from scratch|متجر جديد/i.test(prompt);
+    if(wantPlanFirst&&window.TW_CONFIG&&window.TW_CONFIG.SUPABASE_URL&&state.session&&state.session.access_token){
+      const pr=await withTimeout(fetch(window.TW_CONFIG.SUPABASE_URL+'/functions/v1/ai-builder',{
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'apikey':window.TW_CONFIG.SUPABASE_KEY,
+          'Authorization':'Bearer '+state.session.access_token
+        },
+        body:JSON.stringify({action:'plan',prompt,lang:state.lang,store_id:store?store.id:null})
+      }),25000,'ai timeout');
+      const pj=await pr.json().catch(()=>({}));
+      if(pr.ok&&pj&&pj.status==='planned'&&Array.isArray(pj.files_plan)){
+        state.ai.pendingPlan=Object.assign({prompt},pj);
+        state.ai.messages=[...state.ai.messages,{role:'user',content:prompt,files_changed:[]},{role:'assistant',content:String(pj.reply||''),files_changed:[]}].slice(-40);
+        state.ai.draftPrompt='';
+        return;
+      }
+      if(pr.ok&&pj&&pj.status==='clarify'){
+        state.ai.messages=[...state.ai.messages,{role:'user',content:prompt,files_changed:[]},{role:'assistant',content:String(pj.reply||''),files_changed:[]}].slice(-40);
+        state.ai.notice=L.clarifyNotice||L.repliedOk;
+        state.ai.draftPrompt='';
+        return;
+      }
+    }
+
     if(window.TW_CONFIG&&window.TW_CONFIG.SUPABASE_URL&&state.session&&state.session.access_token){
       const r=await withTimeout(fetch(window.TW_CONFIG.SUPABASE_URL+'/functions/v1/ai-builder',{
         method:'POST',
@@ -377,6 +417,9 @@ async function handleAiPromptSubmit(f){
     if(resData&&(resData.reply||(Array.isArray(resData.files)&&resData.files.length))){
       if(resData.project_id) state.ai.projectId=resData.project_id;
       if(Array.isArray(resData.files)&&resData.files.length){
+        if(Array.isArray(state.ai.files)&&state.ai.files.length){
+          state.ai.historyStack=[...(state.ai.historyStack||[]), state.ai.files.map(x=>({...x}))].slice(-5);
+        }
         state.ai.files=resData.files;
         state.ai.audit=resData.audit||runAiSecurityAudit(resData.files);
         state.ai.standalonePreview=state.ai.projectId
@@ -462,6 +505,102 @@ async function handleAiResetProject(btn){
     state.ai.error=T[state.lang].ai.errGeneric;
   }finally{
     if(typeof setBtnLoading==='function') setBtnLoading(btn,false,T[state.lang].ai.resetProjectBtn);
+    render();
+  }
+}
+
+function handleAiRollback(){
+  if(!state.ai||!Array.isArray(state.ai.historyStack)||!state.ai.historyStack.length) return;
+  const prev=state.ai.historyStack.pop();
+  if(Array.isArray(prev)&&prev.length){
+    state.ai.files=prev;
+    state.ai.audit=runAiSecurityAudit(prev);
+    state.ai.notice=T[state.lang].ai.rollbackDoneMsg||'تم استرجاع النسخة السابقة.';
+    syncMountedAiPreview(prev);
+    render();
+  }
+}
+
+async function runMultiStepAiBuild(isResume){
+  if(!state.ai||!state.ai.pendingPlan) return;
+  const L=T[state.lang].ai;
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  const plan=state.ai.pendingPlan;
+  const filesPlan=Array.isArray(plan.files_plan)?plan.files_plan:[];
+  if(!filesPlan.length||!window.TW_CONFIG||!state.session||!state.session.access_token) return;
+
+  const callEdge=async (body)=>withTimeout(fetch(window.TW_CONFIG.SUPABASE_URL+'/functions/v1/ai-builder',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'apikey':window.TW_CONFIG.SUPABASE_KEY,
+      'Authorization':'Bearer '+state.session.access_token
+    },
+    body:JSON.stringify(body)
+  }),65000,'ai timeout').then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;});
+
+  state.ai.busy=true;
+  state.ai.error='';
+  state.ai.notice='';
+  let startIdx=0;
+  let builtFiles=isResume&&state.ai.buildProgress&&Array.isArray(state.ai.buildProgress.completedFiles)?state.ai.buildProgress.completedFiles.slice():[];
+  let projectId=isResume&&state.ai.buildProgress&&state.ai.buildProgress.projectId?state.ai.buildProgress.projectId:(state.ai.projectId||'');
+
+  try{
+    if(!isResume){
+      if(Array.isArray(state.ai.files)&&state.ai.files.length){
+        state.ai.historyStack=[...(state.ai.historyStack||[]),state.ai.files.map(x=>({...x}))].slice(-5);
+      }
+      const stRes=await callEdge({action:'build_start',prompt:plan.prompt,lang:state.lang,store_id:store?store.id:null,rebuild:true});
+      projectId=stRes.project_id;
+      if(stRes.quota) state.ai.quota=stRes.quota;
+      state.ai.projectId=projectId;
+    }else if(state.ai.buildProgress&&typeof state.ai.buildProgress.failedAt==='number'){
+      startIdx=state.ai.buildProgress.failedAt;
+    }
+
+    for(let i=startIdx;i<filesPlan.length;i++){
+      const fp=filesPlan[i];
+      state.ai.buildProgress={current:i+1,total:filesPlan.length,currentFile:fp.path,projectId,completedFiles:builtFiles};
+      render();
+      try{
+        const fRes=await callEdge({
+          action:'build_file',
+          project_id:projectId,
+          target_path:fp.path,
+          prompt:plan.prompt,
+          lang:state.lang,
+          store_id:store?store.id:null,
+          design:plan.design,
+          files_plan:filesPlan,
+          files:builtFiles
+        });
+        if(fRes&&fRes.file) builtFiles.push(fRes.file);
+      }catch(fileErr){
+        state.ai.buildProgress={current:i,total:filesPlan.length,currentFile:fp.path,projectId,failedAt:i,completedFiles:builtFiles};
+        state.ai.error=L.errGeneric;
+        state.ai.busy=false;
+        render();
+        return;
+      }
+    }
+
+    const finRes=await callEdge({action:'build_finalize',project_id:projectId,prompt:plan.prompt,lang:state.lang});
+    if(finRes&&Array.isArray(finRes.files)&&finRes.files.length){
+      state.ai.files=finRes.files;
+      state.ai.audit=finRes.audit||runAiSecurityAudit(finRes.files);
+      state.ai.standalonePreview={id:projectId,title:(store&&store.name)||'AI Store',files:finRes.files};
+      state.ai.messages=[...(state.ai.messages||[]),{role:'assistant',content:String(finRes.reply||L.updatedOk),files_changed:finRes.files.map(f=>f.path)}].slice(-40);
+      state.ai.notice=finRes.verification&&!finRes.verification.ok?finRes.reply:L.updatedOk;
+      syncMountedAiPreview(finRes.files);
+    }
+    state.ai.pendingPlan=null;
+    state.ai.buildProgress=null;
+  }catch(e){
+    if(projectId&&!isResume){try{await callEdge({action:'build_refund'})}catch(_){}}
+    state.ai.error=String(e&&e.message||'').includes('quota_exhausted')?L.quotaExhausted:L.errGeneric;
+  }finally{
+    state.ai.busy=false;
     render();
   }
 }
@@ -596,6 +735,20 @@ function renderAiStudioTab(store){
   const doneBoxHtml=(!state.ai.busy&&Array.isArray(state.ai.planSteps)&&state.ai.planSteps.length)
     ?`<div class="ai-agent-box stack"><strong>${esc(A.agentDoneTitle)}</strong><ul class="ai-steps-list">${state.ai.planSteps.map(s=>`<li class="ai-step-done">✓ ${esc(s)}</li>`).join('')}</ul></div>`
     :'';
+  const planBoxHtml=(state.ai.pendingPlan&&Array.isArray(state.ai.pendingPlan.files_plan))
+    ?`<div class="ai-agent-box stack">
+      <strong>${esc(A.planReadyTitle||'خطة البناء:')}</strong>
+      <ul class="ai-steps-list">${state.ai.pendingPlan.files_plan.map(fp=>`<li><code dir="ltr">${esc(fp.path)}</code> — ${esc(fp.desc)}</li>`).join('')}</ul>
+      <button type="button" class="btn sm" data-act="aiApprovePlan">${esc(A.approvePlanBtn||'ابدأ البناء الآن')}</button>
+    </div>`
+    :'';
+  const progBoxHtml=state.ai.buildProgress
+    ?`<div class="ai-agent-box stack">
+      <div class="dhead"><strong>${esc((A.buildProgressLbl||'').replace('{cur}',String(state.ai.buildProgress.current||0)).replace('{tot}',String(state.ai.buildProgress.total||1)).replace('{file}',String(state.ai.buildProgress.currentFile||'')))}</strong><span>${Math.round(((state.ai.buildProgress.current||0)/Math.max(1,state.ai.buildProgress.total||1))*100)}%</span></div>
+      <div class="ai-meter"><span class="ai-meter-fill" style="width:${Math.round(((state.ai.buildProgress.current||0)/Math.max(1,state.ai.buildProgress.total||1))*100)}%"></span></div>
+      ${state.ai.buildProgress.failedAt!==undefined?`<button type="button" class="btn sm" data-act="aiResumeBuild">${esc(A.resumeBuildBtn||'استكمال من آخر ملف')}</button>`:''}
+    </div>`
+    :'';
 
   const displayMsgs=state.ai.messages.length?state.ai.messages:(isShowcase?[
     {role:'user',content:A.recordedPrompt,files_changed:[]},
@@ -651,11 +804,14 @@ function renderAiStudioTab(store){
           <h3 style="margin:0">${esc(A.chatTitle)}</h3>
           <div class="row">
             <span class="badge-st">${esc(planId==='pro'?A.modeArchitect:A.modeBuilder)}</span>
+            ${unlocked&&Array.isArray(state.ai.historyStack)&&state.ai.historyStack.length?`<button type="button" class="btn ghost sm" data-act="aiRollback">${esc(A.rollbackBtn||'رجوع للنسخة السابقة')}</button>`:''}
             ${unlocked&&state.ai.messages.length?`<button type="button" class="btn ghost sm" data-act="aiResetProject">${esc(A.resetProjectBtn)}</button>`:''}
           </div>
         </div>
         <div class="ai-chips">${quickChips}</div>
         ${liveBoxHtml}
+        ${planBoxHtml}
+        ${progBoxHtml}
         ${doneBoxHtml}
         <div class="ai-msgs" aria-live="polite">${msgsHtml}</div>
         <form data-form="ai-prompt" class="stack" novalidate>

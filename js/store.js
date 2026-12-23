@@ -427,6 +427,38 @@ async function loadPublicStore(slug,force){
   }
 }
 
+function updateStoreCartDom(focusId,focusAct){
+  const box=document.getElementById('storeCartPanel');
+  if(!box||typeof renderStoreCartInnerHtml!=='function'){render();return;}
+  if(focusId&&(focusAct==='cartInc'||focusAct==='cartDec')&&state.cart.length){
+    const item=state.cart.find(x=>String(x.id)===String(focusId));
+    const selId=CSS&&CSS.escape?CSS.escape(String(focusId)):String(focusId);
+    const incBtn=box.querySelector(`[data-act="cartInc"][data-id="${selId}"]`);
+    if(item&&incBtn){
+      const ctrl=incBtn.closest('.qty-ctrl');
+      const li=incBtn.closest('li');
+      const strongEl=ctrl&&ctrl.querySelector('strong');
+      const lineSpan=li&&li.querySelector('span');
+      const priceEl=box.querySelector('.price');
+      if(strongEl) strongEl.textContent=String(Number(item.qty));
+      if(lineSpan) lineSpan.textContent=`${item.name} — ${fmt(Number(item.sell_price)*Number(item.qty))}`;
+      if(priceEl) priceEl.textContent=`${T[state.lang].cartTotal}: ${fmt(cartTotal(state.cart))}`;
+      incBtn.disabled=item.qty>=item.stock;
+      return;
+    }
+  }
+  const prevH=box.offsetHeight;
+  if(prevH>0) box.style.minHeight=prevH+'px';
+  box.innerHTML=renderStoreCartInnerHtml();
+  box.style.minHeight='';
+  const orderBtn=document.querySelector('form[data-form="place-store-order"] button[type="submit"]');
+  if(orderBtn) orderBtn.disabled=!state.cart.length;
+  if(focusId&&focusAct){
+    const btn=box.querySelector(`[data-act="${focusAct}"][data-id="${CSS&&CSS.escape?CSS.escape(String(focusId)):String(focusId)}"]`);
+    if(btn&&typeof btn.focus==='function'){try{btn.focus({preventScroll:true})}catch(_){btn.focus()}}
+  }
+}
+
 function cartAdd(prodId){
   const sv=state.storeView;
   if(!sv||!sv.store||!Array.isArray(sv.products)) return;
@@ -441,7 +473,7 @@ function cartAdd(prodId){
     state.cart.push({id:p.id,store_id:sv.store.id,name:p.name,sell_price:Number(p.sell_price),stock:max,qty:1});
   }
   state.storeOrderLast=null;
-  render();
+  updateStoreCartDom(prodId,'cartAdd');
 }
 
 function cartInc(prodId){
@@ -450,7 +482,7 @@ function cartInc(prodId){
   const sv=state.storeView;
   const prod=sv&&Array.isArray(sv.products)?sv.products.find(x=>String(x.id)===String(prodId)):null;
   const max=prod?Number(prod.stock):Number(it.stock);
-  if(it.qty<max){it.qty++;render()}
+  if(it.qty<max){it.qty++;updateStoreCartDom(prodId,'cartInc')}
 }
 
 function cartDec(prodId){
@@ -458,12 +490,12 @@ function cartDec(prodId){
   if(idx<0) return;
   if(state.cart[idx].qty>1) state.cart[idx].qty--;
   else state.cart.splice(idx,1);
-  render();
+  updateStoreCartDom(prodId,'cartDec');
 }
 
 function cartDel(prodId){
   state.cart=state.cart.filter(x=>String(x.id)!==String(prodId));
-  render();
+  updateStoreCartDom();
 }
 
 function cartTotal(items){

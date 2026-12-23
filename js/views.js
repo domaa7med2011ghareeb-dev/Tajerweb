@@ -664,6 +664,20 @@ function tplEmblemSvg(tplId){
   return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 }
 
+function renderStoreCartInnerHtml(){
+  const L=T[state.lang];
+  const cartHtml=state.cart.length?`<ul class="list">${state.cart.map(it=>`<li>
+    <span>${esc(it.name)} — ${fmt(Number(it.sell_price)*Number(it.qty))}</span>
+    <div class="qty-ctrl">
+      <button type="button" class="btn ghost sm" data-act="cartDec" data-id="${esc(it.id)}" aria-label="${esc(L.qtyLbl)} -">-</button>
+      <strong>${Number(it.qty)}</strong>
+      <button type="button" class="btn ghost sm" data-act="cartInc" data-id="${esc(it.id)}" ${it.qty>=it.stock?'disabled':''} aria-label="${esc(L.qtyLbl)} +">+</button>
+      <button type="button" class="btn ghost sm" data-act="cartDel" data-id="${esc(it.id)}" aria-label="${esc(L.remove)}">×</button>
+    </div>
+  </li>`).join('')}</ul><p class="price">${L.cartTotal}: ${fmt(cartTotal(state.cart))}</p>`:`<p class="muted">${L.cartEmpty}</p>`;
+  return `<h2>${L.cartTitle}</h2>${cartHtml}`;
+}
+
 function vStore(slug){const L=T[state.lang];
   const D=L.dash||{};
   const sv=state.storeView;
@@ -771,9 +785,8 @@ function vStore(slug){const L=T[state.lang];
     </div>
     ${prodHtml}
     <div class="two">
-      <div class="panel">
-        <h2>${L.cartTitle}</h2>
-        ${cartHtml}
+      <div class="panel" id="storeCartPanel">
+        ${renderStoreCartInnerHtml()}
       </div>
       <form data-form="place-store-order" class="panel stack" novalidate>
         <h2>${L.checkoutTitle}</h2>

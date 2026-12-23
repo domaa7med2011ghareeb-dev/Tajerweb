@@ -250,7 +250,7 @@ async function initAuth(){
     await syncAuthState(data?data.session:null,'INITIAL_SESSION');
     if(!authSub){
       const res=sb.auth.onAuthStateChange((event,session)=>{
-        if(event==='INITIAL_SESSION') return;
+        if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED') return;
         // تأجيل استعلام profiles خارج قفل الجلسة الداخلي في Supabase
         setTimeout(()=>{syncAuthState(session,event)},0);
       });

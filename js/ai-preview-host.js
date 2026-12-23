@@ -2,6 +2,7 @@
   let blobUrl='';
   let scriptEl=null;
   let currentVersion=0;
+  let lastPayload=null;
 
   function reportPreviewError(msg){
     const text=String(msg||'Preview runtime error').slice(0,220);
@@ -22,6 +23,26 @@
     return origDocAdd(type, listener, opts);
   };
 
+  // دعم التنقل بين صفحات HTML المتعددة داخل المعاينة المعزولة
+  document.addEventListener('click', function(e){
+    const a=e.target&&e.target.closest&&e.target.closest('a[href]');
+    if(!a||!lastPayload||!lastPayload.pages) return;
+    const rawHref=String(a.getAttribute('href')||'').trim();
+    if(!rawHref||rawHref.startsWith('#')||/^https?:/i.test(rawHref)) return;
+    const clean=rawHref.replace(/^\.\//,'').split('#')[0].split('?')[0];
+    if(lastPayload.pages[clean]){
+      e.preventDefault();
+      const pageObj=lastPayload.pages[clean];
+      applyPreview(Object.assign({}, lastPayload, {
+        lang: pageObj.lang||lastPayload.lang,
+        dir: pageObj.dir||lastPayload.dir,
+        bodyClass: pageObj.bodyClass||'',
+        bodyHtml: pageObj.bodyHtml||'<div id="storeApp"></div>'
+      }), currentVersion);
+      window.scrollTo(0, 0);
+    }
+  }, true);
+
   window.addEventListener('error', function(ev){
     const msg=(ev&&ev.error&&ev.error.message)||(ev&&ev.message)||'JavaScript error';
     reportPreviewError(msg);
@@ -33,6 +54,7 @@
 
   function applyPreview(payload, version){
     if(!payload||typeof payload!=='object') return;
+    lastPayload=payload;
     currentVersion=Number(version)||0;
     try{
       const htmlEl=document.documentElement;

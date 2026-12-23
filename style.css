@@ -192,10 +192,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
 .ph{direction:ltr;unicode-bidi:isolate;display:inline-block}
 
-/* entrance animations (only when JS runs) */
-main.wrap{animation:pageIn .28s var(--ease) both}
-@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.rv{opacity:1;transform:translate3d(0,12px,0);transition:transform .42s var(--ease)}
+/* entrance animations disabled on rerender to prevent jumping */
+.rv{opacity:1;transform:none}
 .rv.in{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){
   .card.rv.in:hover,.steps li.rv.in:hover{transform:translateY(-4px)}
@@ -499,14 +497,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 
 /* ---- واجهة العلامة المقسومة (تاجر [الشعار] ويب) + الفولدرات + المقاطع التفاعلية ---- */
 .hero-split{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3.6vw,44px);padding:8px 0 0;flex-wrap:nowrap;overflow:hidden;width:100%}
-.split-word{font-family:var(--font-head);font-size:calc(clamp(38px,6.8vw,84px) * var(--fz));font-weight:700;line-height:1.08;color:var(--fg);letter-spacing:-.01em;animation:splitIn .45s var(--ease) both}
+.split-word{font-family:var(--font-head);font-size:calc(clamp(38px,6.8vw,84px) * var(--fz));font-weight:700;line-height:1.08;color:var(--fg);letter-spacing:-.01em}
 .split-start{--sx:18px}
-.split-end{--sx:-18px;color:color-mix(in srgb,var(--fg) 80%,var(--accent));animation-delay:.04s}
+.split-end{--sx:-18px;color:color-mix(in srgb,var(--fg) 80%,var(--accent))}
 :root[dir="ltr"] .split-start{--sx:-18px}
 :root[dir="ltr"] .split-end{--sx:18px}
-@keyframes splitIn{from{opacity:.25;transform:translate3d(var(--sx,0),8px,0) scale(.97)}to{opacity:1;transform:none}}
-.crest-wrap{position:relative;flex:none;width:clamp(92px,14vw,146px);height:clamp(92px,14vw,146px);border-radius:50%;padding:5px;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 35%,var(--line)));box-shadow:0 20px 44px rgba(0,0,0,.16);animation:crestPop .45s var(--ease) both}
-@keyframes crestPop{from{opacity:.35;transform:scale(.88)}to{opacity:1;transform:none}}
+.crest-wrap{position:relative;flex:none;width:clamp(92px,14vw,146px);height:clamp(92px,14vw,146px);border-radius:50%;padding:5px;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 35%,var(--line)));box-shadow:0 20px 44px rgba(0,0,0,.16)}
 .brand-crest{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#F5F1EA}
 
 /* الفولدرات الأربعة أسفل الهيرو */
@@ -545,7 +541,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .inline-chip img{width:100%;height:100%;border-radius:11px;object-fit:cover}
 .inline-chip svg{width:62%;height:62%;color:var(--accent-fg)}
 .chip-store,.chip-spark,.chip-sys{background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 68%,var(--footer-bg)))}
-.band-manifesto.in .inline-chip{animation:chipFloat 4.5s ease-in-out infinite}
+.band-manifesto.in .inline-chip{animation:none}
 @keyframes chipFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(4deg)}}
 
 .pillars-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}

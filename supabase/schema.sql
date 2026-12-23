@@ -375,7 +375,7 @@ begin
   if p_items is null
      or jsonb_typeof(p_items) <> 'array'
      or jsonb_array_length(p_items) = 0
-     or jsonb_array_length(p_items) > 50 then
+     or jsonb_array_length(p_items) > 200 then
     raise exception 'السلة فارغة أو كبيرة جدًا';
   end if;
 
@@ -430,7 +430,7 @@ begin
         raise exception 'بيانات السلة غير صحيحة';
       end if;
 
-      if r.has_null_qty or r.min_qty < 1 or r.qty is null or r.qty < 1 or r.qty > 100 then
+      if r.has_null_qty or r.min_qty < 1 or r.qty is null or r.qty < 1 then
         raise exception 'كمية غير صحيحة';
       end if;
 

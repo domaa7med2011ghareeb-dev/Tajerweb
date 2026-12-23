@@ -10,7 +10,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 type VirtualFile = { path: string; content: string };
 
-const ALLOWED_FILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(html|css|js|json|txt|svg|md)$/;
+const ALLOWED_FILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(html|css|js|json|txt|svg|md|sql)$/;
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://tajerweb.vercel.app')
   .split(',')
   .map(s => s.trim())
@@ -73,7 +73,7 @@ function sanitizeOutputHtml(html: string): string {
 function sanitizeFiles(input: unknown): VirtualFile[] {
   if (!Array.isArray(input)) return [];
   const out: VirtualFile[] = [];
-  for (const item of input.slice(0, 12)) {
+  for (const item of input.slice(0, 16)) {
     const p = String((item as Record<string, unknown>)?.path || '').trim().replace(/^\/+/, '');
     let c = String((item as Record<string, unknown>)?.content || '');
     if (!p || p.length > 80 || p.includes('..') || !ALLOWED_FILE_RE.test(p)) continue;
@@ -202,6 +202,113 @@ function runQualityCheck(files: VirtualFile[], palette: { bg: string; fg: string
   if (html.length < 220 || css.length < 150) issues.push('too_sparse');
 
   return { ok: issues.length === 0, issues };
+}
+
+function checkJsSyntaxBasic(code: string): string | null {
+  try {
+    // التحقق من توازن الأقواس وعلامات التنصيص ورفض eval/Function
+    if (/\b(?:eval|new\s+Function)\s*\(/.test(code)) return 'unsafe_eval_or_function';
+    const stack: string[] = [];
+    let inStr: string | null = null;
+    let escNext = false;
+    let inLineComment = false;
+    let inBlockComment = false;
+    for (let i = 0; i < code.length; i++) {
+      const ch = code[i];
+      const nx = code[i + 1] || '';
+      if (inLineComment) { if (ch === '\n') inLineComment = false; continue; }
+      if (inBlockComment) { if (ch === '*' && nx === '/') { inBlockComment = false; i++; } continue; }
+      if (inStr) {
+        if (escNext) { escNext = false; continue; }
+        if (ch === '\\') { escNext = true; continue; }
+        if (ch === inStr) inStr = null;
+        continue;
+      }
+      if (ch === '/' && nx === '/') { inLineComment = true; i++; continue; }
+      if (ch === '/' && nx === '*') { inBlockComment = true; i++; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') stack.push(ch);
+      else if (ch === ')' || ch === ']' || ch === '}') {
+        const top = stack.pop();
+        if ((ch === ')' && top !== '(') || (ch === ']' && top !== '[') || (ch === '}' && top !== '{')) {
+          return `unmatched_${ch}`;
+        }
+      }
+    }
+    if (inStr) return 'unclosed_string';
+    if (stack.length > 0) return 'unclosed_bracket';
+    return null;
+  } catch {
+    return 'syntax_scan_error';
+  }
+}
+
+function verifyGeneratedProject(files: VirtualFile[]) {
+  const issues: Array<{ file: string; reason: string }> = [];
+  const fileSet = new Set(files.map(f => f.path));
+
+  for (const f of files) {
+    if (/(?:AIza[0-9A-Za-z\-_]{30,}|sk-[A-Za-z0-9\-_]{20,}|service_role|AQ\.[A-Za-z0-9_-]{20,})/.test(f.content)) {
+      issues.push({ file: f.path, reason: 'secret_key_exposed' });
+    }
+    if (f.path.endsWith('.js')) {
+      const syn = checkJsSyntaxBasic(f.content);
+      if (syn) issues.push({ file: f.path, reason: `js_syntax:${syn}` });
+    }
+    if (f.path.endsWith('.html')) {
+      const hrefs = [...f.content.matchAll(/href=["']([^"'#?]+\.html)["']/gi)].map(m => m[1].replace(/^\.\//, ''));
+      for (const h of hrefs) {
+        if (!/^https?:/i.test(h) && !fileSet.has(h)) {
+          issues.push({ file: f.path, reason: `broken_link:${h}` });
+        }
+      }
+    }
+    if (f.path.endsWith('.json')) {
+      try { JSON.parse(f.content); } catch { issues.push({ file: f.path, reason: 'invalid_json' }); }
+    }
+  }
+
+  const sqlFile = files.find(f => f.path === 'supabase/schema.sql');
+  if (sqlFile) {
+    const tables = [...sqlFile.content.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z0-9_.]+)/gi)].map(m => m[1].toLowerCase());
+    const sqlLower = sqlFile.content.toLowerCase();
+    for (const tbl of tables) {
+      const shortTbl = tbl.replace(/^public\./, '');
+      const hasRls = new RegExp(`alter\\s+table\\s+(?:public\\.)?${shortTbl}\\s+enable\\s+row\\s+level\\s+security`, 'i').test(sqlLower);
+      const hasPol = new RegExp(`create\\s+policy\\s+[^;]+\\s+on\\s+(?:public\\.)?${shortTbl}\\b`, 'i').test(sqlLower);
+      if (!hasRls || !hasPol) {
+        issues.push({ file: 'supabase/schema.sql', reason: `missing_rls_or_policy:${shortTbl}` });
+      }
+    }
+  }
+
+  const vercelFile = files.find(f => f.path === 'vercel.json');
+  if (!vercelFile || !/Content-Security-Policy/i.test(vercelFile.content) || !/script-src\s+'self'/i.test(vercelFile.content) || /script-src[^;]*'unsafe-inline'/i.test(vercelFile.content)) {
+    issues.push({ file: 'vercel.json', reason: 'missing_strict_csp' });
+  }
+
+  return { ok: issues.length === 0, issues };
+}
+
+function defaultFilesPlan(needsDb: boolean): Array<{ path: string; desc: string }> {
+  const list = [
+    { path: 'index.html', desc: 'الصفحة الرئيسية والهيرو وربط باقي الصفحات' },
+    { path: 'catalog.html', desc: 'صفحة الكتالوج/المنتجات أو الخدمات كاملة مع البحث والفلترة' },
+    { path: 'about.html', desc: 'صفحة عن النشاط والتواصل وساعات العمل' },
+    { path: 'style.css', desc: 'تنسيق الهوية والألوان المتجاوب لجميع الشاشات' },
+    { path: 'store-data.js', desc: 'بيانات المنتجات/الخدمات والأقسام المخصصة' },
+    { path: 'app.js', desc: 'منطق السلة والبحث والفلترة والطلب عبر واتساب بأمان' },
+    { path: 'manifest.json', desc: 'إعدادات تطبيق الويب التقدمي PWA' },
+    { path: 'vercel.json', desc: 'سياسة الأمان الصارمة CSP' },
+  ];
+  if (needsDb) {
+    list.push(
+      { path: 'supabase/schema.sql', desc: 'جداول قاعدة البيانات مع RLS صارم على كل جدول' },
+      { path: 'js/supabase-config.js', desc: 'إعدادات Supabase URL والمفتاح العام Anon فقط' },
+      { path: 'SETUP_AR.md', desc: 'دليل تشغيل قاعدة البيانات على Supabase خطوة بخطوة' }
+    );
+  }
+  return list;
 }
 
 function computeFileDiff(prevFiles: VirtualFile[], nextFiles: VirtualFile[]) {
@@ -512,16 +619,192 @@ Deno.serve(async (req: Request) => {
   }
 
   const prompt = String(payload.prompt || '').trim().slice(0, 2500);
+  const action = String(payload.action || '').trim();
   const lang = ['ar', 'en', 'de', 'fr'].includes(String(payload.lang || '')) ? String(payload.lang) : 'ar';
   const storeId = typeof payload.store_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.store_id) ? payload.store_id : null;
   const incomingFiles = sanitizeFiles(payload.files);
   const wantStream = payload.stream === true || (req.headers.get('Accept') || '').includes('text/event-stream');
 
-  if (prompt.length < 2) {
+  if (!['build_file', 'build_finalize', 'build_refund'].includes(action) && prompt.length < 2) {
     return jsonResp(req, 400, { error: 'prompt_too_short' });
   }
 
   const adminClient = createClient(supabaseUrl, serviceKey);
+
+  // ---- مسارات الوكيل متعددة الخطوات (AI Architect v3) ----
+  if (action === 'plan') {
+    let qStat = null;
+    try {
+      const rQ = await adminClient.rpc('ai_quota_status', { p_user_id: user.id });
+      qStat = rQ?.data || null;
+    } catch {}
+    const { data: prof } = await adminClient.from('profiles').select('plan').eq('id', user.id).maybeSingle();
+    const userPlan = String(prof?.plan || 'merchant').toLowerCase();
+    if (userPlan !== 'plus' && userPlan !== 'pro') {
+      return jsonResp(req, 403, { error: 'plan_locked' });
+    }
+    const intentCheck = classifyEgyptianIntent(prompt, false);
+    if (intentCheck.intent === 'clarify') {
+      return jsonResp(req, 200, {
+        ok: true,
+        status: 'clarify',
+        mode: 'chat',
+        reply: intentCheck.clarifyReply || 'تحب المتجر يكون في أي مجال (حلويات، عيادة، ملابس، ورشة، كورسات)، وإيه اسمه والألوان والأقسام اللي تفضلها؟',
+      });
+    }
+    const design = pickDesignDirection(prompt, { name: storeId || 'Store' }, []);
+    const needsDb = /قاعدة بيانات|داتابيز|supabase|تسجيل دخول|حجز|حسابات|database|db/i.test(prompt);
+    const filesPlan = defaultFilesPlan(needsDb);
+    const planSteps = [
+      `تحليل طلبك وتحديد الهوية (${design.layout} / ${design.palette.id})`,
+      `إنشاء ${filesPlan.length} ملفًا من الصفر (صفحات HTML متعددة + CSS + JS${needsDb ? ' + Supabase SQL/RLS' : ''})`,
+      'فحص أوتوماتيكي للأكواد والروابط والأمان قبل التسليم',
+    ];
+    return jsonResp(req, 200, {
+      ok: true,
+      status: 'planned',
+      mode: 'plan',
+      design,
+      needs_db: needsDb,
+      files_plan: filesPlan,
+      plan_steps: planSteps,
+      reply: `تمام! عملتلك خطة بناء متكاملة (${filesPlan.length} ملفات من الصفر) بتصميم ${design.layout} ولوحة ألوان ${design.palette.id}. اضغط «ابدأ البناء الآن» وهنفّذ الملفات واحد واحد.`,
+      quota: qStat || undefined,
+    });
+  }
+
+  if (action === 'build_start') {
+    const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
+    if (qErr) {
+      console.error('consume_ai_quota failed:', qErr.message);
+      return jsonResp(req, 500, { error: 'quota_error' });
+    }
+    if (!quota?.allowed) {
+      return jsonResp(req, quota?.reason === 'plan_locked' ? 403 : 429, {
+        error: quota?.reason || 'quota_exhausted',
+        quota,
+      });
+    }
+    const tier = quota.plan === 'pro' ? 'pro' : 'plus';
+    let projQuery = adminClient.from('ai_projects').select('id').eq('user_id', user.id);
+    projQuery = storeId ? projQuery.eq('store_id', storeId) : projQuery.is('store_id', null);
+    const { data: existingProj } = await projQuery.order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    let projectId: string | null = existingProj?.id || null;
+    if (!projectId) {
+      const { data: inserted, error: insErr } = await adminClient
+        .from('ai_projects')
+        .insert({ user_id: user.id, store_id: storeId, title: prompt.slice(0, 80) || 'AI Store', tier_mode: tier === 'pro' ? 'architect' : 'standard' })
+        .select('id')
+        .single();
+      if (insErr || !inserted?.id) {
+        try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+        return jsonResp(req, 500, { error: 'project_init_failed' });
+      }
+      projectId = inserted.id;
+    } else if (payload.rebuild === true) {
+      await adminClient.from('ai_files').delete().eq('project_id', projectId);
+    }
+    return jsonResp(req, 200, { ok: true, project_id: projectId, quota });
+  }
+
+  if (action === 'build_refund') {
+    try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+    return jsonResp(req, 200, { ok: true, refunded: true });
+  }
+
+  if (action === 'build_file') {
+    const projectId = typeof payload.project_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.project_id) ? payload.project_id : '';
+    const targetPath = String(payload.target_path || '').trim().replace(/^\/+/, '');
+    if (!projectId || !ALLOWED_FILE_RE.test(targetPath)) {
+      return jsonResp(req, 400, { error: 'invalid_target_file' });
+    }
+    const { data: proj } = await adminClient.from('ai_projects').select('id,tier_mode').eq('id', projectId).eq('user_id', user.id).maybeSingle();
+    if (!proj) return jsonResp(req, 403, { error: 'forbidden' });
+
+    const tier = proj.tier_mode === 'architect' ? 'pro' : 'plus';
+    const design = (payload.design && typeof payload.design === 'object' ? payload.design : pickDesignDirection(prompt, {}, [])) as ReturnType<typeof pickDesignDirection>;
+    const filePrompt = [
+      `Generate ONLY ONE file: "${targetPath}" for the following store request (build from scratch, unique layout):`,
+      prompt,
+      `Available planned pages/files: ${JSON.stringify(payload.files_plan || defaultFilesPlan(false))}`,
+      targetPath === 'supabase/schema.sql'
+        ? 'MUST include `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` and explicit `CREATE POLICY` on EVERY table.'
+        : '',
+      targetPath === 'js/supabase-config.js'
+        ? 'Include ONLY public SUPABASE_URL and SUPABASE_ANON_KEY placeholders (NEVER service_role or secret keys).'
+        : '',
+      targetPath === 'SETUP_AR.md'
+        ? 'Write clear step-by-step Arabic instructions on how to run supabase/schema.sql in Supabase SQL Editor and copy URL + Anon Key.'
+        : '',
+      `Return JSON ONLY: {"files":[{"path":"${targetPath}","content":"..."}]}`,
+    ].filter(Boolean).join('\n');
+
+    const sys = buildSystemPrompt(tier, lang, { name: storeId || 'Store' }, 'build', design);
+    try {
+      const llmRes = anthropicKey
+        ? await callClaude(anthropicKey, sys, [], filePrompt, incomingFiles, 45000)
+        : await callGemini(geminiKey, tier, sys, [], filePrompt, incomingFiles, 55000);
+      const parsed = parseAiJson(llmRes.text);
+      const genFile = parsed?.files.find(f => f.path === targetPath) || parsed?.files[0];
+      if (!genFile || !genFile.content.trim()) throw new Error('empty_file');
+      await adminClient.from('ai_files').upsert({
+        project_id: projectId,
+        path: targetPath,
+        content: genFile.content,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'project_id,path' });
+      return jsonResp(req, 200, { ok: true, file: genFile });
+    } catch (e) {
+      return jsonResp(req, 502, { error: 'file_generation_failed', target_path: targetPath, detail: String((e as Error)?.message || '').slice(0, 120) });
+    }
+  }
+
+  if (action === 'build_finalize') {
+    const projectId = typeof payload.project_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.project_id) ? payload.project_id : '';
+    if (!projectId) return jsonResp(req, 400, { error: 'missing_project_id' });
+    const { data: proj } = await adminClient.from('ai_projects').select('id,tier_mode').eq('id', projectId).eq('user_id', user.id).maybeSingle();
+    if (!proj) return jsonResp(req, 403, { error: 'forbidden' });
+
+    const { data: dbFiles } = await adminClient.from('ai_files').select('path,content').eq('project_id', projectId);
+    let files: VirtualFile[] = Array.isArray(dbFiles) ? dbFiles.map(r => ({ path: String(r.path), content: String(r.content) })) : [];
+    const tier = proj.tier_mode === 'architect' ? 'pro' : 'plus';
+    const design = pickDesignDirection(prompt, {}, []);
+
+    let verification = verifyGeneratedProject(files);
+    // محاولة إصلاح ذاتي حتى مرتين إذا فشل التحقق قبل التسليم
+    for (let attempt = 1; attempt <= 2 && !verification.ok; attempt++) {
+      const brokenPaths = [...new Set(verification.issues.map(i => i.file))];
+      const fixPrompt = `Fix these verification issues (${JSON.stringify(verification.issues)}) in files: ${brokenPaths.join(', ')}. Ensure valid JS syntax, valid links, strict CSP in vercel.json, no secrets, and RLS on all SQL tables.`;
+      try {
+        const fixRes = anthropicKey
+          ? await callClaude(anthropicKey, buildSystemPrompt(tier, lang, {}, 'partial_edit', design), [], fixPrompt, files, 45000)
+          : await callGemini(geminiKey, tier, buildSystemPrompt(tier, lang, {}, 'partial_edit', design), [], fixPrompt, files, 55000);
+        const fixParsed = parseAiJson(fixRes.text);
+        if (fixParsed && fixParsed.files.length) {
+          const map = new Map(files.map(f => [f.path, f.content]));
+          for (const nf of fixParsed.files) map.set(nf.path, nf.content);
+          files = [...map.entries()].map(([path, content]) => ({ path, content }));
+          verification = verifyGeneratedProject(files);
+        }
+      } catch { break; }
+    }
+
+    const audit = auditProjectFiles(files);
+    await adminClient.from('ai_files').upsert(
+      files.map(f => ({ project_id: projectId, path: f.path, content: f.content, updated_at: new Date().toISOString() })),
+      { onConflict: 'project_id,path' }
+    );
+    await adminClient.from('ai_projects').update({ last_audit: audit, updated_at: new Date().toISOString() }).eq('id', projectId);
+    const reply = verification.ok
+      ? `تم بناء متجرك من الصفر بنجاح (${files.length} ملفات) واجتياز فحص الكود والروابط والأمان (100/100)!`
+      : `تم بناء ${files.length} ملفات، وبعد محاولتي إصلاح ذاتي لسه فيه ملاحظات: ${verification.issues.map(i => `${i.file}: ${i.reason}`).join('، ')}`;
+    await adminClient.from('ai_messages').insert([
+      { project_id: projectId, role: 'user', content: prompt.slice(0, 8000), files_changed: [] },
+      { project_id: projectId, role: 'assistant', content: reply.slice(0, 8000), files_changed: files.map(f => f.path) },
+    ]);
+    return jsonResp(req, 200, { ok: true, status: 'updated', mode: 'build', project_id: projectId, files, audit, verification, reply });
+  }
+
   const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
   if (qErr) {
     console.error('consume_ai_quota failed:', qErr.message);
