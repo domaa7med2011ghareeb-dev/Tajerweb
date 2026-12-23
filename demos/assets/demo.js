@@ -45,8 +45,8 @@ function render(){
   <div class="panel sel">${selHTML()}
   ${cart.length?`<form id="orderForm" class="form" style="margin-top:14px">
     <label>${S.fName}<input name="name" required></label>
-    <label>${S.fPhone}<input name="phone" type="tel" required></label>
-    ${S.dateField?`<label>${S.dateField}<input name="date" type="date" required></label>`:''}
+    <label>${S.fPhone}<input name="phone" type="tel" dir="ltr" required></label>
+    ${S.dateField?`<label>${S.dateField}<input name="date" type="date" dir="ltr" required></label>`:''}
     <label class="full">${S.fNote}<textarea name="note" rows="2"></textarea></label>
     <div class="full"><button class="btn" type="submit">${S.submit}</button></div>
     <p class="full note" id="orderNote" aria-live="polite" hidden></p></form>`:''}
