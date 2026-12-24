@@ -7,6 +7,7 @@
 // - بث حي SSE مع keepalive وكشف البتر وإعادة المحاولة + مهلة موحدة + دفاع Prompt Injection
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { callProvidersWithFailover, stripBuyerPii } from './providers.ts';
 
 type VirtualFile = { path: string; content: string };
 
@@ -882,24 +883,25 @@ Deno.serve(async (req: Request) => {
     const comments = Array.isArray(payload.comments) ? payload.comments.map(c => String(c || '').slice(0, 300)).filter(Boolean) : [];
     const approvedPlanSteps = Array.isArray(payload.plan_steps) ? payload.plan_steps.map(s => String(s || '').slice(0, 200)).filter(Boolean) : [];
 
+    const safeStoreCtx = stripBuyerPii(storeCtx);
     const engSysPrompt = [
       'أنت "مهندس تاجر" — وكيل هندسة برمجيات وتصميم متاجر محترف داخل منصة تاجر ويب.',
       'الهوية والصدق: تتكلم مصري طبيعي وخفيف الدم. لو حد سألك إنت إنسان ولا ذكاء اصطناعي، قولي بوضوح إنك مساعد ذكاء اصطناعي ("مهندس تاجر") ومش إنسان.',
       'الأمان والخصوصية: ممنوع طلب أو عرض أو تخمين أي بيانات شخصية للمشترين (أرقام هواتف أو عناوين). اعتمد فقط على الإحصائيات المجمعة.',
       'جودة المتاجر: تصميم أوروبي راقٍ مناسب للنشاط، خطوط عربية واضحة، صور SVG موحدة عند الحاجة، تحميل سريع، وسلة وطلب بالواتساب بالجنيه المصري (EGP / ج.م).',
-      `سياق المتجر الحالي: ${JSON.stringify(storeCtx)}`,
+      `سياق المتجر الحالي: ${JSON.stringify(safeStoreCtx)}`,
       action === 'engineer_plan'
         ? 'وضع التخطيط: لو الطلب ناقص اسأل سؤالاً واحداً فقط (status="clarify"). لو واضح اعرض خطة تنفيذ مرقمة في plan_steps دون تعديل أي ملفات بعد (status="planned").'
         : `وضع التنفيذ (${action === 'engineer_fast' ? 'سريع' : 'تنفيذ خطة موافق عليها'}): ${approvedPlanSteps.length ? 'الخطة الموافق عليها: ' + approvedPlanSteps.join(' | ') : ''} ${comments.length ? 'تعليقات العميل: ' + comments.join(' | ') : ''}`,
       'رد بصيغة JSON فقط: {"status":"planned"|"clarify"|"executed","reply":"...","summary":"...","plan_steps":["..."],"tasks":[{"id":1,"title":"...","status":"done"}],"tool_actions":[{"type":"add_product"|"update_product"|"publish","name":"...","sell_price":0,"stock":10,"description":"..."}],"files":[{"path":"index.html","content":"..."}]}',
     ].join('\n');
 
-    const designEng = pickDesignDirection(prompt, storeCtx, []);
-    let engRaw: { text: string; truncated: boolean };
+    const designEng = pickDesignDirection(prompt, safeStoreCtx, []);
+    const engTaskKind = action === 'engineer_fast' ? 'fast' : 'strong';
+    const engUserMsg = `${prompt}\n\nCURRENT_FILES:\n${incomingFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 8000)}`).join('\n')}`;
+    let engRaw: { text: string; truncated: boolean; provider?: string; model?: string };
     try {
-      engRaw = anthropicKey
-        ? await callClaude(anthropicKey, engSysPrompt, [], prompt, incomingFiles, 50000)
-        : await callGemini(geminiKey, tierEng, engSysPrompt, [], prompt, incomingFiles, 55000);
+      engRaw = await callProvidersWithFailover((k) => Deno.env.get(k), engTaskKind, engSysPrompt, engUserMsg, 55000);
     } catch (e) {
       try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
       return jsonResp(req, 502, { error: 'ai_provider_error', detail: String((e as Error)?.message || '').slice(0, 120) });
@@ -990,6 +992,8 @@ Deno.serve(async (req: Request) => {
     return jsonResp(req, 200, {
       ok: true,
       status: 'executed',
+      provider: engRaw.provider || 'gemini',
+      model: engRaw.model || '',
       project_id: projectId || null,
       reply: String(engObj.reply || parsedEng.reply || 'تم التنفيذ بنجاح!'),
       summary: String(engObj.summary || engObj.reply || parsedEng.reply || ''),
