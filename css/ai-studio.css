@@ -1,0 +1,394 @@
+:root {
+  --bg: #0B0D10;
+  --panel: #13161B;
+  --panel-2: #181C23;
+  --border: #252A34;
+  --text: #E6EAF2;
+  --muted: #8E98A8;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --ok: #22C55E;
+  --warn: #F59E0B;
+  --err: #EF4444;
+  --radius: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+a { color: var(--accent); text-decoration: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+
+.te-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--bg);
+}
+
+.te-topbar {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.te-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.te-logo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  flex: none;
+}
+
+.te-title {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.te-store-badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.te-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.te-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-color .15s, background .15s;
+}
+.te-btn:hover:not(:disabled) { border-color: var(--accent); }
+.te-btn:disabled { opacity: .45; cursor: not-allowed; }
+.te-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.te-btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.te-btn-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.te-mob-tabs {
+  display: none;
+  flex: none;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+.te-mob-tab {
+  flex: 1 1 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.te-mob-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.te-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+.te-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  min-height: 0;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.te-pane-threads { flex: 0 0 250px; border-inline-end: 1px solid var(--border); }
+.te-pane-chat { flex: 1 1 38%; min-width: 280px; }
+.te-pane-output { flex: 1 1 42%; min-width: 320px; border-inline-start: 1px solid var(--border); }
+
+.te-resizer {
+  width: 5px;
+  flex: none;
+  cursor: col-resize;
+  background: transparent;
+  transition: background .15s;
+}
+.te-resizer:hover, .te-resizer.is-dragging { background: var(--accent); }
+
+.te-pane-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--panel-2);
+  flex: none;
+}
+
+.te-pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.te-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.te-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.te-item.is-active { border-color: var(--accent); background: var(--accent-soft); }
+
+.te-status {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.te-status-done { color: #86EFAC; border-color: rgba(34,197,94,.4); }
+.te-status-running { color: #93C5FD; border-color: rgba(59,130,246,.5); }
+.te-status-failed { color: #FCA5A5; border-color: rgba(239,68,68,.5); }
+
+.te-mode-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.te-mode-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+.te-mode-btn.is-active { background: var(--accent); color: #fff; }
+
+.te-msgs {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.te-msg {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.te-msg-user { border-inline-start: 3px solid var(--accent); background: rgba(59,130,246,.07); }
+
+.te-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.te-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.te-chip:hover { border-color: var(--accent); color: var(--text); }
+
+.te-composer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+
+.te-textarea {
+  width: 100%;
+  resize: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+  min-height: 62px;
+  outline: none;
+}
+.te-textarea:focus { border-color: var(--accent); }
+
+.te-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.te-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+  flex: none;
+}
+
+.te-tab {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.te-tab.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+
+.te-preview-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  background: var(--bg);
+}
+
+.te-preview-frame {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.te-preview-frame.is-mobile { width: 390px; max-width: 100%; }
+
+.te-plan-step {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.te-comment-input {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.te-diff {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow: auto;
+  direction: ltr;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.te-err { color: #FCA5A5; font-size: 12.5px; margin: 0; }
+.te-ok { color: #86EFAC; font-size: 12.5px; margin: 0; }
+
+@media (max-width: 900px) {
+  .te-mob-tabs { display: flex; }
+  .te-resizer { display: none; }
+  .te-pane { display: none; width: 100% !important; flex: 1 1 auto !important; min-width: 0 !important; border: 0 !important; }
+  .te-pane.is-mob-active { display: flex; }
+  .te-store-badge { display: none; }
+}
