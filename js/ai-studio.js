@@ -137,8 +137,78 @@ function pushAiPreviewToFrame(iframe, payload){
   }catch(_){}
 }
 
+function syncStoreDataIntoAiFiles(files,storeObj,productsList){
+  if(!Array.isArray(files)||!files.length) return files;
+  const s=storeObj&&typeof storeObj==='object'?storeObj:null;
+  const rawProds=Array.isArray(productsList)?productsList:[];
+  if(!s&&!rawProds.length) return files;
+  const waRaw=s?(s.whatsapp||s.phone||''):'';
+  const waNorm=typeof normalizeWaPhone==='function'?normalizeWaPhone(waRaw):String(waRaw||'').replace(/\D/g,'');
+  const pubStore=s?{
+    name:String(s.name||''),
+    slug:String(s.slug||''),
+    phone:String(s.phone||''),
+    whatsapp:waNorm||String(waRaw||''),
+    city:String(s.city||''),
+    working_hours:String(s.working_hours||''),
+    description:String(s.description||''),
+    logo_url:String(s.logo_url||''),
+    instagram:String(s.instagram||''),
+    facebook:String(s.facebook||''),
+    tiktok:String(s.tiktok||'')
+  }:null;
+  const pubProds=rawProds.map(p=>({
+    id:p.id||'',
+    name:String(p.name||''),
+    description:String(p.description||''),
+    price:Number(p.sell_price??p.price)||0,
+    sell_price:Number(p.sell_price??p.price)||0,
+    stock:Number(p.stock)||0,
+    image:String(p.image_url||p.image||'')
+  }));
+  const syncBlock='\n/* TAJER_LIVE_SYNC */\n(function(){try{'+
+    'var s='+JSON.stringify(pubStore)+';'+
+    'var p='+JSON.stringify(pubProds)+';'+
+    'if(s)window.TAJER_LIVE_STORE=s;'+
+    'if(Array.isArray(p)&&p.length)window.TAJER_LIVE_PRODUCTS=p;'+
+    'if(window.TAJER_STORE&&typeof window.TAJER_STORE==="object"){'+
+      'if(s){if(s.name)window.TAJER_STORE.name=s.name;if(s.whatsapp)window.TAJER_STORE.whatsapp=s.whatsapp;if(s.phone)window.TAJER_STORE.phone=s.phone;if(s.city)window.TAJER_STORE.city=s.city;}'+
+      'if(Array.isArray(p)&&p.length)window.TAJER_STORE.products=p;'+
+    '}'+
+  '}catch(_){}})();\n';
+  let foundData=false;
+  const out=files.map(f=>{
+    const p=String((f&&(f.path||f.name))||'');
+    if(p==='store-data.js'){
+      foundData=true;
+      const base=String(f.content||'').split('\n/* TAJER_LIVE_SYNC */')[0];
+      return Object.assign({},f,{content:base+syncBlock});
+    }
+    return f;
+  });
+  if(!foundData&&(pubStore||pubProds.length)){
+    out.push({path:'store-data.js',name:'store-data.js',content:'window.TAJER_STORE=window.TAJER_STORE||{};'+syncBlock});
+  }
+  return out;
+}
+
+function syncPublicStoreViewAfterAi(store,files){
+  if(!store||!store.slug||!state.storeView) return;
+  if(state.storeView.slug===store.slug){
+    const prods=(state.dash&&Array.isArray(state.dash.products))?state.dash.products:state.storeView.products;
+    state.storeView.aiFiles=syncStoreDataIntoAiFiles(files,store,prods);
+  }
+}
+
 function syncMountedAiPreview(files){
-  latestAiPreviewPayload=buildAiPreviewPayload(files);
+  let eff=files;
+  const h=location.hash.slice(1)||'';
+  if(!h.startsWith('store-')&&typeof getDashStore==='function'){
+    const st=getDashStore();
+    const prods=(state.dash&&Array.isArray(state.dash.products))?state.dash.products:[];
+    if(st||prods.length) eff=syncStoreDataIntoAiFiles(files,st,prods);
+  }
+  latestAiPreviewPayload=buildAiPreviewPayload(eff);
   hideAiPreviewErrorDom();
   if(!aiPreviewReady){ armAiPreviewWatchdog(); return; }
   const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
@@ -438,7 +508,10 @@ async function handleAiPromptSubmit(f){
       else if(resData.status==='clarify') state.ai.notice=L.clarifyNotice||L.repliedOk;
       else state.ai.notice=resData.mode==='chat'?L.repliedOk:L.updatedOk;
       if(resData.files_changed&&resData.files_changed[0]) state.ai.activeFile=resData.files_changed[0];
-      if(Array.isArray(resData.files)&&resData.files.length) syncMountedAiPreview(resData.files);
+      if(Array.isArray(resData.files)&&resData.files.length){
+        syncPublicStoreViewAfterAi(store,resData.files);
+        syncMountedAiPreview(resData.files);
+      }
     }else{
       state.ai.error=L.errGeneric;
     }
@@ -592,6 +665,7 @@ async function runMultiStepAiBuild(isResume){
       state.ai.standalonePreview={id:projectId,title:(store&&store.name)||'AI Store',files:finRes.files};
       state.ai.messages=[...(state.ai.messages||[]),{role:'assistant',content:String(finRes.reply||L.updatedOk),files_changed:finRes.files.map(f=>f.path)}].slice(-40);
       state.ai.notice=finRes.verification&&!finRes.verification.ok?finRes.reply:L.updatedOk;
+      syncPublicStoreViewAfterAi(store,finRes.files);
       syncMountedAiPreview(finRes.files);
     }
     state.ai.pendingPlan=null;

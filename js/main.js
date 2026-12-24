@@ -177,6 +177,9 @@ function render(){
   else if(h==='account') body=vAccount();
   else body=vNotFound();
   document.getElementById('app').innerHTML=`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${header()}<main id="mainContent" class="wrap" tabindex="-1">${body}</main>${footer()}${typeof logoutModalHtml==='function'?logoutModalHtml():''}<div class="wm" aria-hidden="true">TW</div>`;
+  if(h.startsWith('store-')&&state.storeView&&Array.isArray(state.storeView.aiFiles)&&state.storeView.aiFiles.length&&typeof syncMountedAiPreview==='function'){
+    syncMountedAiPreview(state.storeView.aiFiles);
+  }
   const am=document.getElementById('a11yMenu');
   if(am&&!am.hidden) positionAcctMenu(am);
   if(typeof updateResendBtn==='function') updateResendBtn();

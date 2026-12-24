@@ -147,7 +147,11 @@ async function downloadStoreExportZip(orderId,btn){
     const {data,error}=await withTimeout(sb.rpc('get_export_data',{p_order_id:orderId}),15000,'export data timeout');
     if(error) throw error;
     if(!data||!data.store) throw new Error('missing export payload');
-    const files=aiFiles&&aiFiles.length?aiFiles:buildExportedStoreFiles(data,storeObj);
+    let files=buildExportedStoreFiles(data,storeObj);
+    if(aiFiles&&aiFiles.length){
+      const synced=typeof syncStoreDataIntoAiFiles==='function'?syncStoreDataIntoAiFiles(aiFiles,data.store,data.products):aiFiles;
+      files=synced.map(f=>({name:f.path||f.name,content:f.content}));
+    }
     const blob=buildZipBlob(files);
     const slug=String(data.store.slug||'store').replace(/[^a-z0-9-]/gi,'')||'store';
     triggerBlobDownload(blob,`${slug}-tajerweb-site.zip`);

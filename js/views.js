@@ -709,6 +709,18 @@ function vStore(slug){const L=T[state.lang];
       </div>
     </div></section>`;
   }
+  if(Array.isArray(sv.aiFiles)&&sv.aiFiles.length&&typeof buildAiPreviewPayload==='function'){
+    const A=L.ai||{};
+    return `<section class="block storefront storefront-ai" data-tpl="${esc(tplKey)}">
+      <div class="ai-preview-wrap stack">
+        <div id="aiPreviewErrBox" class="panel row" style="width:100%;justify-content:space-between;border-color:var(--danger)" hidden>
+          <span class="err" data-preview-err-txt></span>
+          <button type="button" class="btn sm" data-act="aiReloadPreview">${esc(L.retryBtn||'إعادة المحاولة')}</button>
+        </div>
+        <iframe class="ai-preview ai-preview-full" data-ai-preview="1" sandbox="allow-scripts" title="${esc(s.name)}" src="/ai-preview.html"></iframe>
+      </div>
+    </section>`;
+  }
   const prods=Array.isArray(sv.products)?sv.products:[];
   const typeTxt=(L.storeTypes&&L.storeTypes[s.store_type])?L.storeTypes[s.store_type]:(s.field||'');
   const waClean=typeof normalizeWaPhone==='function'?normalizeWaPhone(s.whatsapp||s.phone||''):String(s.whatsapp||s.phone||'').replace(/\D/g,'');

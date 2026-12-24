@@ -406,18 +406,24 @@ async function loadPublicStore(slug,force){
       renderStoreIfHere(clean);
       return;
     }
-    const {data:prodData,error:prodErr}=await sb.from('public_products')
-      .select('id,store_id,name,description,image_url,sell_price,stock')
-      .eq('store_id',storeData.id)
-      .order('name',{ascending:true});
+    const [{data:prodData,error:prodErr}, aiRes]=await Promise.all([
+      sb.from('public_products')
+        .select('id,store_id,name,description,image_url,sell_price,stock')
+        .eq('store_id',storeData.id)
+        .order('name',{ascending:true}),
+      (async()=>{try{return await sb.rpc('get_public_store_ai',{p_slug:clean});}catch(_){return {data:null,error:null};}})()
+    ]);
     if(seq!==storeViewSeq) return;
     if(prodErr){
-      state.storeView={slug:clean,store:storeData,products:[],loading:false,notFound:false,error:true};
+      state.storeView={slug:clean,store:storeData,products:[],aiFiles:null,loading:false,notFound:false,error:true};
       renderStoreIfHere(clean);
       return;
     }
+    const rawAiFiles=aiRes&&!aiRes.error&&aiRes.data&&Array.isArray(aiRes.data.files)&&aiRes.data.files.length?aiRes.data.files:null;
+    const prodsList=Array.isArray(prodData)?prodData:[];
+    const aiFiles=(rawAiFiles&&typeof syncStoreDataIntoAiFiles==='function')?syncStoreDataIntoAiFiles(rawAiFiles,storeData,prodsList):rawAiFiles;
     syncCartStore(storeData.id);
-    state.storeView={slug:clean,store:storeData,products:Array.isArray(prodData)?prodData:[],loading:false,notFound:false,error:false};
+    state.storeView={slug:clean,store:storeData,products:prodsList,aiFiles,loading:false,notFound:false,error:false};
     renderStoreIfHere(clean);
   }catch(e){
     if(seq===storeViewSeq){
