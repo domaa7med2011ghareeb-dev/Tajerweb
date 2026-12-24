@@ -382,13 +382,17 @@ async function loadPublicStore(slug,force){
     state.storeView={slug:clean,store:null,products:[],loading:false,notFound:true,error:false};
     return;
   }
-  if(!force&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||state.storeView.store||state.storeView.notFound)) return;
+  const expiredCache=state.storeView&&state.storeView.slug===clean&&(
+    (Date.now()-(Number(state.storeView.fetchedAt)||0)>2000)||
+    (state.ai&&Number(state.ai.publishedAt||0)>(Number(state.storeView.fetchedAt)||0))
+  );
+  if(!force&&!expiredCache&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||state.storeView.store||state.storeView.notFound)) return;
   const seq=++storeViewSeq;
   if(!sb||!sb.from){
     state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
     return;
   }
-  state.storeView={slug:clean,store:null,products:[],loading:true,notFound:false,error:false};
+  state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:0,loading:true,notFound:false,error:false};
   try{
     const {data:storeData,error:storeErr}=await sb.from('public_stores')
       .select('id,name,slug,template_id,field,phone,whatsapp,logo_url,store_type,created_at,description,working_hours,city,instagram,facebook,tiktok')
@@ -420,10 +424,11 @@ async function loadPublicStore(slug,force){
       return;
     }
     const rawAiFiles=aiRes&&!aiRes.error&&aiRes.data&&Array.isArray(aiRes.data.files)&&aiRes.data.files.length?aiRes.data.files:null;
+    const aiUpdatedAt=aiRes&&!aiRes.error&&aiRes.data&&aiRes.data.updated_at?String(aiRes.data.updated_at):'';
     const prodsList=Array.isArray(prodData)?prodData:[];
     const aiFiles=(rawAiFiles&&typeof syncStoreDataIntoAiFiles==='function')?syncStoreDataIntoAiFiles(rawAiFiles,storeData,prodsList):rawAiFiles;
     syncCartStore(storeData.id);
-    state.storeView={slug:clean,store:storeData,products:prodsList,aiFiles,loading:false,notFound:false,error:false};
+    state.storeView={slug:clean,store:storeData,products:prodsList,aiFiles,aiUpdatedAt,fetchedAt:Date.now(),loading:false,notFound:false,error:false};
     renderStoreIfHere(clean);
   }catch(e){
     if(seq===storeViewSeq){

@@ -4,6 +4,41 @@
   let currentVersion=0;
   let lastPayload=null;
 
+  // غلاف آمن داخل iframe المعزول (sandbox="allow-scripts") لمنع خطأ "The operation is insecure"
+  // عند وصول كود المتجر إلى localStorage / sessionStorage / history / document.cookie
+  (function installSandboxShims(){
+    function makeMemStorage(){
+      const store=Object.create(null);
+      return {
+        getItem(k){ const key=String(k); return Object.prototype.hasOwnProperty.call(store,key)?store[key]:null; },
+        setItem(k,v){ store[String(k)]=String(v); },
+        removeItem(k){ delete store[String(k)]; },
+        clear(){ for(const k of Object.keys(store)) delete store[k]; },
+        key(i){ const ks=Object.keys(store); return (i>=0&&i<ks.length)?ks[i]:null; },
+        get length(){ return Object.keys(store).length; }
+      };
+    }
+    const memLocal=makeMemStorage();
+    const memSession=makeMemStorage();
+    try{ Object.defineProperty(window,'localStorage',{ configurable:true, get:function(){ return memLocal; } }); }catch(_){}
+    try{ Object.defineProperty(window,'sessionStorage',{ configurable:true, get:function(){ return memSession; } }); }catch(_){}
+    try{
+      if(window.history){
+        const safeState=function(orig){
+          return function(stateObj,title,url){
+            try{ return orig.call(window.history,stateObj,title,url); }catch(_){ return undefined; }
+          };
+        };
+        if(typeof window.history.pushState==='function') window.history.pushState=safeState(window.history.pushState);
+        if(typeof window.history.replaceState==='function') window.history.replaceState=safeState(window.history.replaceState);
+      }
+    }catch(_){}
+    try{
+      let memCookie='';
+      Object.defineProperty(document,'cookie',{ configurable:true, get:function(){ return memCookie; }, set:function(v){ memCookie=String(v||''); } });
+    }catch(_){}
+  })();
+
   function reportPreviewError(msg){
     const text=String(msg||'Preview runtime error').slice(0,220);
     if(window.parent&&window.parent!==window){

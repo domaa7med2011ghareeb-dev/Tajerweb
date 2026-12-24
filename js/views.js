@@ -717,7 +717,7 @@ function vStore(slug){const L=T[state.lang];
           <span class="err" data-preview-err-txt></span>
           <button type="button" class="btn sm" data-act="aiReloadPreview">${esc(L.retryBtn||'إعادة المحاولة')}</button>
         </div>
-        <iframe class="ai-preview ai-preview-full" data-ai-preview="1" sandbox="allow-scripts" title="${esc(s.name)}" src="/ai-preview.html"></iframe>
+        <iframe class="ai-preview ai-preview-full" data-ai-preview="1" sandbox="allow-scripts" title="${esc(s.name)}" src="/ai-preview.html?v=${encodeURIComponent(sv.aiUpdatedAt||sv.fetchedAt||'1')}"></iframe>
       </div>
     </section>`;
   }
