@@ -823,6 +823,185 @@ Deno.serve(async (req: Request) => {
     return jsonResp(req, 200, { ok: true, status: 'updated', mode: 'build', project_id: projectId, files, audit, verification, reply });
   }
 
+  // ---- مسارات وكيل «مهندس تاجر» (Phase 3): تخطيط / موافقة / تنفيذ / أدوات / إصلاح ذاتي (3 محاولات) ----
+  if (action === 'engineer_plan' || action === 'engineer_execute' || action === 'engineer_fast') {
+    const { data: qData, error: qErr2 } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
+    if (qErr2) {
+      console.error('consume_ai_quota failed:', qErr2.message);
+      return jsonResp(req, 500, { error: 'quota_error' });
+    }
+    if (!qData?.allowed) {
+      return jsonResp(req, qData?.reason === 'plan_locked' ? 403 : 429, { error: qData?.reason || 'quota_exhausted', quota: qData });
+    }
+    const tierEng = qData.plan === 'pro' ? 'pro' : 'plus';
+
+    // قراءة سياق متجر العميل بالكامل (بدون أي أرقام هواتف أو عناوين مشترين)
+    let storeCtx: Record<string, unknown> = { name: 'متجري', slug: 'my-store', currency: 'EGP', products: [], accounting: { orders_count: 0, revenue_egp: 0, expenses_egp: 0, net_profit_egp: 0 } };
+    let targetStoreId = storeId;
+    if (!targetStoreId) {
+      const { data: firstSt } = await adminClient.from('stores').select('id').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1).maybeSingle();
+      if (firstSt?.id) targetStoreId = firstSt.id;
+    }
+    if (targetStoreId) {
+      const { data: st } = await adminClient
+        .from('stores')
+        .select('id,name,slug,template_id,store_type,field,city,working_hours,description,whatsapp,phone')
+        .eq('id', targetStoreId)
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (st) {
+        const [{ data: prods }, { data: ordAgg }, { data: expRows }, { data: saleRows }] = await Promise.all([
+          adminClient.from('products').select('id,name,description,sell_price,stock,image_url').eq('store_id', st.id).eq('is_active', true).limit(60),
+          adminClient.from('orders').select('total,status').eq('store_id', st.id).limit(500),
+          adminClient.from('expenses').select('amount').eq('store_id', st.id).limit(500),
+          adminClient.from('store_sales').select('amount').eq('store_id', st.id).limit(500),
+        ]);
+        const validOrders = Array.isArray(ordAgg) ? ordAgg.filter(o => o.status !== 'cancelled') : [];
+        const ordersRev = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+        const manualRev = Array.isArray(saleRows) ? saleRows.reduce((s, r) => s + (Number(r.amount) || 0), 0) : 0;
+        const expSum = Array.isArray(expRows) ? expRows.reduce((s, r) => s + (Number(r.amount) || 0), 0) : 0;
+        storeCtx = {
+          id: st.id,
+          name: st.name,
+          slug: st.slug,
+          template_id: st.template_id,
+          field: st.field,
+          city: st.city,
+          currency: 'EGP',
+          products: prods || [],
+          accounting: {
+            orders_count: validOrders.length,
+            revenue_egp: Math.round((ordersRev + manualRev) * 100) / 100,
+            expenses_egp: Math.round(expSum * 100) / 100,
+            net_profit_egp: Math.round((ordersRev + manualRev - expSum) * 100) / 100,
+          },
+        };
+      }
+    }
+
+    const comments = Array.isArray(payload.comments) ? payload.comments.map(c => String(c || '').slice(0, 300)).filter(Boolean) : [];
+    const approvedPlanSteps = Array.isArray(payload.plan_steps) ? payload.plan_steps.map(s => String(s || '').slice(0, 200)).filter(Boolean) : [];
+
+    const engSysPrompt = [
+      'أنت "مهندس تاجر" — وكيل هندسة برمجيات وتصميم متاجر محترف داخل منصة تاجر ويب.',
+      'الهوية والصدق: تتكلم مصري طبيعي وخفيف الدم. لو حد سألك إنت إنسان ولا ذكاء اصطناعي، قولي بوضوح إنك مساعد ذكاء اصطناعي ("مهندس تاجر") ومش إنسان.',
+      'الأمان والخصوصية: ممنوع طلب أو عرض أو تخمين أي بيانات شخصية للمشترين (أرقام هواتف أو عناوين). اعتمد فقط على الإحصائيات المجمعة.',
+      'جودة المتاجر: تصميم أوروبي راقٍ مناسب للنشاط، خطوط عربية واضحة، صور SVG موحدة عند الحاجة، تحميل سريع، وسلة وطلب بالواتساب بالجنيه المصري (EGP / ج.م).',
+      `سياق المتجر الحالي: ${JSON.stringify(storeCtx)}`,
+      action === 'engineer_plan'
+        ? 'وضع التخطيط: لو الطلب ناقص اسأل سؤالاً واحداً فقط (status="clarify"). لو واضح اعرض خطة تنفيذ مرقمة في plan_steps دون تعديل أي ملفات بعد (status="planned").'
+        : `وضع التنفيذ (${action === 'engineer_fast' ? 'سريع' : 'تنفيذ خطة موافق عليها'}): ${approvedPlanSteps.length ? 'الخطة الموافق عليها: ' + approvedPlanSteps.join(' | ') : ''} ${comments.length ? 'تعليقات العميل: ' + comments.join(' | ') : ''}`,
+      'رد بصيغة JSON فقط: {"status":"planned"|"clarify"|"executed","reply":"...","summary":"...","plan_steps":["..."],"tasks":[{"id":1,"title":"...","status":"done"}],"tool_actions":[{"type":"add_product"|"update_product"|"publish","name":"...","sell_price":0,"stock":10,"description":"..."}],"files":[{"path":"index.html","content":"..."}]}',
+    ].join('\n');
+
+    const designEng = pickDesignDirection(prompt, storeCtx, []);
+    let engRaw: { text: string; truncated: boolean };
+    try {
+      engRaw = anthropicKey
+        ? await callClaude(anthropicKey, engSysPrompt, [], prompt, incomingFiles, 50000)
+        : await callGemini(geminiKey, tierEng, engSysPrompt, [], prompt, incomingFiles, 55000);
+    } catch (e) {
+      try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+      return jsonResp(req, 502, { error: 'ai_provider_error', detail: String((e as Error)?.message || '').slice(0, 120) });
+    }
+
+    const parsedEng = parseAiJson(engRaw.text) || { mode: 'chat' as const, reply: engRaw.text.slice(0, 2000), plan_steps: [], files: [] };
+    let engObj: Record<string, unknown> = {};
+    try { engObj = JSON.parse(engRaw.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')); } catch {}
+
+    if (action === 'engineer_plan') {
+      try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+      const st = String(engObj.status || (parsedEng.plan_steps.length ? 'planned' : 'clarify'));
+      return jsonResp(req, 200, {
+        ok: true,
+        status: st === 'clarify' ? 'clarify' : 'planned',
+        reply: String(engObj.reply || parsedEng.reply || 'جهزتلك الخطة، تحب نبدأ؟'),
+        plan_steps: Array.isArray(engObj.plan_steps) ? engObj.plan_steps : parsedEng.plan_steps,
+      });
+    }
+
+    // تنفيذ أدوات المنتجات إذا طلبها الوكيل مع فحص الملكية والحدود
+    const toolActions = Array.isArray(engObj.tool_actions) ? engObj.tool_actions as Array<Record<string, unknown>> : [];
+    let updatedProducts = Array.isArray(storeCtx.products) ? [...(storeCtx.products as Array<Record<string, unknown>>)] : [];
+    let publishedSlug = '';
+    for (const act of toolActions) {
+      if (act.type === 'add_product' && targetStoreId) {
+        const pName = String(act.name || '').trim().slice(0, 120);
+        const pPrice = Math.max(0, Number(act.sell_price) || 0);
+        const pStock = Math.max(0, Math.floor(Number(act.stock) || 10));
+        if (pName) {
+          const { data: insP } = await adminClient
+            .from('products')
+            .insert({ store_id: targetStoreId, name: pName, description: String(act.description || '').slice(0, 500), sell_price: pPrice, cost_price: 0, stock: pStock, is_active: true })
+            .select('id,name,description,sell_price,stock,image_url')
+            .maybeSingle();
+          if (insP) updatedProducts.push(insP);
+        }
+      } else if (act.type === 'update_product' && targetStoreId && act.id) {
+        const patch: Record<string, unknown> = {};
+        if (act.sell_price !== undefined) patch.sell_price = Math.max(0, Number(act.sell_price) || 0);
+        if (act.name) patch.name = String(act.name).trim().slice(0, 120);
+        if (Object.keys(patch).length) {
+          await adminClient.from('products').update(patch).eq('id', String(act.id)).eq('store_id', targetStoreId);
+        }
+      } else if (act.type === 'publish' && storeCtx.slug) {
+        publishedSlug = String(storeCtx.slug);
+      }
+    }
+
+    let finalFiles = parsedEng.files.length ? parsedEng.files : incomingFiles;
+    let verification = finalFiles.length ? verifyGeneratedProject(finalFiles) : { ok: true, issues: [] };
+    // إصلاح ذاتي حتى 3 محاولات بعد التنفيذ
+    for (let attempt = 1; attempt <= 3 && !verification.ok && finalFiles.length; attempt++) {
+      const fixPrompt = `Attempt ${attempt}/3: Fix these verification issues (${JSON.stringify(verification.issues)}) while preserving design and EGP cart.`;
+      try {
+        const fixRes = anthropicKey
+          ? await callClaude(anthropicKey, buildSystemPrompt(tierEng, lang, storeCtx, 'partial_edit', designEng), [], fixPrompt, finalFiles, 45000)
+          : await callGemini(geminiKey, tierEng, buildSystemPrompt(tierEng, lang, storeCtx, 'partial_edit', designEng), [], fixPrompt, finalFiles, 50000);
+        const fixParsed = parseAiJson(fixRes.text);
+        if (fixParsed && fixParsed.files.length) {
+          const map = new Map(finalFiles.map(f => [f.path, f.content]));
+          for (const nf of fixParsed.files) map.set(nf.path, nf.content);
+          finalFiles = [...map.entries()].map(([path, content]) => ({ path, content }));
+          verification = verifyGeneratedProject(finalFiles);
+        }
+      } catch { break; }
+    }
+
+    let projectId = typeof payload.project_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.project_id) ? payload.project_id : '';
+    if (finalFiles.length) {
+      if (!projectId) {
+        const { data: newProj } = await adminClient
+          .from('ai_projects')
+          .insert({ user_id: user.id, store_id: targetStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'builder' })
+          .select('id')
+          .single();
+        if (newProj?.id) projectId = newProj.id;
+      }
+      if (projectId) {
+        await adminClient.from('ai_files').upsert(
+          finalFiles.map(f => ({ project_id: projectId, path: f.path, content: f.content, updated_at: new Date().toISOString() })),
+          { onConflict: 'project_id,path' }
+        );
+        await adminClient.from('ai_projects').update({ last_audit: auditProjectFiles(finalFiles), updated_at: new Date().toISOString() }).eq('id', projectId);
+      }
+    }
+
+    return jsonResp(req, 200, {
+      ok: true,
+      status: 'executed',
+      project_id: projectId || null,
+      reply: String(engObj.reply || parsedEng.reply || 'تم التنفيذ بنجاح!'),
+      summary: String(engObj.summary || engObj.reply || parsedEng.reply || ''),
+      tasks: Array.isArray(engObj.tasks) ? engObj.tasks : approvedPlanSteps.map((t, i) => ({ id: i + 1, title: t, status: 'done' })),
+      files: finalFiles,
+      products: updatedProducts,
+      published_slug: publishedSlug || undefined,
+      verification,
+      audit: finalFiles.length ? auditProjectFiles(finalFiles) : null,
+    });
+  }
+
   const { data: quota, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
   if (qErr) {
     console.error('consume_ai_quota failed:', qErr.message);

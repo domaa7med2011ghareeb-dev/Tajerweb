@@ -304,7 +304,7 @@
     render();
   }
 
-  function rollbackFiles() {
+  async function rollbackFiles() {
     if (!teState.historyStack.length) return;
     const prev = teState.historyStack.pop();
     teState.prevFiles = teState.files;
@@ -312,6 +312,16 @@
     teState.diffs = computeDiffs(teState.prevFiles, teState.files);
     previewReady = false;
     pushPreview(teState.files);
+    try {
+      if (sb && sb.from && teState.projectId) {
+        const nowIso = new Date().toISOString();
+        await sb.from('ai_files').upsert(
+          teState.files.map((f) => ({ project_id: teState.projectId, path: f.path, content: f.content, updated_at: nowIso })),
+          { onConflict: 'project_id,path' }
+        );
+        await sb.from('ai_projects').update({ updated_at: nowIso }).eq('id', teState.projectId);
+      }
+    } catch (_) {}
     teState.notice = 'تم التراجع للنسخة السابقة بنجاح.';
     render();
   }
