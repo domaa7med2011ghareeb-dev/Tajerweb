@@ -753,7 +753,7 @@ Deno.serve(async (req: Request) => {
     if (storeId) {
       const { data: st } = await adminClient
         .from('stores')
-        .select('id,name,slug,template_id,field,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
+        .select('id,name,slug,template_id,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
         .eq('id', storeId)
         .eq('owner_id', user.id)
         .maybeSingle();
@@ -860,7 +860,7 @@ Deno.serve(async (req: Request) => {
     if (targetStoreId) {
       const { data: st } = await adminClient
         .from('stores')
-        .select('id,name,slug,template_id,store_type,field,city,working_hours,description,whatsapp,phone')
+        .select('id,name,slug,template_id,store_type,city,working_hours,description,whatsapp,phone')
         .eq('id', targetStoreId)
         .eq('owner_id', user.id)
         .maybeSingle();
@@ -884,8 +884,8 @@ Deno.serve(async (req: Request) => {
         id: st.id,
         name: st.name,
         slug: st.slug,
+        store_type: st.store_type,
         template_id: st.template_id,
-        field: st.field,
         city: st.city,
         working_hours: st.working_hours,
         whatsapp: st.whatsapp || st.phone || '',
@@ -1106,7 +1106,7 @@ Deno.serve(async (req: Request) => {
     if (storeId) {
       const { data: st } = await adminClient
         .from('stores')
-        .select('id,name,slug,template_id,field,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
+        .select('id,name,slug,template_id,city,working_hours,description,instagram,facebook,tiktok,whatsapp,phone')
         .eq('id', storeId)
         .eq('owner_id', user.id)
         .maybeSingle();
