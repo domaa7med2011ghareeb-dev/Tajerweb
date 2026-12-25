@@ -858,12 +858,27 @@ Deno.serve(async (req: Request) => {
       if (firstSt?.id) targetStoreId = firstSt.id;
     }
     if (targetStoreId) {
-      const { data: st } = await adminClient
+      let { data: st, error: stErr } = await adminClient
         .from('stores')
         .select('id,name,slug,template_id,store_type,city,working_hours,description,whatsapp,phone')
         .eq('id', targetStoreId)
         .eq('owner_id', user.id)
         .maybeSingle();
+      if (stErr) {
+        console.error('adminClient stores query error:', stErr.message);
+        const uRes = await userClient
+          .from('stores')
+          .select('id,name,slug,template_id,store_type,city,working_hours,description,whatsapp,phone')
+          .eq('id', targetStoreId)
+          .eq('owner_id', user.id)
+          .maybeSingle();
+        st = uRes.data;
+        stErr = uRes.error;
+      }
+      if (stErr) {
+        try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+        return jsonResp(req, 500, { error: 'store_query_error', detail: stErr.message, message: 'تعذر قراءة بيانات المتجر الآن، حاول مرة أخرى.' });
+      }
       if (!st) {
         try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
         return jsonResp(req, 403, { error: 'store_forbidden', message: 'هذا المتجر غير مرتبط بحسابك الحالي. اختر متجرك أو أنشئ متجرًا جديدًا.' });
