@@ -255,10 +255,11 @@ h1, h2, h3 { font-family: var(--font-head); margin: 0 0 8px; }
   }
   function safeUrl(u) {
     var s = String(u || '').trim();
-    return /^https?:\\/\\//i.test(s) ? s : '#';
+    var low = s.toLowerCase();
+    return (low.indexOf('https:') === 0 || low.indexOf('http:') === 0) ? s : '#';
   }
   function normWa(raw) {
-    var d = String(raw || '').replace(/\\D/g, '');
+    var d = String(raw || '').replace(/[^0-9]/g, '');
     if (d.startsWith('00')) d = d.slice(2);
     if (d.startsWith('01') && d.length === 11) d = '20' + d.slice(1);
     return d;

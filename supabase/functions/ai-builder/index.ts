@@ -1062,11 +1062,12 @@ Deno.serve(async (req: Request) => {
     const verification = finalFiles.length ? verifyGeneratedProject(finalFiles) : { ok: true, issues: [] };
     if (finalFiles.length) {
       if (!projectId) {
-        const { data: newProj } = await adminClient
+        const { data: newProj, error: projErr } = await adminClient
           .from('ai_projects')
-          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'builder' })
+          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'standard' })
           .select('id')
           .single();
+        if (projErr) console.error('ai_projects insert error:', projErr.message);
         if (newProj?.id) projectId = newProj.id;
       }
       if (projectId) {
