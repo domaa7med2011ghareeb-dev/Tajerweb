@@ -200,7 +200,7 @@ function syncPublicStoreViewAfterAi(store,files){
   }
 }
 
-function syncMountedAiPreview(files){
+function syncMountedAiPreview(files,resetReady){
   let eff=files;
   const h=location.hash.slice(1)||'';
   if(!h.startsWith('store-')&&typeof getDashStore==='function'){
@@ -209,6 +209,7 @@ function syncMountedAiPreview(files){
     if(st||prods.length) eff=syncStoreDataIntoAiFiles(files,st,prods);
   }
   latestAiPreviewPayload=buildAiPreviewPayload(eff);
+  if(resetReady) aiPreviewReady=false;
   hideAiPreviewErrorDom();
   if(!aiPreviewReady){ armAiPreviewWatchdog(); return; }
   const frames=document.querySelectorAll('iframe[data-ai-preview="1"]');
@@ -522,6 +523,37 @@ async function handleAiPromptSubmit(f){
     state.ai.busy=false;
     state.ai.livePhase=0;
     state.ai.livePhaseText='';
+    render();
+  }
+}
+
+async function handleAiPublishToStore(btn){
+  const L=(T[state.lang]&&T[state.lang].ai)||{};
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  if(!store||!store.slug) return;
+  if(!state.ai) state.ai=createEmptyAiState();
+  state.ai.error='';
+  state.ai.notice='';
+  if(typeof setBtnLoading==='function') setBtnLoading(btn,true);
+  try{
+    const prods=(state.dash&&Array.isArray(state.dash.products))?state.dash.products:[];
+    const synced=syncStoreDataIntoAiFiles(getAiSafeFiles(store),store,prods);
+    if(sb&&sb.from&&state.ai.projectId){
+      const nowIso=new Date().toISOString();
+      const storeDataFile=synced.find(f=>f.path==='store-data.js');
+      if(storeDataFile){
+        await sb.from('ai_files').upsert({project_id:state.ai.projectId,path:'store-data.js',content:storeDataFile.content,updated_at:nowIso},{onConflict:'project_id,path'});
+      }
+      await sb.from('ai_projects').update({updated_at:nowIso}).eq('id',state.ai.projectId);
+    }
+    state.ai.publishedAt=Date.now();
+    state.storeView=null;
+    state.ai.notice=(L.publishStoreOk||'تم نشر أحدث نسخة على رابط متجرك بدون كاش:')+' #store-'+store.slug;
+    syncMountedAiPreview(synced);
+  }catch(_){
+    state.ai.error=L.errGeneric;
+  }finally{
+    if(typeof setBtnLoading==='function') setBtnLoading(btn,false,L.publishStoreBtn||'نشر');
     render();
   }
 }
@@ -853,6 +885,8 @@ function renderAiStudioTab(store){
   const exportBtnExtra=store?'':'data-tab="plans"';
   const exportLabel=planId==='pro'&&store?A.exportProBtn:A.exportPaidBtn;
   const previewUrlBtn=state.ai.projectId?`<a class="btn ghost sm" href="#preview-${esc(state.ai.projectId)}">${esc(A.openLiveLinkBtn)}</a>`:'';
+  const publishBtn=(unlocked&&store&&store.slug&&files.length)
+    ?`<button type="button" class="btn sm" data-act="aiPublishToStore">${esc(A.publishStoreBtn||'نشر على رابط المتجر')}</button>`:'';
 
   return `<div class="ai-studio stack">
     <div class="panel ai-hero stack">
@@ -908,6 +942,7 @@ function renderAiStudioTab(store){
             ${state.ai.viewMode==='preview'?`<button type="button" class="btn ghost sm" data-act="aiToggleDevice">${esc(state.ai.previewDevice==='mobile'?A.deviceDesktop:A.deviceMobile)}</button><button type="button" class="btn ghost sm" data-act="aiReloadPreview">${esc(A.reloadPreviewBtn||'↻')}</button>`:''}
           </div>
           <div class="row">
+            ${publishBtn}
             ${previewUrlBtn}
             <button type="button" class="btn sm" data-act="${exportBtnAct}" ${exportBtnExtra} ${unlocked?'':'disabled'}>${esc(exportLabel)}</button>
           </div>

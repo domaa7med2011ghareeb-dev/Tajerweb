@@ -1,5 +1,8 @@
 {
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/ai-studio", "destination": "/ai-studio.html" }
+  ],
   "headers": [
     {
       "source": "/((?!ai-preview\\.html).*)",

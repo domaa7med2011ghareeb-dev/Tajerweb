@@ -1,4 +1,6 @@
 .vercel
+.env.local
+.env.*.local
 tools/browser-tests/shots*/
 *.log
 *.tmp
