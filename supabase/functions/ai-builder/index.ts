@@ -628,7 +628,7 @@ Deno.serve(async (req: Request) => {
   const incomingFiles = sanitizeFiles(payload.files);
   const wantStream = payload.stream === true || (req.headers.get('Accept') || '').includes('text/event-stream');
 
-  if (!['build_file', 'build_finalize', 'build_refund'].includes(action) && prompt.length < 2) {
+  if (!['build_file', 'build_finalize', 'build_refund', 'engineer_publish'].includes(action) && prompt.length < 2) {
     return jsonResp(req, 400, { error: 'prompt_too_short' });
   }
 
@@ -831,6 +831,36 @@ Deno.serve(async (req: Request) => {
       { project_id: projectId, role: 'assistant', content: reply.slice(0, 8000), files_changed: files.map(f => f.path) },
     ]);
     return jsonResp(req, 200, { ok: true, status: 'updated', mode: 'build', project_id: projectId, files, audit, verification, reply });
+  }
+
+  if (action === 'engineer_publish') {
+    let targetStoreId = storeId;
+    if (!targetStoreId) {
+      const { data: firstSt } = await userClient.from('stores').select('id').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1).maybeSingle();
+      if (firstSt?.id) targetStoreId = firstSt.id;
+    }
+    if (!targetStoreId) return jsonResp(req, 400, { error: 'no_store', message: 'أنشئ متجراً أولاً قبل النشر.' });
+    const { data: st } = await userClient.from('stores').select('id,name,slug').eq('id', targetStoreId).eq('owner_id', user.id).maybeSingle();
+    if (!st) return jsonResp(req, 403, { error: 'store_forbidden', message: 'هذا المتجر غير مرتبط بحسابك الحالي.' });
+
+    let pid = typeof payload.project_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.project_id) ? payload.project_id : '';
+    if (!pid) {
+      const { data: exP } = await adminClient.from('ai_projects').select('id').eq('user_id', user.id).eq('store_id', st.id).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+      if (exP?.id) pid = exP.id;
+    }
+    if (!pid) {
+      const { data: newP } = await adminClient.from('ai_projects').insert({ user_id: user.id, store_id: st.id, title: String(st.name || 'Store').slice(0, 90), tier_mode: 'standard' }).select('id').single();
+      if (newP?.id) pid = newP.id;
+    }
+    if (pid && incomingFiles.length) {
+      const nowIso = new Date().toISOString();
+      await adminClient.from('ai_files').upsert(
+        incomingFiles.map(f => ({ project_id: pid, path: f.path, content: f.content, updated_at: nowIso })),
+        { onConflict: 'project_id,path' }
+      );
+      await adminClient.from('ai_projects').update({ updated_at: nowIso }).eq('id', pid);
+    }
+    return jsonResp(req, 200, { ok: true, project_id: pid || null, published_slug: st.slug });
   }
 
   // ---- مسارات وكيل «مهندس تاجر» (Stage 3 & 4): محادثة بتاريخها الكامل + مكتبة الهويات JSON ----
@@ -1064,7 +1094,7 @@ Deno.serve(async (req: Request) => {
       if (!projectId) {
         const { data: newProj, error: projErr } = await adminClient
           .from('ai_projects')
-          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'standard' })
+          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store').slice(0, 90), tier_mode: tierEng === 'pro' ? 'architect' : 'standard' })
           .select('id')
           .single();
         if (projErr) console.error('ai_projects insert error:', projErr.message);

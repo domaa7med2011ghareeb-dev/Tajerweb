@@ -360,13 +360,16 @@
     teState.error = '';
     teState.notice = '';
     try {
-      if (sb && sb.from && teState.projectId) {
-        const nowIso = new Date().toISOString();
-        await sb.from('ai_projects').update({ updated_at: nowIso }).eq('id', teState.projectId);
-      }
+      const res = await callAgent({
+        action: 'engineer_publish',
+        project_id: teState.projectId || null,
+        store_id: store.id,
+        files: teState.files
+      });
+      if (res && res.project_id) teState.projectId = res.project_id;
       teState.notice = `تم النشر على رابط المتجر: /#store-${store.slug}`;
-    } catch (_) {
-      teState.error = 'تعذر النشر الآن.';
+    } catch (err) {
+      teState.error = friendlyErr((err && err.message) || 'تعذر النشر الآن.');
     }
     render();
   }

@@ -249,9 +249,12 @@ h1, h2, h3 { font-family: var(--font-head); margin: 0 0 8px; }
 
   const appJs = `(function () {
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return String(s == null ? '' : s)
+      .split('&').join('&amp;')
+      .split('<').join('&lt;')
+      .split('>').join('&gt;')
+      .split('"').join('&quot;')
+      .split("'").join('&#39;');
   }
   function safeUrl(u) {
     var s = String(u || '').trim();
