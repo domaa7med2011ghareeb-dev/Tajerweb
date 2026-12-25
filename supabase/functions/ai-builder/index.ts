@@ -867,7 +867,7 @@ Deno.serve(async (req: Request) => {
           adminClient.from('products').select('id,name,description,sell_price,stock,image_url').eq('store_id', st.id).eq('is_active', true).limit(60),
           adminClient.from('orders').select('total,status').eq('store_id', st.id).limit(500),
           adminClient.from('expenses').select('amount').eq('store_id', st.id).limit(500),
-          adminClient.from('store_sales').select('amount').eq('store_id', st.id).limit(500),
+          adminClient.from('manual_sales').select('amount').eq('store_id', st.id).limit(500),
         ]);
         const validOrders = Array.isArray(ordAgg) ? ordAgg.filter(o => o.status !== 'cancelled') : [];
         const ordersRev = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
