@@ -235,6 +235,7 @@
         action: teState.mode === 'plan' ? 'engineer_plan' : 'engineer_fast',
         mode: teState.mode,
         prompt,
+        project_id: teState.projectId || null,
         history: teState.messages.slice(-24).map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 2000) })),
         store_id: store ? store.id : null,
         files: teState.files
@@ -305,6 +306,8 @@
         prompt: teState.pendingPlan.prompt,
         plan_steps: teState.pendingPlan.steps.map((s) => s.text),
         comments,
+        project_id: teState.projectId || null,
+        history: teState.messages.slice(-24).map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 2000) })),
         store_id: store ? store.id : null,
         files: teState.files
       });

@@ -49,7 +49,7 @@ async function callGeminiProvider(
 ): Promise<ProviderResult> {
   const models = task === 'fast'
     ? ['gemini-2.5-flash', 'gemini-flash-latest']
-    : ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest'];
+    : ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest'];
   let lastErr: Error | null = null;
   for (const model of models) {
     try {
@@ -115,13 +115,23 @@ async function callOpenAiCompatProvider(
   return { provider, model, text, truncated: choice?.finish_reason === 'length' };
 }
 
+export interface ChatMsg {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export async function callProvidersWithFailover(
   envGet: (k: string) => string | undefined,
   task: TaskKind,
   sysPrompt: string,
-  userPrompt: string,
+  userPromptOrHistory: string | ChatMsg[],
   timeoutMs = 55000,
 ): Promise<ProviderResult> {
+  const msgs: ChatMsg[] = Array.isArray(userPromptOrHistory)
+    ? userPromptOrHistory.slice(-24)
+    : [{ role: 'user', content: userPromptOrHistory }];
+  const userPrompt = msgs.map((m) => `${m.role === 'user' ? 'العميل' : 'مهندس تاجر'}: ${m.content}`).join('\n\n');
+
   const geminiKey = (envGet('GEMINI_API_KEY') || '').trim();
   const groqKey = (envGet('GROQ_API_KEY') || '').trim();
   const openRouterKey = (envGet('OPENROUTER_API_KEY') || '').trim();
