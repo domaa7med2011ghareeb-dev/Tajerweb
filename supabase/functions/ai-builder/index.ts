@@ -687,6 +687,13 @@ Deno.serve(async (req: Request) => {
       });
     }
     const tier = quota.plan === 'pro' ? 'pro' : 'plus';
+    if (storeId) {
+      const { data: ownSt } = await adminClient.from('stores').select('id').eq('id', storeId).eq('owner_id', user.id).maybeSingle();
+      if (!ownSt) {
+        try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+        return jsonResp(req, 403, { error: 'store_forbidden' });
+      }
+    }
     let projQuery = adminClient.from('ai_projects').select('id').eq('user_id', user.id);
     projQuery = storeId ? projQuery.eq('store_id', storeId) : projQuery.is('store_id', null);
     const { data: existingProj } = await projQuery.order('updated_at', { ascending: false }).limit(1).maybeSingle();
@@ -838,6 +845,7 @@ Deno.serve(async (req: Request) => {
 
     // قراءة سياق متجر العميل بالكامل (بدون أي أرقام هواتف أو عناوين مشترين)
     let storeCtx: Record<string, unknown> = { name: 'متجري', slug: 'my-store', currency: 'EGP', products: [], accounting: { orders_count: 0, revenue_egp: 0, expenses_egp: 0, net_profit_egp: 0 } };
+    let verifiedStoreId: string | null = null;
     let targetStoreId = storeId;
     if (!targetStoreId) {
       const { data: firstSt } = await adminClient.from('stores').select('id').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1).maybeSingle();
@@ -850,7 +858,11 @@ Deno.serve(async (req: Request) => {
         .eq('id', targetStoreId)
         .eq('owner_id', user.id)
         .maybeSingle();
-      if (st) {
+      if (!st) {
+        try { await adminClient.rpc('refund_ai_quota', { p_user_id: user.id }); } catch {}
+        return jsonResp(req, 403, { error: 'store_forbidden' });
+      }
+      verifiedStoreId = st.id;
         const [{ data: prods }, { data: ordAgg }, { data: expRows }, { data: saleRows }] = await Promise.all([
           adminClient.from('products').select('id,name,description,sell_price,stock,image_url').eq('store_id', st.id).eq('is_active', true).limit(60),
           adminClient.from('orders').select('total,status').eq('store_id', st.id).limit(500),
@@ -877,7 +889,6 @@ Deno.serve(async (req: Request) => {
             net_profit_egp: Math.round((ordersRev + manualRev - expSum) * 100) / 100,
           },
         };
-      }
     }
 
     const comments = Array.isArray(payload.comments) ? payload.comments.map(c => String(c || '').slice(0, 300)).filter(Boolean) : [];
@@ -927,24 +938,24 @@ Deno.serve(async (req: Request) => {
     let updatedProducts = Array.isArray(storeCtx.products) ? [...(storeCtx.products as Array<Record<string, unknown>>)] : [];
     let publishedSlug = '';
     for (const act of toolActions) {
-      if (act.type === 'add_product' && targetStoreId) {
+      if (act.type === 'add_product' && verifiedStoreId) {
         const pName = String(act.name || '').trim().slice(0, 120);
         const pPrice = Math.max(0, Number(act.sell_price) || 0);
         const pStock = Math.max(0, Math.floor(Number(act.stock) || 10));
         if (pName) {
           const { data: insP } = await adminClient
             .from('products')
-            .insert({ store_id: targetStoreId, name: pName, description: String(act.description || '').slice(0, 500), sell_price: pPrice, cost_price: 0, stock: pStock, is_active: true })
+            .insert({ store_id: verifiedStoreId, name: pName, description: String(act.description || '').slice(0, 500), sell_price: pPrice, cost_price: 0, stock: pStock, is_active: true })
             .select('id,name,description,sell_price,stock,image_url')
             .maybeSingle();
           if (insP) updatedProducts.push(insP);
         }
-      } else if (act.type === 'update_product' && targetStoreId && act.id) {
+      } else if (act.type === 'update_product' && verifiedStoreId && act.id) {
         const patch: Record<string, unknown> = {};
         if (act.sell_price !== undefined) patch.sell_price = Math.max(0, Number(act.sell_price) || 0);
         if (act.name) patch.name = String(act.name).trim().slice(0, 120);
         if (Object.keys(patch).length) {
-          await adminClient.from('products').update(patch).eq('id', String(act.id)).eq('store_id', targetStoreId);
+          await adminClient.from('products').update(patch).eq('id', String(act.id)).eq('store_id', verifiedStoreId);
         }
       } else if (act.type === 'publish' && storeCtx.slug) {
         publishedSlug = String(storeCtx.slug);
@@ -975,7 +986,7 @@ Deno.serve(async (req: Request) => {
       if (!projectId) {
         const { data: newProj } = await adminClient
           .from('ai_projects')
-          .insert({ user_id: user.id, store_id: targetStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'builder' })
+          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store'), tier_mode: tierEng === 'pro' ? 'architect' : 'builder' })
           .select('id')
           .single();
         if (newProj?.id) projectId = newProj.id;
