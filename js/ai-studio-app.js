@@ -21,7 +21,9 @@
     if (low.includes('prompt_too_short')) return 'اكتب رسالتك أو طلبك بشكل أوضح أولاً.';
     if (low.includes('ai_provider_error') || low.includes('ai_not_configured') || low.includes('502') || low.includes('503')) return 'تعذر الاتصال بمحرك الذكاء الاصطناعي الآن، حاول مرة أخرى بعد لحظات.';
     if (low.includes('abort')) return 'تم إيقاف التنفيذ بناءً على طلبك.';
-    if (/^[a-z0-9_]+$/i.test(s) || /^http\s+\d+/i.test(s)) return 'حصلت مشكلة بسيطة أثناء تنفيذ الطلب، حاول مرة تانية.';
+    if (low.includes('duplicate') || low.includes('23505') || low.includes('slug')) return 'الرابط المختصر ده مستخدم بالفعل، جرّب اسم تاني.';
+    if (low.includes('stores_store_type_check') || low.includes('violates check constraint')) return 'تأكد من كتابة بيانات المتجر بشكل صحيح وحاول مرة تانية.';
+    if (/^[a-z0-9_]+$/i.test(s) || /^http\s+\d+/i.test(s) || s.includes('constraint')) return 'حصلت مشكلة بسيطة أثناء تنفيذ الطلب، حاول مرة تانية.';
     return s || 'حصلت مشكلة بسيطة، حاول مرة تانية.';
   }
 
@@ -576,7 +578,7 @@
     }
     try {
       const { data, error } = await sb.from('stores')
-        .insert({ owner_id: teState.session.user.id, name, slug, template_id: 'store', store_type: 'products', phone: wa, whatsapp: wa })
+        .insert({ owner_id: teState.session.user.id, name, slug, template_id: 'store', store_type: 'shop', phone: wa, whatsapp: wa })
         .select('id,name,slug,template_id,store_type,phone,whatsapp,city,working_hours,description')
         .single();
       if (error) throw error;
