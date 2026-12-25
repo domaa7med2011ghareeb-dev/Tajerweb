@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /ai-preview.html
+
+Sitemap: https://tajerweb.vercel.app/sitemap.xml

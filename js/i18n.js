@@ -217,7 +217,7 @@ Object.assign(T.ar,{
     errSlugReserved:'هذا الرابط محجوز، اختر رابطًا آخر',errSlugRateLimit:'تجاوزت الحد اليومي لتغيير الرابط (3 مرات يومياً)',errSlugSame:'اختر رابطاً مختلفاً عن الرابط الحالي',
     slugChangedOk:'تم تغيير رابط المتجر بنجاح.',
     storeNotFoundBody:'تأكد من صحة الرابط أو تواصل مع صاحب المتجر.',
-    storeUnavailableTitle:'الخدمة متوقفة مؤقتًا',storeUnavailableBody:'تعذر تحميل المتجر حاليًا، يرجى المحاولة مرة أخرى بعد قليل.',
+    storeUnavailableTitle:'الخدمة متوقفة مؤقتًا',storeUnavailableBody:'تعذر تحميل المتجر حاليًا، يرجى المحاولة مرة أخرى بعد قليل.',storeSuspendedTitle:'تم إيقاف هذا المتجر بواسطة الإدارة',storeSuspendedBrand:'تاجر ويب',
     profileTitle:'ملف المتجر',profileSub:'بيانات متجرك العامة التي تظهر للزوار: الشعار والوصف والمواعيد وحسابات التواصل.',
     logoLbl:'شعار المتجر (اختياري)',removeLogoBtn:'إزالة الشعار',
     cityLbl:'المدينة / المحافظة',cityPh:'مثلًا: القاهرة والجيزة',
@@ -361,7 +361,7 @@ Object.assign(T.en,{
     errSlugReserved:'This link is reserved, please choose another',errSlugRateLimit:'Daily limit reached (max 3 link changes per day)',errSlugSame:'Please choose a different link from the current one',
     slugChangedOk:'Store link updated successfully.',
     storeNotFoundBody:'Check the link or contact the store owner.',
-    storeUnavailableTitle:'Service temporarily unavailable',storeUnavailableBody:'Could not load the store right now. Please try again shortly.',
+    storeUnavailableTitle:'Service temporarily unavailable',storeUnavailableBody:'Could not load the store right now. Please try again shortly.',storeSuspendedTitle:'This store has been suspended by administration',storeSuspendedBrand:'Tajer Web',
     profileTitle:'Store profile',profileSub:'Public details shown on your store page: logo, description, hours, and social handles.',
     logoLbl:'Store logo (optional)',removeLogoBtn:'Remove logo',
     cityLbl:'City / Area',cityPh:'e.g. Cairo & Giza',
@@ -505,7 +505,7 @@ Object.assign(T.de,{
     errSlugReserved:'Dieser Link ist reserviert, bitte wählen Sie einen anderen',errSlugRateLimit:'Tageslimit erreicht (max. 3 Änderungen pro Tag)',errSlugSame:'Bitte wählen Sie einen anderen Link',
     slugChangedOk:'Shop-Link erfolgreich geändert.',
     storeNotFoundBody:'Prüfen Sie den Link oder kontaktieren Sie den Shop-Betreiber.',
-    storeUnavailableTitle:'Dienst vorübergehend nicht verfügbar',storeUnavailableBody:'Der Shop konnte gerade nicht geladen werden. Bitte versuchen Sie es gleich erneut.',
+    storeUnavailableTitle:'Dienst vorübergehend nicht verfügbar',storeUnavailableBody:'Der Shop konnte gerade nicht geladen werden. Bitte versuchen Sie es gleich erneut.',storeSuspendedTitle:'Dieser Shop wurde von der Verwaltung gesperrt',storeSuspendedBrand:'Tajer Web',
     profileTitle:'Shop-Profil',profileSub:'Öffentliche Angaben auf Ihrer Shop-Seite: Logo, Beschreibung, Öffnungszeiten und Social-Media-Namen.',
     logoLbl:'Shop-Logo (optional)',removeLogoBtn:'Logo entfernen',
     cityLbl:'Stadt / Region',cityPh:'z. B. Kairo & Gizeh',
@@ -649,7 +649,7 @@ Object.assign(T.fr,{
     errSlugReserved:'Ce lien est réservé, veuillez en choisir un autre',errSlugRateLimit:'Limite quotidienne atteinte (3 changements max par jour)',errSlugSame:'Veuillez choisir un lien différent de l’actuel',
     slugChangedOk:'Le lien de la boutique a été mis à jour.',
     storeNotFoundBody:'Vérifiez le lien ou contactez le propriétaire de la boutique.',
-    storeUnavailableTitle:'Service temporairement indisponible',storeUnavailableBody:'Impossible de charger la boutique pour le moment. Veuillez réessayer bientôt.',
+    storeUnavailableTitle:'Service temporairement indisponible',storeUnavailableBody:'Impossible de charger la boutique pour le moment. Veuillez réessayer bientôt.',storeSuspendedTitle:'Cette boutique a été suspendue par l’administration',storeSuspendedBrand:'Tajer Web',
     profileTitle:'Profil de la boutique',profileSub:'Informations publiques affichées sur votre boutique : logo, description, horaires et réseaux sociaux.',
     logoLbl:'Logo de la boutique (facultatif)',removeLogoBtn:'Supprimer le logo',
     cityLbl:'Ville / Région',cityPh:'ex. Le Caire et Gizeh',
@@ -713,6 +713,7 @@ Object.assign(T.ar,{
   },
   admin:{
     title:'لوحة إدارة المنصة',
+    suspendEmailPh:'إيميل الحساب...',suspendReasonPh:'سبب الإيقاف...',suspendBtn:'إيقاف الحساب',activateAccBtn:'تفعيل الحساب',suspendNeedReason:'يرجى كتابة سبب الإيقاف أولًا.',suspendSuccess:'تم تحديث حالة الحساب ومتاجره بنجاح.',
     sub:'مراقبة المتاجر والحسابات وطلبات التصدير (متاحة فقط لحسابات الأدمن).',
     deniedTitle:'غير مصرح بالدخول (403)',
     deniedBody:'هذه الصفحة مخصصة لمسؤول المنصة فقط.',
@@ -846,6 +847,7 @@ Object.assign(T.en,{
   },
   admin:{
     title:'Platform Admin Panel',
+    suspendEmailPh:'Account email...',suspendReasonPh:'Suspension reason...',suspendBtn:'Suspend Account',activateAccBtn:'Activate Account',suspendNeedReason:'Please enter a suspension reason.',suspendSuccess:'Account and stores status updated.',
     sub:'Monitor stores, user accounts, and export requests (restricted to admin role).',
     deniedTitle:'Access Denied (403)',
     deniedBody:'This section is restricted to platform administrators.',
@@ -979,6 +981,7 @@ Object.assign(T.de,{
   },
   admin:{
     title:'Plattform-Verwaltung',
+    suspendEmailPh:'Konto-E-Mail...',suspendReasonPh:'Sperrgrund...',suspendBtn:'Konto sperren',activateAccBtn:'Konto aktivieren',suspendNeedReason:'Bitte Sperrgrund angeben.',suspendSuccess:'Konto- und Shop-Status aktualisiert.',
     sub:'Shops, Konten und Export-Anfragen verwalten (nur für Admins).',
     deniedTitle:'Zugriff verweigert (403)',
     deniedBody:'Dieser Bereich ist nur für Administratoren zugänglich.',
@@ -1112,6 +1115,7 @@ Object.assign(T.fr,{
   },
   admin:{
     title:'Administration de la plateforme',
+    suspendEmailPh:'E-mail du compte...',suspendReasonPh:'Motif de suspension...',suspendBtn:'Suspendre le compte',activateAccBtn:'Activer le compte',suspendNeedReason:'Veuillez saisir un motif.',suspendSuccess:'Statut du compte et des boutiques mis à jour.',
     sub:'Suivi des boutiques, des utilisateurs et des demandes d’export (réservé aux admins).',
     deniedTitle:'Accès refusé (403)',
     deniedBody:'Cet espace est réservé aux administrateurs de la plateforme.',
@@ -1263,11 +1267,11 @@ Object.assign(T.ar,{
     currentBadge:'باقتك الحالية',freeForever:'0 ج.م — مجانًا للأبد',perSub:'/ دفعة لمرة واحدة',
     unlimited:'غير محدود',unlimitedProds:'منتجات غير محدودة',prods15:`حتى ${_PL.FREE_PRODUCT_LIMIT} منتجًا/متجر`,
     storesWord:'متاجر',freePerMonth:'مجاني/شهر',freeOnce30d:`1 مجاني (أول ${_PL.FREE_ZIP_DAYS} يوم)`,thenLbl:'ثم',
-    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مهندس AI السحابي',aiLocked:'مقفول (معاينة فقط)',aiPlus:'100% يوميًا (تتجدد كل يوم)',aiPro:'بلا حدود + وضع المهندس',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
+    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مهندس تاجر AI',aiLocked:'5 طلبات تجربة يوميًا',aiPlus:'15 طلبًا يوميًا (100%)',aiPro:'30 طلبًا يوميًا (ضعف بلس)',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
     perks:{
       merchant:['متجر عام + الهويات الـ 10 مجانًا','لوحة الأرباح والمصاريف وحاسبة التسعير','معاينة استوديو AI (بدون تعديل)'],
       plus:['فتح استوديو AI «قول فكرتك ونحولها سوا»','رصيد AI يومي 100% يتجدد كل 24 ساعة','تعديل ملفات الموقع + فحص الأمان التلقائي'],
-      pro:['استوديو AI بلا حدود يوميًا ولا يتوقف','وضع المهندس المتقدم لتصاميم احترافية أضخم','متاجر ومنتجات بلا حدود + 3 تصديرات ZIP مجانية/شهر']
+      pro:['30 طلب AI يوميًا (ضعف باقة بلس)','وضع المهندس المتقدم وهويات تصميم فاخرة','متاجر ومنتجات بلا حدود + 3 تصديرات ZIP مجانية/شهر']
     },
     upgradeBtn:'طلب الترقية عبر واتساب',
     upgradeWaMsg:'مرحبًا، أريد ترقية حسابي ({email}) إلى باقة: {plan}',
@@ -1771,7 +1775,7 @@ Object.assign(T.fr,{
 Object.assign(T.ar,{ai:{
   kicker:'استوديو البناء الذكي',headline:'قول فكرتك ونحولها سوا',
   sub:'مهندس مواقع سحابي يكتب ويعدّل ملفات متجرك، ويراجع الأمان والتصميم تلقائيًا قبل التسليم.',
-  quotaTitle:'طاقة الـ AI',unlimitedLbl:'بلا حدود (تاجر برو)',quotaLbl:'{pct}% متبقي ({rem}/{cap})',
+  quotaTitle:'طاقة الـ AI',unlimitedLbl:'30 طلبًا/يوم (تاجر برو)',quotaLbl:'{pct}% متبقي ({rem}/{cap})',
   resetNote:'يتجدد الرصيد إلى 100% تلقائيًا كل 24 ساعة بتوقيت القاهرة.',
   lockedBadge:'مقفول على الباقة الحالية',lockedTitle:'افتح مهندس الـ AI بترقية باقتك',
   lockedSub:'استوديو الذكاء الاصطناعي متاح في باقة تاجر بلس (100% يوميًا) وباقة تاجر برو (بلا حدود وتصميمات أضخم). لن يتم تعديل أي ملف على جهازك قبل الدفع.',
@@ -1801,7 +1805,7 @@ Object.assign(T.ar,{ai:{
   auditTitle:'تقرير المراجعة الأمنية والجودة',
   auditItems:{viewport:'توافق شاشات الموبايل (Viewport)',lang_dir:'دعم اللغة والاتجاه RTL/LTR',no_inline_script:'منع أي سكربت مضمن غير آمن',no_inline_handlers:'منع أحداث HTML المضمنة',no_eval:'خلو الكود من eval وFunction',no_secret_keys:'خلو الملفات من أي مفاتيح سرية',xss_esc:'تطبيق esc() وsafeUrl() ضد XSS',strict_csp:'وجود CSP صارم في vercel.json',css_responsive:'تصميم متجاوب لجميع الشاشات',valid_json:'سلامة ملفات JSON وmanifest'},
   errShort:'اكتب وصفًا أوضح (3 أحرف على الأقل)',planLockedErr:'هذه الميزة متاحة فقط لباقات تاجر بلس وتاجر برو.',
-  quotaExhausted:'انتهت طاقة الـ AI لليوم (0%). ستتجدد 100% غدًا، أو رقّي إلى برو لاستخدام بلا حدود.',
+  quotaExhausted:'انتهت محاولات اليوم للذكاء الاصطناعي. ستتجدد تلقائيًا غدًا، أو يمكنك الترقية لباقة أعلى.',
   rateLimited:'طلبات سريعة جدًا، انتظر دقيقة وجرّب مجددًا.',
   notConfigured:'مفتاح AI السحابي غير مفعّل بعد على السيرفر (أضف GEMINI_API_KEY أو ANTHROPIC_API_KEY في Supabase Secrets).',
   errTimeout:'استغرق الطلب وقتًا أطول من المعتاد، حاول تقليل المطلوب أو أعد المحاولة.',
@@ -1829,7 +1833,7 @@ Object.assign(T.ar,{ai:{
 Object.assign(T.en,{ai:{
   kicker:'Cloud AI Architect',headline:'Tell us your idea & we build it together',
   sub:'A cloud AI engineer that writes and edits your storefront files and runs an automatic security & UX audit before delivery.',
-  quotaTitle:'AI Energy',unlimitedLbl:'Unlimited (Tajer Pro)',quotaLbl:'{pct}% left ({rem}/{cap})',
+  quotaTitle:'AI Energy',unlimitedLbl:'30/day (Tajer Pro)',quotaLbl:'{pct}% left ({rem}/{cap})',
   resetNote:'Resets automatically to 100% every 24 hours (Cairo time).',
   lockedBadge:'Upgrade required',lockedTitle:'Unlock the Cloud AI Architect',
   lockedSub:'Available on Tajer Plus (100% daily quota) and Tajer Pro (unlimited + advanced architecture). Zero files touch your device before payment.',
@@ -1887,7 +1891,7 @@ Object.assign(T.en,{ai:{
 Object.assign(T.de,{ai:{
   kicker:'Cloud-KI-Architekt',headline:'Sag uns deine Idee – wir bauen sie zusammen',
   sub:'Ein Cloud-KI-Ingenieur schreibt und prüft deine Shop-Dateien automatisch auf Sicherheit und Design.',
-  quotaTitle:'KI-Energie',unlimitedLbl:'Unbegrenzt (Tajer Pro)',quotaLbl:'{pct}% übrig ({rem}/{cap})',
+  quotaTitle:'KI-Energie',unlimitedLbl:'30/Tag (Tajer Pro)',quotaLbl:'{pct}% übrig ({rem}/{cap})',
   resetNote:'Wird alle 24 Stunden automatisch auf 100 % zurückgesetzt.',
   lockedBadge:'Upgrade erforderlich',lockedTitle:'Cloud-KI-Studio freischalten',
   lockedSub:'Verfügbar in Tajer Plus (100 % täglich) und Tajer Pro (unbegrenzt). Keine Dateien auf deinem Gerät vor Zahlung.',
@@ -1945,7 +1949,7 @@ Object.assign(T.de,{ai:{
 Object.assign(T.fr,{ai:{
   kicker:'Architecte IA Cloud',headline:'Dites votre idée et créons-la ensemble',
   sub:'Un ingénieur IA cloud génère vos fichiers boutique et lance un audit de sécurité avant livraison.',
-  quotaTitle:'Énergie IA',unlimitedLbl:'Illimité (Tajer Pro)',quotaLbl:'{pct}% restants ({rem}/{cap})',
+  quotaTitle:'Énergie IA',unlimitedLbl:'30/jour (Tajer Pro)',quotaLbl:'{pct}% restants ({rem}/{cap})',
   resetNote:'Réinitialisé automatiquement à 100 % toutes les 24 heures.',
   lockedBadge:'Mise à niveau requise',lockedTitle:'Débloquer l’Architecte IA',
   lockedSub:'Disponible avec Tajer Plus (100 %/jour) et Tajer Pro (illimité). Aucun fichier sur votre appareil avant paiement.',

@@ -153,7 +153,7 @@ return `<header class="top" aria-label="${esc(L.brand)}">
       <button type="button" class="dock-item" data-tone="amber" data-act="scroll" data-target="templates"><span class="dock-ico">${dockIconSvg('templates')}</span><span class="dock-lbl">${esc(L.templates)}</span></button>
       <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-lbl">${esc(L.how)}</span></button>
       <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.plansLink)}</span></button>
-      <a class="dock-item dock-ai" data-tone="gold" href="#ai"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.aiNav)}</span></a>
+      <a class="dock-item dock-ai" data-tone="gold" href="/ai-studio"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.aiNav)}</span></a>
       <a class="dock-item" data-tone="slate" href="#about"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.aboutLink)}</span></a>
       <a class="dock-item" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
       <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-lbl">${esc(L.contact)}</span></a>
@@ -585,7 +585,8 @@ function vDashboard(){const L=T[state.lang];
     const P=L.plansUi||{};
     const onboardHtml=typeof renderOnboardingBar==='function'?renderOnboardingBar(stores):'';
     const createFormHtml=typeof renderCreateStoreFormHtml==='function'?renderCreateStoreFormHtml():'';
-    const aiBlock=typeof renderAiStudioTab==='function'?renderAiStudioTab(null):'';
+    const aiL=L.ai&&L.ai.aiLauncher;
+    const aiBlock=aiL?`<div class="dhead"><div><strong>${esc(aiL.title)}</strong><p class="note" style="margin:3px 0 0">${esc(aiL.sub)}</p></div><a class="btn sm" href="/ai-studio">${esc(aiL.btn)}</a></div>`:'';
     const plansBlock=typeof renderPlansCardsHtml==='function'
       ?`<div class="panel stack" style="margin-top:14px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
       :'';
@@ -686,6 +687,12 @@ function vStore(slug){const L=T[state.lang];
   }
   if(sv.notFound){
     return `<section class="narrow center"><div class="panel stack"><h1>${L.storeNotFound}</h1><p class="muted">${esc(D.storeNotFoundBody||'')}</p><div><a class="btn" href="#">${L.goHome}</a></div></div></section>`;
+  }
+  if(sv.suspended){
+    return `<section class="narrow center"><div class="panel stack">
+      <h1>${esc(D.storeSuspendedTitle||'تم إيقاف هذا المتجر بواسطة الإدارة')}</h1>
+      <p class="note" style="font-size:12px;opacity:.75;margin:0">${esc(D.storeSuspendedBrand||'تاجر ويب')}</p>
+    </div></section>`;
   }
   if(sv.error||!sv.store){
     return `<section class="narrow center"><div class="panel stack"><h1>${esc(D.storeUnavailableTitle||L.errLoadStore)}</h1><p class="muted">${esc(D.storeUnavailableBody||'')}</p><div class="row" style="justify-content:center"><button type="button" class="btn" data-act="retryStore" data-slug="${esc(slug)}">${L.retryBtn}</button><a class="btn ghost" href="#">${L.goHome}</a></div></div></section>`;

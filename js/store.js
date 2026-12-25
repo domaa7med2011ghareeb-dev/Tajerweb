@@ -386,7 +386,7 @@ async function loadPublicStore(slug,force){
     (Date.now()-(Number(state.storeView.fetchedAt)||0)>2000)||
     (state.ai&&Number(state.ai.publishedAt||0)>(Number(state.storeView.fetchedAt)||0))
   );
-  if(!force&&!expiredCache&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||state.storeView.store||state.storeView.notFound)) return;
+  if(!force&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||(!expiredCache&&(state.storeView.store||state.storeView.notFound||state.storeView.suspended)))) return;
   const seq=++storeViewSeq;
   if(!sb||!sb.from){
     state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
@@ -405,7 +405,12 @@ async function loadPublicStore(slug,force){
       return;
     }
     if(!storeData){
-      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:true,error:false};
+      let isSuspended=false;
+      try{
+        const stRes=await sb.rpc('check_store_public_status',{p_slug:clean});
+        if(stRes&&!stRes.error&&stRes.data&&stRes.data.exists&&!stRes.data.is_active) isSuspended=true;
+      }catch(_){}
+      state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:Date.now(),loading:false,notFound:!isSuspended,suspended:isSuspended,error:false};
       state.storeOrderLast=null;
       renderStoreIfHere(clean);
       return;
