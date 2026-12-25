@@ -687,6 +687,12 @@ function vStore(slug){const L=T[state.lang];
   if(sv.notFound){
     return `<section class="narrow center"><div class="panel stack"><h1>${L.storeNotFound}</h1><p class="muted">${esc(D.storeNotFoundBody||'')}</p><div><a class="btn" href="#">${L.goHome}</a></div></div></section>`;
   }
+  if(sv.suspended){
+    return `<section class="narrow center"><div class="panel stack">
+      <h1>${esc(D.storeSuspendedTitle||'تم إيقاف هذا المتجر بواسطة الإدارة')}</h1>
+      <p class="note" style="font-size:12px;opacity:.75;margin:0">${esc(D.storeSuspendedBrand||'تاجر ويب')}</p>
+    </div></section>`;
+  }
   if(sv.error||!sv.store){
     return `<section class="narrow center"><div class="panel stack"><h1>${esc(D.storeUnavailableTitle||L.errLoadStore)}</h1><p class="muted">${esc(D.storeUnavailableBody||'')}</p><div class="row" style="justify-content:center"><button type="button" class="btn" data-act="retryStore" data-slug="${esc(slug)}">${L.retryBtn}</button><a class="btn ghost" href="#">${L.goHome}</a></div></div></section>`;
   }

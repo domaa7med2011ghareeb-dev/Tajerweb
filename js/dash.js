@@ -363,8 +363,11 @@ function renderDashWorkspace(stores){
   const limitReachedBox=(!demoMode&&maxStores!==null&&stores.length>=maxStores)
     ?`<div class="store-limit-msg"><span class="note">${esc(String(L.storeLimitUpgradeMsg||'').replace('{max}',String(maxStores)).replace('{plan}',upgradePlanName))}</span> <button type="button" class="btn ghost sm" data-act="dashTab" data-tab="plans">${esc(L.upgradeNowBtn)}</button></div>`
     :'';
-  const addStoreAction=canAddStore
+  const addStoreAction=!demoMode
     ?`<button type="button" class="btn sm" data-act="openNewStore">+ ${esc(L.addStoreBtn)}</button>`
+    :'';
+  const storeLimitNoticeHtml=state.dash.storeLimitNotice
+    ?`<p class="err" role="alert" style="margin:6px 0 0">${esc(state.dash.storeLimitNotice)} <button type="button" class="btn ghost sm" data-act="dashTab" data-tab="plans">${esc(L.upgradeNowBtn)}</button></p>`
     :'';
 
   const switcherControl=stores.length>1
@@ -380,6 +383,7 @@ function renderDashWorkspace(stores){
       ${!demoMode?`<div class="row" style="align-items:center;gap:10px"><span class="badge store-counter-badge">${esc(counterTxt)}</span>${addStoreAction}</div>`:''}
     </div>
     ${limitReachedBox}
+    ${storeLimitNoticeHtml}
   </div>`;
 
   const newStoreForm=(canAddStore&&state.dash.newStoreOpen)?renderCreateStoreFormHtml({cancelAct:'closeNewStore'}):'';

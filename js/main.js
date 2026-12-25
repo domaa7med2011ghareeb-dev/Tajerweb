@@ -187,6 +187,26 @@ function render(){
   headerOffsetY=0;upIntentAccum=0;downIntentAccum=0;
   if(pendingScroll){const id=pendingScroll;pendingScroll=null;setTimeout(()=>{const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:state.reduceMotion?'auto':'smooth'})},80)}
   setupReveal();
+  autoDismissSuccessBanners();
+}
+
+let successBannerTimer=0;
+function autoDismissSuccessBanners(){
+  if(successBannerTimer) clearTimeout(successBannerTimer);
+  const mc=document.getElementById('mainContent');
+  if(!mc) return;
+  const banners=[...mc.querySelectorAll('.banner:not(.demo-banner):not(.no-autohide)')];
+  if(!banners.length) return;
+  successBannerTimer=setTimeout(()=>{
+    banners.forEach((b)=>{ try{ b.remove(); }catch(_){} });
+    if(state.dash){
+      state.dash.prodFormOk='';state.dash.expOk='';state.dash.saleOk='';
+      state.dash.profileOk='';state.dash.orderOk='';state.dash.slugChangeOk='';
+    }
+    state.storeCreatedOk=false;
+    if(state.admin) state.admin.msg='';
+    if(state.ai) state.ai.notice='';
+  },3000);
 }
 
 function syncA11yUi(){
@@ -406,7 +426,18 @@ document.addEventListener('click',e=>{
   }
   else if(a==='openNewStore'){
     closeAcctMenu(false);
-    state.dash.newStoreOpen=true;
+    const L=T[state.lang];
+    const stores=Array.isArray(state.myStores)?state.myStores:[];
+    const maxStores=typeof getMerchantMaxStores==='function'?getMerchantMaxStores():null;
+    const plan=(state.profile&&state.profile.plan)||'merchant';
+    const upgName=(L.plansUi&&L.plansUi.names&&L.plansUi.names[plan==='plus'?'pro':'plus'])||(plan==='plus'?'تاجر برو':'تاجر بلس');
+    if(maxStores!==null&&stores.length>=maxStores){
+      state.dash.newStoreOpen=false;
+      state.dash.storeLimitNotice=String(L.storeLimitUpgradeMsg||'وصلت للحد الأقصى لمتاجر باقتك ({max}). قم بالترقية إلى {plan}.').replace('{max}',String(maxStores)).replace('{plan}',upgName);
+    }else{
+      state.dash.storeLimitNotice='';
+      state.dash.newStoreOpen=true;
+    }
     if((location.hash.slice(1)||'home')!=='dashboard') location.hash='dashboard';
     else render();
   }
@@ -500,6 +531,10 @@ document.addEventListener('click',e=>{
   else if(a==='adminToggleStore'&&typeof toggleAdminStore==='function') toggleAdminStore(el.dataset.id,el.dataset.next==='1',el);
   else if(a==='adminClearStoreSearch'&&typeof clearAdminStoreSearch==='function') clearAdminStoreSearch();
   else if(a==='adminClearUserSearch'&&typeof clearAdminUserSearch==='function') clearAdminUserSearch();
+  else if(a==='adminActivateByEmail'&&typeof handleAdminSuspendAccount==='function'){
+    const f=el.closest('form[data-form="admin-suspend-account"]');
+    if(f) handleAdminSuspendAccount(f,false);
+  }
   else if(a==='adminExportAction'&&typeof handleAdminExportAction==='function') handleAdminExportAction(el.dataset.id,el.dataset.op,el);
   else if(a==='adminReload'&&typeof loadAdminData==='function') loadAdminData(true);
   else if(a==='editProd') startEditProd(el.dataset.id);
@@ -648,6 +683,7 @@ document.addEventListener('submit',e=>{
   else if(k==='ai-prompt'&&typeof handleAiPromptSubmit==='function') handleAiPromptSubmit(f);
   else if(k==='admin-store-search'&&typeof handleAdminStoreSearch==='function') handleAdminStoreSearch(f);
   else if(k==='admin-user-search'&&typeof handleAdminUserSearch==='function') handleAdminUserSearch(f);
+  else if(k==='admin-suspend-account'&&typeof handleAdminSuspendAccount==='function') handleAdminSuspendAccount(f,true);
   else if(k==='change-slug') handleChangeStoreSlug(f);
   else if(k==='demo-items'){const v=String(new FormData(f).get('item')||'').trim();if(v){(state.demo[f.dataset.id]=state.demo[f.dataset.id]||[]).push(v);render()}}
   else if(k==='demo-contact'){document.getElementById('demoNote').hidden=false;f.reset()}

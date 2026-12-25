@@ -158,6 +158,35 @@ async function toggleAdminStore(storeId,nextActive,btn){
   }
 }
 
+async function handleAdminSuspendAccount(form, suspendFlag){
+  if(!isAdminUser()||!sb||!sb.rpc) return;
+  const A=T[state.lang].admin;
+  const fd=new FormData(form);
+  const email=String(fd.get('email')||'').trim().toLowerCase();
+  const reason=String(fd.get('reason')||'').trim();
+  state.admin.msg='';
+  state.admin.err='';
+  if(!email||!email.includes('@')){state.admin.err=A.errAction;render();return}
+  if(suspendFlag&&reason.length<2){state.admin.err=A.suspendNeedReason||'يرجى كتابة سبب الإيقاف.';render();return}
+  try{
+    const {error}=await sb.rpc('admin_suspend_account',{p_email:email,p_suspend:!!suspendFlag,p_reason:reason});
+    if(error) throw error;
+    const [ovRes,stData,usData]=await Promise.all([sb.rpc('admin_overview'),fetchAdminStores(),fetchAdminUsers()]);
+    if(ovRes&&!ovRes.error&&ovRes.data) state.admin.overview=ovRes.data;
+    state.admin.stores=Array.isArray(stData.rows)?stData.rows:[];
+    state.admin.storesTotal=Number(stData.total)||0;
+    state.admin.users=Array.isArray(usData.rows)?usData.rows:[];
+    state.admin.usersTotal=Number(usData.total)||0;
+    state.admin.msg=A.suspendSuccess||A.savedOk;
+    form.reset();
+  }catch(e){
+    if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(e)){handleExpiredSession();return}
+    state.admin.err=A.errAction;
+  }finally{
+    render();
+  }
+}
+
 async function setAdminUserPlan(userId,plan,sel){
   if(!isAdminUser()||!sb||!sb.rpc||!userId) return;
   if(!['merchant','plus','pro'].includes(plan)) return;
@@ -251,6 +280,12 @@ function vAdmin(){
   if(tab==='stores'){
     const rows=state.admin.stores||[];
     bodyHtml=`<div class="panel stack">
+      <form data-form="admin-suspend-account" class="row dash-search-form" style="flex-wrap:wrap;gap:8px" novalidate>
+        <input name="email" type="email" dir="ltr" class="dash-search-input" placeholder="${esc(A.suspendEmailPh||'البريد الإلكتروني للحساب...')}" aria-label="${esc(A.suspendEmailPh||'Email')}">
+        <input name="reason" type="text" class="dash-search-input" placeholder="${esc(A.suspendReasonPh||'سبب الإيقاف (مطلوب عند الإيقاف)...')}" aria-label="${esc(A.suspendReasonPh||'Reason')}">
+        <button type="submit" class="btn sm" data-suspend="1">${esc(A.suspendBtn||'إيقاف الحساب ومتاجره')}</button>
+        <button type="button" class="btn sm ghost" data-act="adminActivateByEmail">${esc(A.activateAccBtn||'تفعيل الحساب')}</button>
+      </form>
       <div class="dhead">
         <form data-form="admin-store-search" class="row dash-search-form" novalidate>
           <input name="q" class="dash-search-input" value="${esc(state.admin.storesQuery||'')}" placeholder="${esc(A.searchStoresPh)}" aria-label="${esc(A.searchStoresPh)}">
@@ -288,6 +323,12 @@ function vAdmin(){
   }else if(tab==='users'){
     const rows=state.admin.users||[];
     bodyHtml=`<div class="panel stack">
+      <form data-form="admin-suspend-account" class="row dash-search-form" style="flex-wrap:wrap;gap:8px" novalidate>
+        <input name="email" type="email" dir="ltr" class="dash-search-input" placeholder="${esc(A.suspendEmailPh||'البريد الإلكتروني للحساب...')}" aria-label="${esc(A.suspendEmailPh||'Email')}">
+        <input name="reason" type="text" class="dash-search-input" placeholder="${esc(A.suspendReasonPh||'سبب الإيقاف (مطلوب عند الإيقاف)...')}" aria-label="${esc(A.suspendReasonPh||'Reason')}">
+        <button type="submit" class="btn sm" data-suspend="1">${esc(A.suspendBtn||'إيقاف الحساب ومتاجره')}</button>
+        <button type="button" class="btn sm ghost" data-act="adminActivateByEmail">${esc(A.activateAccBtn||'تفعيل الحساب')}</button>
+      </form>
       <div class="dhead">
         <form data-form="admin-user-search" class="row dash-search-form" novalidate>
           <input name="q" class="dash-search-input" value="${esc(state.admin.usersQuery||'')}" placeholder="${esc(A.searchUsersPh)}" aria-label="${esc(A.searchUsersPh)}">
@@ -319,6 +360,12 @@ function vAdmin(){
   }else if(tab==='errors'){
     const rows=state.admin.errors||[];
     bodyHtml=`<div class="panel stack">
+      <form data-form="admin-suspend-account" class="row dash-search-form" style="flex-wrap:wrap;gap:8px" novalidate>
+        <input name="email" type="email" dir="ltr" class="dash-search-input" placeholder="${esc(A.suspendEmailPh||'البريد الإلكتروني للحساب...')}" aria-label="${esc(A.suspendEmailPh||'Email')}">
+        <input name="reason" type="text" class="dash-search-input" placeholder="${esc(A.suspendReasonPh||'سبب الإيقاف (مطلوب عند الإيقاف)...')}" aria-label="${esc(A.suspendReasonPh||'Reason')}">
+        <button type="submit" class="btn sm" data-suspend="1">${esc(A.suspendBtn||'إيقاف الحساب ومتاجره')}</button>
+        <button type="button" class="btn sm ghost" data-act="adminActivateByEmail">${esc(A.activateAccBtn||'تفعيل الحساب')}</button>
+      </form>
       <div class="dhead">
         <h2 style="font-size:calc(18px * var(--fz));margin:0">${esc(A.tabErrors)}</h2>
         <button type="button" class="btn sm ghost" data-act="adminReload">${esc(A.refreshBtn)}</button>
@@ -345,6 +392,12 @@ function vAdmin(){
     const rows=state.admin.exports||[];
     const storeMap=new Map((state.admin.stores||[]).map(s=>[s.id,s.name]));
     bodyHtml=`<div class="panel stack">
+      <form data-form="admin-suspend-account" class="row dash-search-form" style="flex-wrap:wrap;gap:8px" novalidate>
+        <input name="email" type="email" dir="ltr" class="dash-search-input" placeholder="${esc(A.suspendEmailPh||'البريد الإلكتروني للحساب...')}" aria-label="${esc(A.suspendEmailPh||'Email')}">
+        <input name="reason" type="text" class="dash-search-input" placeholder="${esc(A.suspendReasonPh||'سبب الإيقاف (مطلوب عند الإيقاف)...')}" aria-label="${esc(A.suspendReasonPh||'Reason')}">
+        <button type="submit" class="btn sm" data-suspend="1">${esc(A.suspendBtn||'إيقاف الحساب ومتاجره')}</button>
+        <button type="button" class="btn sm ghost" data-act="adminActivateByEmail">${esc(A.activateAccBtn||'تفعيل الحساب')}</button>
+      </form>
       <div class="dhead">
         <h2 style="font-size:calc(18px * var(--fz));margin:0">${esc(A.tabExports)}</h2>
         <button type="button" class="btn sm ghost" data-act="adminReload">${esc(A.refreshBtn)}</button>

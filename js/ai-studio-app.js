@@ -394,6 +394,7 @@
     </div>`;
   }
 
+  let noticeTimer = 0;
   function render() {
     const root = document.getElementById('teApp');
     if (!root) return;
@@ -477,6 +478,14 @@
     if (teState.outTab === 'preview' && teState.files.length) {
       previewReady = false;
       latestPayload = buildPreviewPayload(teState.files);
+    }
+    if (noticeTimer) clearTimeout(noticeTimer);
+    if (teState.notice) {
+      noticeTimer = setTimeout(() => {
+        teState.notice = '';
+        const nEl = document.querySelector('#teApp .te-ok');
+        if (nEl) nEl.remove();
+      }, 3000);
     }
   }
 
