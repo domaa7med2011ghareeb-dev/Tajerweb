@@ -844,22 +844,15 @@ Deno.serve(async (req: Request) => {
     if (!st) return jsonResp(req, 403, { error: 'store_forbidden', message: 'هذا المتجر غير مرتبط بحسابك الحالي.' });
 
     let pid = typeof payload.project_id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.project_id) ? payload.project_id : '';
-    if (!pid) {
-      const { data: exP } = await adminClient.from('ai_projects').select('id').eq('user_id', user.id).eq('store_id', st.id).order('updated_at', { ascending: false }).limit(1).maybeSingle();
-      if (exP?.id) pid = exP.id;
-    }
-    if (!pid) {
-      const { data: newP } = await adminClient.from('ai_projects').insert({ user_id: user.id, store_id: st.id, title: String(st.name || 'Store').slice(0, 90), tier_mode: 'standard' }).select('id').single();
-      if (newP?.id) pid = newP.id;
-    }
-    if (pid && incomingFiles.length) {
-      const nowIso = new Date().toISOString();
-      await adminClient.from('ai_files').upsert(
-        incomingFiles.map(f => ({ project_id: pid, path: f.path, content: f.content, updated_at: nowIso })),
-        { onConflict: 'project_id,path' }
-      );
-      await adminClient.from('ai_projects').update({ updated_at: nowIso }).eq('id', pid);
-    }
+    const { data: savedPid, error: saveErr } = await userClient.rpc('save_ai_workspace', {
+      p_store_id: st.id,
+      p_title: String(st.name || 'Store').slice(0, 90),
+      p_tier_mode: 'standard',
+      p_files: incomingFiles.map(f => ({ path: f.path, content: f.content })),
+      p_audit: null,
+    });
+    if (saveErr) console.error('save_ai_workspace publish error:', saveErr.message);
+    if (savedPid) pid = String(savedPid);
     return jsonResp(req, 200, { ok: true, project_id: pid || null, published_slug: st.slug });
   }
 
@@ -1091,26 +1084,15 @@ Deno.serve(async (req: Request) => {
 
     const verification = finalFiles.length ? verifyGeneratedProject(finalFiles) : { ok: true, issues: [] };
     if (finalFiles.length) {
-      if (!projectId) {
-        const { data: newProj, error: projErr } = await adminClient
-          .from('ai_projects')
-          .insert({ user_id: user.id, store_id: verifiedStoreId, title: String(storeCtx.name || 'Store').slice(0, 90), tier_mode: tierEng === 'pro' ? 'architect' : 'standard' })
-          .select('id')
-          .single();
-        if (projErr) console.error('ai_projects insert error:', projErr.message);
-        if (newProj?.id) projectId = newProj.id;
-      }
-      if (projectId) {
-        await adminClient.from('ai_files').upsert(
-          finalFiles.map(f => ({ project_id: projectId, path: f.path, content: f.content, updated_at: new Date().toISOString() })),
-          { onConflict: 'project_id,path' }
-        );
-        await adminClient.from('ai_projects').update({ last_audit: auditProjectFiles(finalFiles), updated_at: new Date().toISOString() }).eq('id', projectId);
-        await adminClient.from('ai_messages').insert([
-          { project_id: projectId, role: 'user', content: prompt.slice(0, 8000), files_changed: [] },
-          { project_id: projectId, role: 'assistant', content: replyTxt.slice(0, 8000), files_changed: finalFiles.map(f => f.path) },
-        ]);
-      }
+      const { data: savedPid, error: saveErr } = await userClient.rpc('save_ai_workspace', {
+        p_store_id: verifiedStoreId,
+        p_title: String(storeCtx.name || 'Store').slice(0, 90),
+        p_tier_mode: tierEng === 'pro' ? 'architect' : 'standard',
+        p_files: finalFiles.map(f => ({ path: f.path, content: f.content })),
+        p_audit: auditProjectFiles(finalFiles),
+      });
+      if (saveErr) console.error('save_ai_workspace execute error:', saveErr.message);
+      if (savedPid) projectId = String(savedPid);
     }
 
     return jsonResp(req, 200, {
