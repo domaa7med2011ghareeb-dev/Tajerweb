@@ -157,7 +157,7 @@ function render(){
   let m,body;
   if(h==='home') body=vHome();
   else if(h==='templates'||h==='how'||h==='plans'){pendingScroll=h;body=vHome()}
-  else if(h==='ai') body=typeof vAiHub==='function'?vAiHub():vNotFound();
+  else if(h==='ai'){location.replace('/ai-studio');return}
   else if((m=h.match(/^preview-([0-9a-f-]{36})$/i))){if(typeof loadStandaloneAiPreview==='function')loadStandaloneAiPreview(m[1]);body=typeof vAiStandalonePreview==='function'?vAiStandalonePreview(m[1]):vNotFound();}
   else if(h==='about') body=typeof vAbout==='function'?vAbout():vNotFound();
   else if(h==='privacy') body=typeof vPrivacy==='function'?vPrivacy():vNotFound();

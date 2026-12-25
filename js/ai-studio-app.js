@@ -10,12 +10,28 @@
     }[c]));
   }
 
+  function friendlyErr(raw) {
+    const s = String(raw || '').trim();
+    const low = s.toLowerCase();
+    if (low.includes('unauthorized') || low.includes('401')) return 'سجّل الدخول بحسابك أولاً علشان تستخدم مهندس تاجر.';
+    if (low.includes('demo_blocked')) return 'الوضع التجريبي للقراءة فقط — سجّل حساب مجاني (ليك 5 طلبات تجربة يوميًا).';
+    if (low.includes('store_forbidden') || low.includes('forbidden') || low.includes('403')) return 'هذا المتجر غير مرتبط بحسابك الحالي. اختر متجرك أو أنشئ متجرًا جديدًا.';
+    if (low.includes('quota_exhausted')) return 'انتهت محاولاتك اليومية للذكاء الاصطناعي. ستتجدد غدًا أو يمكنك الترقية لباقة أعلى.';
+    if (low.includes('rate_limited') || low.includes('429')) return 'الخدمة مشغولة لحظيًا، استنى ثواني وجرّب تاني.';
+    if (low.includes('prompt_too_short')) return 'اكتب رسالتك أو طلبك بشكل أوضح أولاً.';
+    if (low.includes('ai_provider_error') || low.includes('ai_not_configured') || low.includes('502') || low.includes('503')) return 'تعذر الاتصال بمحرك الذكاء الاصطناعي الآن، حاول مرة أخرى بعد لحظات.';
+    if (low.includes('abort')) return 'تم إيقاف التنفيذ بناءً على طلبك.';
+    if (/^[a-z0-9_]+$/i.test(s) || /^http\s+\d+/i.test(s)) return 'حصلت مشكلة بسيطة أثناء تنفيذ الطلب، حاول مرة تانية.';
+    return s || 'حصلت مشكلة بسيطة، حاول مرة تانية.';
+  }
+
   const teState = {
     loading: true,
     session: null,
     stores: [],
     activeStoreId: '',
     products: [],
+    quota: null,
     stats: null,
     projectId: '',
     files: [],
@@ -143,10 +159,14 @@
       }
       if (sb && sb.from && teState.session && teState.session.user) {
         const uid = teState.session.user.id;
-        const { data: stores } = await sb.from('stores')
-          .select('id,name,slug,template_id,store_type,phone,whatsapp,city,working_hours,description')
-          .eq('owner_id', uid)
-          .order('created_at', { ascending: true });
+        const [{ data: stores }, qRes] = await Promise.all([
+          sb.from('stores')
+            .select('id,name,slug,template_id,store_type,phone,whatsapp,city,working_hours,description')
+            .eq('owner_id', uid)
+            .order('created_at', { ascending: true }),
+          sb.rpc ? sb.rpc('ai_quota_status').catch(() => ({ data: null })) : Promise.resolve({ data: null })
+        ]);
+        if (qRes && qRes.data) teState.quota = qRes.data;
         teState.stores = Array.isArray(stores) ? stores : [];
         if (teState.stores[0]) {
           teState.activeStoreId = teState.stores[0].id;
@@ -193,7 +213,8 @@
       body: JSON.stringify(body)
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (data && data.quota) teState.quota = data.quota;
+    if (!res.ok) throw new Error(data.message || friendlyErr(data.error || `HTTP ${res.status}`));
     return data;
   }
 
@@ -214,10 +235,12 @@
         action: teState.mode === 'plan' ? 'engineer_plan' : 'engineer_fast',
         mode: teState.mode,
         prompt,
+        history: teState.messages.slice(-24).map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 2000) })),
         store_id: store ? store.id : null,
         files: teState.files
       });
       if (res.project_id) teState.projectId = res.project_id;
+      if (res.quota) teState.quota = res.quota;
       if (res.status === 'planned' && Array.isArray(res.plan_steps)) {
         teState.pendingPlan = {
           prompt,
@@ -231,7 +254,7 @@
         await applyAgentResult(res);
       }
     } catch (err) {
-      teState.error = err && err.name === 'AbortError' ? 'تم إيقاف التنفيذ بناءً على طلبك.' : String((err && err.message) || 'تعذر الاتصال بالوكيل');
+      teState.error = friendlyErr(err && err.name === 'AbortError' ? 'abort' : (err && err.message));
       teState.threads[0].status = 'failed';
     } finally {
       teState.busy = false;
@@ -400,12 +423,26 @@
     if (!root) return;
     const store = getActiveStore();
 
+    const quotaBadge = teState.quota && teState.quota.daily_limit
+      ? `<span class="te-store-badge">متبقي ${Number(teState.quota.remaining || 0)} من ${Number(teState.quota.daily_limit)} اليوم</span>`
+      : '';
+    const noStoreBanner = (!teState.loading && teState.session && !teState.stores.length)
+      ? `<form id="teCreateStoreForm" class="te-plan-step" style="margin-bottom:8px" novalidate>
+          <strong>لسه معندكش متجر — أنشئ متجرك الأول علشان نشتغل عليه:</strong>
+          <input class="te-comment-input" name="name" placeholder="اسم المتجر (مثلاً: بيتزا مسعود)" required>
+          <input class="te-comment-input" name="slug" dir="ltr" placeholder="الرابط المختصر بالإنجليزي (مثلاً: masoud-pizza)" required>
+          <input class="te-comment-input" name="whatsapp" dir="ltr" placeholder="رقم الواتساب (مثلاً: 01001234567)" required>
+          <button type="submit" class="te-btn te-btn-primary">إنشاء المتجر الآن</button>
+        </form>`
+      : '';
+
     root.innerHTML = `
       <header class="te-topbar">
         <div class="te-brand">
           <span class="te-logo-dot" aria-hidden="true"></span>
           <span class="te-title">مهندس تاجر</span>
           ${store ? `<span class="te-store-badge">${esc(store.name)}</span>` : ''}
+          ${quotaBadge}
         </div>
         <div class="te-top-actions">
           <button type="button" class="te-btn" data-act="rollback" ${teState.historyStack.length ? '' : 'disabled'}>تراجع</button>
@@ -441,7 +478,8 @@
             </div>
           </div>
           <div class="te-pane-body te-msgs">
-            ${teState.messages.length ? teState.messages.map((m) => `<div class="te-msg te-msg-${esc(m.role)}">${esc(m.content)}</div>`).join('') : '<p style="color:var(--muted)">أهلاً بيك! أنا مهندس تاجر — قولي عايز تضيف منتج، تغيّر الألوان، تشوف أرباح الشهر، أو تبني متجرك.</p>'}
+            ${noStoreBanner}
+            ${teState.messages.length ? teState.messages.map((m) => `<div class="te-msg te-msg-${esc(m.role)}">${esc(m.content)}</div>`).join('') : '<p style="color:var(--muted)">أهلاً بيك! أنا مهندس تاجر — اسألني أي سؤال، اطلب مني إعلان أو وصف منتج، أو قولي نعدّل إيه في متجرك.</p>'}
           </div>
           <form class="te-composer" id="tePromptForm" novalidate>
             <div class="te-chips">
@@ -521,11 +559,44 @@
     }
   });
 
+  async function handleInlineCreateStore(form) {
+    if (!sb || !sb.from || !teState.session || !teState.session.user) return;
+    const fd = new FormData(form);
+    const name = String(fd.get('name') || '').trim();
+    const slug = String(fd.get('slug') || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    const wa = String(fd.get('whatsapp') || '').trim();
+    teState.error = '';
+    if (name.length < 2 || slug.length < 3 || wa.length < 8) {
+      teState.error = 'اكتب اسم المتجر ورابط مختصر بالإنجليزي ورقم واتساب صحيح.';
+      render();
+      return;
+    }
+    try {
+      const { data, error } = await sb.from('stores')
+        .insert({ owner_id: teState.session.user.id, name, slug, template_id: 'store', store_type: 'products', phone: wa, whatsapp: wa })
+        .select('id,name,slug,template_id,store_type,phone,whatsapp,city,working_hours,description')
+        .single();
+      if (error) throw error;
+      if (data) {
+        teState.stores = [data];
+        teState.activeStoreId = data.id;
+        teState.notice = 'تم إنشاء متجرك بنجاح! جاهزين نبدأ.';
+        await loadStoreWorkspace(data.id);
+      }
+    } catch (e) {
+      teState.error = friendlyErr((e && e.message) || 'تعذر إنشاء المتجر، تأكد إن الرابط غير مستخدم.');
+    }
+    render();
+  }
+
   document.addEventListener('submit', (e) => {
     if (e.target && e.target.id === 'tePromptForm') {
       e.preventDefault();
       const ta = e.target.querySelector('textarea[name="prompt"]');
       sendPrompt(ta ? ta.value : teState.draft);
+    } else if (e.target && e.target.id === 'teCreateStoreForm') {
+      e.preventDefault();
+      handleInlineCreateStore(e.target);
     }
   });
 

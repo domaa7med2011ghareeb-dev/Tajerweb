@@ -1267,11 +1267,11 @@ Object.assign(T.ar,{
     currentBadge:'باقتك الحالية',freeForever:'0 ج.م — مجانًا للأبد',perSub:'/ دفعة لمرة واحدة',
     unlimited:'غير محدود',unlimitedProds:'منتجات غير محدودة',prods15:`حتى ${_PL.FREE_PRODUCT_LIMIT} منتجًا/متجر`,
     storesWord:'متاجر',freePerMonth:'مجاني/شهر',freeOnce30d:`1 مجاني (أول ${_PL.FREE_ZIP_DAYS} يوم)`,thenLbl:'ثم',
-    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مهندس AI السحابي',aiLocked:'مقفول (معاينة فقط)',aiPlus:'100% يوميًا (تتجدد كل يوم)',aiPro:'بلا حدود + وضع المهندس',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
+    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مهندس تاجر AI',aiLocked:'5 طلبات تجربة يوميًا',aiPlus:'15 طلبًا يوميًا (100%)',aiPro:'30 طلبًا يوميًا (ضعف بلس)',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
     perks:{
       merchant:['متجر عام + الهويات الـ 10 مجانًا','لوحة الأرباح والمصاريف وحاسبة التسعير','معاينة استوديو AI (بدون تعديل)'],
       plus:['فتح استوديو AI «قول فكرتك ونحولها سوا»','رصيد AI يومي 100% يتجدد كل 24 ساعة','تعديل ملفات الموقع + فحص الأمان التلقائي'],
-      pro:['استوديو AI بلا حدود يوميًا ولا يتوقف','وضع المهندس المتقدم لتصاميم احترافية أضخم','متاجر ومنتجات بلا حدود + 3 تصديرات ZIP مجانية/شهر']
+      pro:['30 طلب AI يوميًا (ضعف باقة بلس)','وضع المهندس المتقدم وهويات تصميم فاخرة','متاجر ومنتجات بلا حدود + 3 تصديرات ZIP مجانية/شهر']
     },
     upgradeBtn:'طلب الترقية عبر واتساب',
     upgradeWaMsg:'مرحبًا، أريد ترقية حسابي ({email}) إلى باقة: {plan}',
@@ -1775,7 +1775,7 @@ Object.assign(T.fr,{
 Object.assign(T.ar,{ai:{
   kicker:'استوديو البناء الذكي',headline:'قول فكرتك ونحولها سوا',
   sub:'مهندس مواقع سحابي يكتب ويعدّل ملفات متجرك، ويراجع الأمان والتصميم تلقائيًا قبل التسليم.',
-  quotaTitle:'طاقة الـ AI',unlimitedLbl:'بلا حدود (تاجر برو)',quotaLbl:'{pct}% متبقي ({rem}/{cap})',
+  quotaTitle:'طاقة الـ AI',unlimitedLbl:'30 طلبًا/يوم (تاجر برو)',quotaLbl:'{pct}% متبقي ({rem}/{cap})',
   resetNote:'يتجدد الرصيد إلى 100% تلقائيًا كل 24 ساعة بتوقيت القاهرة.',
   lockedBadge:'مقفول على الباقة الحالية',lockedTitle:'افتح مهندس الـ AI بترقية باقتك',
   lockedSub:'استوديو الذكاء الاصطناعي متاح في باقة تاجر بلس (100% يوميًا) وباقة تاجر برو (بلا حدود وتصميمات أضخم). لن يتم تعديل أي ملف على جهازك قبل الدفع.',
@@ -1805,7 +1805,7 @@ Object.assign(T.ar,{ai:{
   auditTitle:'تقرير المراجعة الأمنية والجودة',
   auditItems:{viewport:'توافق شاشات الموبايل (Viewport)',lang_dir:'دعم اللغة والاتجاه RTL/LTR',no_inline_script:'منع أي سكربت مضمن غير آمن',no_inline_handlers:'منع أحداث HTML المضمنة',no_eval:'خلو الكود من eval وFunction',no_secret_keys:'خلو الملفات من أي مفاتيح سرية',xss_esc:'تطبيق esc() وsafeUrl() ضد XSS',strict_csp:'وجود CSP صارم في vercel.json',css_responsive:'تصميم متجاوب لجميع الشاشات',valid_json:'سلامة ملفات JSON وmanifest'},
   errShort:'اكتب وصفًا أوضح (3 أحرف على الأقل)',planLockedErr:'هذه الميزة متاحة فقط لباقات تاجر بلس وتاجر برو.',
-  quotaExhausted:'انتهت طاقة الـ AI لليوم (0%). ستتجدد 100% غدًا، أو رقّي إلى برو لاستخدام بلا حدود.',
+  quotaExhausted:'انتهت محاولات اليوم للذكاء الاصطناعي. ستتجدد تلقائيًا غدًا، أو يمكنك الترقية لباقة أعلى.',
   rateLimited:'طلبات سريعة جدًا، انتظر دقيقة وجرّب مجددًا.',
   notConfigured:'مفتاح AI السحابي غير مفعّل بعد على السيرفر (أضف GEMINI_API_KEY أو ANTHROPIC_API_KEY في Supabase Secrets).',
   errTimeout:'استغرق الطلب وقتًا أطول من المعتاد، حاول تقليل المطلوب أو أعد المحاولة.',
@@ -1833,7 +1833,7 @@ Object.assign(T.ar,{ai:{
 Object.assign(T.en,{ai:{
   kicker:'Cloud AI Architect',headline:'Tell us your idea & we build it together',
   sub:'A cloud AI engineer that writes and edits your storefront files and runs an automatic security & UX audit before delivery.',
-  quotaTitle:'AI Energy',unlimitedLbl:'Unlimited (Tajer Pro)',quotaLbl:'{pct}% left ({rem}/{cap})',
+  quotaTitle:'AI Energy',unlimitedLbl:'30/day (Tajer Pro)',quotaLbl:'{pct}% left ({rem}/{cap})',
   resetNote:'Resets automatically to 100% every 24 hours (Cairo time).',
   lockedBadge:'Upgrade required',lockedTitle:'Unlock the Cloud AI Architect',
   lockedSub:'Available on Tajer Plus (100% daily quota) and Tajer Pro (unlimited + advanced architecture). Zero files touch your device before payment.',
@@ -1891,7 +1891,7 @@ Object.assign(T.en,{ai:{
 Object.assign(T.de,{ai:{
   kicker:'Cloud-KI-Architekt',headline:'Sag uns deine Idee – wir bauen sie zusammen',
   sub:'Ein Cloud-KI-Ingenieur schreibt und prüft deine Shop-Dateien automatisch auf Sicherheit und Design.',
-  quotaTitle:'KI-Energie',unlimitedLbl:'Unbegrenzt (Tajer Pro)',quotaLbl:'{pct}% übrig ({rem}/{cap})',
+  quotaTitle:'KI-Energie',unlimitedLbl:'30/Tag (Tajer Pro)',quotaLbl:'{pct}% übrig ({rem}/{cap})',
   resetNote:'Wird alle 24 Stunden automatisch auf 100 % zurückgesetzt.',
   lockedBadge:'Upgrade erforderlich',lockedTitle:'Cloud-KI-Studio freischalten',
   lockedSub:'Verfügbar in Tajer Plus (100 % täglich) und Tajer Pro (unbegrenzt). Keine Dateien auf deinem Gerät vor Zahlung.',
@@ -1949,7 +1949,7 @@ Object.assign(T.de,{ai:{
 Object.assign(T.fr,{ai:{
   kicker:'Architecte IA Cloud',headline:'Dites votre idée et créons-la ensemble',
   sub:'Un ingénieur IA cloud génère vos fichiers boutique et lance un audit de sécurité avant livraison.',
-  quotaTitle:'Énergie IA',unlimitedLbl:'Illimité (Tajer Pro)',quotaLbl:'{pct}% restants ({rem}/{cap})',
+  quotaTitle:'Énergie IA',unlimitedLbl:'30/jour (Tajer Pro)',quotaLbl:'{pct}% restants ({rem}/{cap})',
   resetNote:'Réinitialisé automatiquement à 100 % toutes les 24 heures.',
   lockedBadge:'Mise à niveau requise',lockedTitle:'Débloquer l’Architecte IA',
   lockedSub:'Disponible avec Tajer Plus (100 %/jour) et Tajer Pro (illimité). Aucun fichier sur votre appareil avant paiement.',

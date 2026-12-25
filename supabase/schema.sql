@@ -786,3 +786,28 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.check_store_public_status(text) TO anon, authenticated;
+
+-- 023: حصص الـ AI (5 للتجربة / 15 لبلس / 30 لبرو — ولا توجد باقة بلا حدود)
+DROP FUNCTION IF EXISTS public.ai_quota_status();
+CREATE OR REPLACE FUNCTION public.ai_quota_status()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_uid uuid := auth.uid(); v_plan text; v_used integer := 0;
+  v_today date := (now() AT TIME ZONE 'Africa/Cairo')::date;
+  v_reset_at timestamptz := ((v_today + 1)::timestamp AT TIME ZONE 'Africa/Cairo');
+  v_cap integer := 5; v_remaining integer := 0; v_pct integer := 0;
+BEGIN
+  IF v_uid IS NULL THEN RETURN jsonb_build_object('allowed', false, 'reason', 'auth', 'plan', 'merchant', 'unlimited', false, 'daily_limit', 0, 'used', 0, 'remaining', 0, 'pct', 0, 'reset_at', v_reset_at); END IF;
+  IF public.is_anonymous_user() THEN RETURN jsonb_build_object('allowed', false, 'reason', 'demo', 'plan', 'merchant', 'unlimited', false, 'daily_limit', 0, 'used', 0, 'remaining', 0, 'pct', 0, 'reset_at', v_reset_at); END IF;
+  SELECT coalesce(plan, 'merchant') INTO v_plan FROM public.profiles WHERE id = v_uid;
+  v_plan := coalesce(v_plan, 'merchant');
+  v_cap := CASE WHEN v_plan = 'pro' THEN 30 WHEN v_plan = 'plus' THEN 15 ELSE 5 END;
+  SELECT coalesce(used_count, 0) INTO v_used FROM public.ai_usage WHERE user_id = v_uid AND usage_date = v_today;
+  v_used := coalesce(v_used, 0);
+  v_remaining := greatest(0, v_cap - v_used);
+  v_pct := greatest(0, least(100, round((v_remaining::numeric / v_cap::numeric) * 100)::int));
+  RETURN jsonb_build_object('allowed', v_remaining > 0, 'reason', CASE WHEN v_remaining > 0 THEN 'ok' ELSE 'quota_exhausted' END, 'plan', v_plan, 'tier_mode', CASE WHEN v_plan = 'pro' THEN 'architect' WHEN v_plan = 'plus' THEN 'standard' ELSE 'trial' END, 'unlimited', false, 'daily_limit', v_cap, 'used', v_used, 'remaining', v_remaining, 'pct', v_pct, 'reset_at', v_reset_at);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.ai_quota_status() FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.ai_quota_status() TO authenticated;

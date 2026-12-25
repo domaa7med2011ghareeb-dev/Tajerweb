@@ -51,7 +51,8 @@ function selectDashStore(id){
 }
 
 function setDashTab(tab){
-  if(!['summary','ai','products','orders','expenses','sales','profile','plans'].includes(tab)) return;
+  if(tab==='ai'){location.href='/ai-studio';return}
+  if(!['summary','products','orders','expenses','sales','profile','plans'].includes(tab)) return;
   state.dash.tab=tab;
   state.dash.prodFormErr='';
   state.dash.prodFormOk='';
@@ -91,7 +92,6 @@ function ensureDashTabLoaded(force){
   else if(tab==='orders'&&typeof loadDashOrders==='function') loadDashOrders(force);
   else if(tab==='expenses'&&typeof loadDashExpenses==='function') loadDashExpenses(force);
   else if(tab==='sales'&&typeof loadDashSales==='function') loadDashSales(force);
-  else if(tab==='ai'&&typeof loadAiStudioState==='function') loadAiStudioState(force);
   else if(tab==='plans'){
     if(typeof loadPlans==='function') loadPlans(force);
     if(typeof loadMyExports==='function') loadMyExports(force);
@@ -392,22 +392,21 @@ function renderDashWorkspace(stores){
   const linkCard=renderStoreLinkCard(store,{allowChange:!demoMode,statusId:'copySlugHeader'});
 
   const tab=state.dash.tab||'summary';
-  const tabKeys=['summary','ai','products','orders','expenses','sales','profile','plans'];
+  const tabKeys=['summary','products','orders','expenses','sales','profile','plans'];
   const tabsHtml=`<div class="dash-tabs" role="tablist">${tabKeys.map(k=>
-    `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}${k==='ai'?' tab-ai':''}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k]||k)}</button>`
+    `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k]||k)}</button>`
   ).join('')}</div>`;
   const aiL=L.ai&&L.ai.aiLauncher;
-  const aiSpotlight=(tab!=='ai'&&!demoMode&&aiL)?`<div class="panel ai-launcher dhead">
+  const aiSpotlight=(!demoMode&&aiL)?`<div class="panel ai-launcher dhead">
     <div>
       <strong>${esc(aiL.title)}</strong>
       <p class="note" style="margin:3px 0 0">${esc(aiL.sub)}</p>
     </div>
-    <button type="button" class="btn sm" data-act="dashTab" data-tab="ai">${esc(aiL.btn)}</button>
+    <a class="btn sm" href="/ai-studio">${esc(aiL.btn)}</a>
   </div>`:'';
 
   let panelHtml='';
   if(tab==='summary') panelHtml=renderDashSummaryTab(store);
-  else if(tab==='ai'&&typeof renderAiStudioTab==='function') panelHtml=renderAiStudioTab(store);
   else if(tab==='products'&&typeof renderDashProductsTab==='function') panelHtml=renderDashProductsTab(store);
   else if(tab==='orders'&&typeof renderDashOrdersTab==='function') panelHtml=renderDashOrdersTab(store);
   else if(tab==='expenses'&&typeof renderDashExpensesTab==='function') panelHtml=renderDashExpensesTab(store);
