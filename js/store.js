@@ -391,7 +391,7 @@ async function loadPublicStore(slug,force){
   }
   const prev=(state.storeView&&state.storeView.slug===clean)?state.storeView:null;
   const expiredCache=prev&&(
-    (Date.now()-(Number(prev.fetchedAt)||0)>30000)||
+    (Date.now()-(Number(prev.fetchedAt)||0)>2000)||
     (state.ai&&Number(state.ai.publishedAt||0)>(Number(prev.fetchedAt)||0))
   );
   if(!force&&prev&&(prev.loading||(!expiredCache&&(prev.store||prev.notFound||prev.suspended)))) return;

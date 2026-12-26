@@ -112,11 +112,12 @@ async function handleDashStoreProfileSave(f){
       .select('id,name,slug,template_id,store_type,phone,whatsapp,logo_url,description,working_hours,city,instagram,facebook,tiktok,is_active,created_at')
       .single();
     if(!getDashStore()||getDashStore().id!==storeId) return;
-    if(error){
-      if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+    if(error||!data){
+      if(error&&typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      state.dash.profileErr=D.errProfileSave;
       showMsg('profileErr',D.errProfileSave);return;
     }
-    const merged=Object.assign(store,data||payload);
+    const merged=Object.assign(store,data);
     if(Array.isArray(state.myStores)){
       const idx=state.myStores.findIndex(x=>x.id===storeId);
       if(idx>=0) state.myStores[idx]=merged;
@@ -125,7 +126,7 @@ async function handleDashStoreProfileSave(f){
     state.dash.pendingLogoPreview='';
     state.dash.removeLogo=false;
     state.dash.profileOk=D.profileSaved;
-    if(state.storeView&&state.storeView.store&&state.storeView.store.id===storeId) state.storeView=null;
+    if(state.storeView&&((state.storeView.store&&state.storeView.store.id===storeId)||state.storeView.slug===store.slug)) state.storeView=null;
     render();
   }catch(e){
     if(getDashStore()&&getDashStore().id===storeId) showMsg('profileErr',D.errProfileSave);

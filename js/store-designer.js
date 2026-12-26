@@ -534,9 +534,14 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     </div>`
     :'';
 
-  // 2) هيدر ثابت: الاسم والسلة
+  // 2) هيدر ثابت: الشعار + الاسم والسلة
+  const rawLogo=store&&store.logo_url?(typeof safeImgPreview==='function'?safeImgPreview(store.logo_url):(safeUrl(store.logo_url)!=='#'?safeUrl(store.logo_url):'')):'';
+  const headerLogoHtml=rawLogo?`<img class="tw-sf-header-logo" src="${esc(rawLogo)}" alt="${esc(brandName)}" width="40" height="40">`:'';
   const headerHtml=`<header class="tw-sf-header">
-    <div class="tw-sf-brand">${esc(brandName)}</div>
+    <div class="tw-sf-brand-wrap">
+      ${headerLogoHtml}
+      <div class="tw-sf-brand">${esc(brandName)}</div>
+    </div>
     <button type="button" class="tw-sf-cart-btn" data-act="${isPreview?'wizToggleCart':'sfToggleCart'}" aria-expanded="${cartOpen?'true':'false'}">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 10.5a2 2 0 0 0 2 1.5h7.6a2 2 0 0 0 1.9-1.4L21 7H6"/></svg>
       <span>السلة</span>
@@ -648,10 +653,39 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     <div class="tw-sf-drawer-body">${drawerBodyHtml}</div>
   </aside>`;
 
-  // 7) فوتر باسم المتجر
+  // 7) فوتر باسم المتجر + المدينة + المواعيد + حسابات التواصل
+  const cityTxt=store&&store.city?String(store.city).trim():'';
+  const hoursTxt=store&&store.working_hours?String(store.working_hours).trim():'';
+  const descTxt=store&&store.description?String(store.description).trim():'';
+  const socialItems=[
+    {net:'instagram',lbl:'Instagram',val:store&&store.instagram},
+    {net:'facebook',lbl:'Facebook',val:store&&store.facebook},
+    {net:'tiktok',lbl:'TikTok',val:store&&store.tiktok}
+  ].map(item=>{
+    const href=typeof buildSocialUrl==='function'?buildSocialUrl(item.net,item.val):'';
+    if(!href||href==='#') return '';
+    const ico=typeof storeIconSvg==='function'?storeIconSvg(item.net):'';
+    const handle=typeof normalizeSocialHandle==='function'?normalizeSocialHandle(item.val):String(item.val||'');
+    return `<a class="tw-sf-social" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(item.lbl+': '+handle)}">${ico}<span>${esc(item.lbl)}</span></a>`;
+  }).filter(Boolean).join('');
+  const pinIco=typeof storeIconSvg==='function'?storeIconSvg('pin'):'';
+  const clockIco=typeof storeIconSvg==='function'?storeIconSvg('clock'):'';
+
   const footerHtml=`<footer class="tw-sf-footer">
-    <strong>${esc(brandName)}</strong>
-    <span>مدعوم بواسطة تاجر ويب</span>
+    <div class="tw-sf-footer-top">
+      <div class="tw-sf-footer-brand">
+        <strong>${esc(brandName)}</strong>
+        ${descTxt?`<p class="tw-sf-footer-desc">${esc(descTxt)}</p>`:''}
+        ${(cityTxt||hoursTxt)?`<div class="tw-sf-footer-facts">
+          ${cityTxt?`<span class="tw-sf-footer-fact">${pinIco}<span>${esc(cityTxt)}</span></span>`:''}
+          ${hoursTxt?`<span class="tw-sf-footer-fact">${clockIco}<span>${esc(hoursTxt)}</span></span>`:''}
+        </div>`:''}
+      </div>
+      ${socialItems?`<div class="tw-sf-footer-socials">${socialItems}</div>`:''}
+    </div>
+    <div class="tw-sf-footer-bottom">
+      <span>مدعوم بواسطة تاجر ويب</span>
+    </div>
   </footer>`;
 
   return `<div class="tw-sf-root${isPreview?' is-preview':''}" data-sf-theme="${esc(th.id)}" style="${esc(rootStyle)}">
@@ -1323,9 +1357,11 @@ function renderWizardPreviewOverlay(){
     <button type="button" class="btn sm" data-act="wizApprove"${w.approving?' disabled':''}>تأكيد الاعتماد</button>
   </div>`:'';
 
+  const activeStore=w.targetStoreId?(Array.isArray(state.myStores)?state.myStores.find(x=>x.id===w.targetStoreId):null):null;
+  const previewStoreObj=activeStore||({name:spec?spec.brand_name:''});
   const stageHtml=w.loading
     ?`<div class="tw-wiz-loading"><div class="tw-wiz-spinner" aria-hidden="true"></div><p>جارٍ تصميم المتجر وتنسيق الهوية...</p></div>`
-    :(spec?renderDesignedStorefrontView({name:spec.brand_name},[],spec,{mode:'preview'}):'');
+    :(spec?renderDesignedStorefrontView(previewStoreObj,[],spec,{mode:'preview'}):'');
 
   const confirmDialogHtml=w.confirmClose?`<div class="tw-wiz-confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="wizConfirmTitle">
     <div class="tw-wiz-confirm-box stack">

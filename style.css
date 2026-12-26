@@ -820,6 +820,8 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 .tw-sf-skip:hover{background:color-mix(in srgb,var(--sf-intro-fg,#fff) 28%,transparent)}
 
 .tw-sf-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:color-mix(in srgb,var(--sf-surface) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--sf-border)}
+.tw-sf-brand-wrap{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
+.tw-sf-header-logo{width:40px;height:40px;border-radius:10px;object-fit:cover;border:1px solid var(--sf-border);background:var(--sf-bg);flex:none}
 .tw-sf-brand{font-size:clamp(18px,2.2vw,24px);font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tw-sf-cart-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:var(--sf-btn-r,999px);border:1px solid var(--sf-accent);background:var(--sf-accent);color:var(--sf-accent-fg);font:inherit;font-weight:700;cursor:pointer;transition:transform .3s ease,opacity .3s ease}
 .tw-sf-cart-btn:hover{transform:translateY(-1px)}
@@ -883,8 +885,27 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 .tw-sf-cart-total{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:10px 0;border-top:1px solid var(--sf-border)}
 .tw-sf-order-ok{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:12px 0}
 
-.tw-sf-footer{margin-top:24px;padding:18px 20px;border-top:1px solid var(--sf-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--sf-muted)}
-.tw-sf-footer strong{color:var(--sf-fg)}
+.tw-sf-footer{margin-top:24px;padding:22px 20px;border-top:1px solid var(--sf-border);display:flex;flex-direction:column;gap:14px;font-size:14px;color:var(--sf-muted)}
+.tw-sf-footer strong{color:var(--sf-fg);font-size:16px}
+.tw-sf-footer-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px}
+.tw-sf-footer-brand{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 260px}
+.tw-sf-footer-desc{margin:0;color:var(--sf-muted);max-width:60ch;line-height:1.6;overflow-wrap:anywhere}
+.tw-sf-footer-facts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.tw-sf-footer-fact{display:inline-flex;align-items:center;gap:6px;color:var(--sf-fg)}
+.tw-sf-footer-fact svg{flex:none;color:var(--sf-accent)}
+.tw-sf-footer-socials{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tw-sf-social{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:var(--sf-btn-r,999px);border:1px solid var(--sf-border);background:var(--sf-surface);color:var(--sf-fg);text-decoration:none;font-size:13px;font-weight:600;transition:border-color .2s ease,color .2s ease,transform .2s ease}
+.tw-sf-social svg{flex:none;color:var(--sf-accent)}
+.tw-sf-social:hover,.tw-sf-social:focus-visible{border-color:var(--sf-accent);color:var(--sf-accent);transform:translateY(-1px)}
+.tw-sf-footer-bottom{padding-top:12px;border-top:1px solid color-mix(in srgb,var(--sf-border) 60%,transparent);font-size:12.5px}
+
+/* شاشة تحميل محايدة وفورية لرابط المتجر العام */
+html.tw-store-route,html.tw-store-route body{background:#ffffff!important;color:#1f2937!important}
+html.tw-store-route .bg3d,html.tw-store-route .wm,html.tw-store-route header.top,html.tw-store-route footer.foot,html.tw-store-route .intro-promo-bar{display:none!important}
+.tw-store-only-main{padding-top:20px;padding-bottom:32px}
+.tw-store-loading{min-height:100vh;display:grid;place-items:center;background:#ffffff;color:#4b5563;padding:24px;text-align:center}
+.tw-store-loading-box{display:flex;flex-direction:column;align-items:center;gap:14px}
+.tw-store-spinner{width:38px;height:38px;border-radius:50%;border:3px solid #e5e7eb;border-top-color:#374151;animation:twSpin .75s linear infinite}
 
 @media (max-width:959px){
   .tw-sf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

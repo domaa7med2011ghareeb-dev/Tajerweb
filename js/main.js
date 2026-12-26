@@ -176,11 +176,18 @@ function render(){
   else if(h==='dashboard') body=vDashboard();
   else if(h==='account') body=vAccount();
   else body=vNotFound();
+  const isStoreRoute=h.startsWith('store-');
+  if(typeof document!=='undefined'&&document.documentElement){
+    document.documentElement.classList.toggle('tw-store-route',isStoreRoute);
+  }
   const wizardOverlay=(h==='dashboard'&&state.wizard&&state.wizard.active&&typeof renderWizardPreviewOverlay==='function')?renderWizardPreviewOverlay():'';
-  const isDesignedLiveStore=h.startsWith('store-')&&state.storeView&&!state.storeView.loading&&!state.storeView.error&&!state.storeView.notFound&&!state.storeView.suspended&&!(state.storeOrderLast&&state.storeOrderLast.store&&state.storeView.store&&state.storeOrderLast.store.id===state.storeView.store.id)&&typeof extractStoreDesignSpec==='function'&&Boolean(extractStoreDesignSpec(state.storeView.aiFiles));
+  const isDesignedLiveStore=isStoreRoute&&state.storeView&&!state.storeView.loading&&!state.storeView.error&&!state.storeView.notFound&&!state.storeView.suspended&&!(state.storeOrderLast&&state.storeOrderLast.store&&state.storeView.store&&state.storeOrderLast.store.id===state.storeView.store.id)&&typeof extractStoreDesignSpec==='function'&&Boolean(extractStoreDesignSpec(state.storeView.aiFiles));
+  const logoutHtml=typeof logoutModalHtml==='function'?logoutModalHtml():'';
   document.getElementById('app').innerHTML=isDesignedLiveStore
-    ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${body}${typeof logoutModalHtml==='function'?logoutModalHtml():''}`
-    :`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${header()}<main id="mainContent" class="wrap" tabindex="-1">${body}</main>${footer()}${wizardOverlay}${typeof logoutModalHtml==='function'?logoutModalHtml():''}<div class="wm" aria-hidden="true">TW</div>`;
+    ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${body}${logoutHtml}`
+    :(isStoreRoute
+      ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${state.storeView&&state.storeView.loading?body:`<main id="mainContent" class="wrap tw-store-only-main" tabindex="-1">${body}</main>`}${logoutHtml}`
+      :`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${header()}<main id="mainContent" class="wrap" tabindex="-1">${body}</main>${footer()}${wizardOverlay}${logoutHtml}<div class="wm" aria-hidden="true">TW</div>`);
   if(h.startsWith('store-')&&state.storeView&&Array.isArray(state.storeView.aiFiles)&&state.storeView.aiFiles.length){
     const spec=typeof extractStoreDesignSpec==='function'?extractStoreDesignSpec(state.storeView.aiFiles):null;
     if(spec&&typeof scheduleStorefrontIntroHide==='function'){

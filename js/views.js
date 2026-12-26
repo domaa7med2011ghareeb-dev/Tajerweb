@@ -676,7 +676,7 @@ function vStore(slug){const L=T[state.lang];
   const D=L.dash||{};
   const sv=state.storeView;
   if(!sv||sv.slug!==slug||sv.loading){
-    return `<section class="narrow"><div class="panel"><p class="muted">${L.loading}</p></div></section>`;
+    return `<div id="mainContent" class="tw-store-loading" role="status" aria-live="polite" tabindex="-1"><div class="tw-store-loading-box"><div class="tw-store-spinner" aria-hidden="true"></div><p>${esc(L.loading)}</p></div></div>`;
   }
   if(sv.notFound){
     return `<section class="narrow center"><div class="panel stack"><h1>${L.storeNotFound}</h1><p class="muted">${esc(D.storeNotFoundBody||'')}</p><div><a class="btn" href="#">${L.goHome}</a></div></div></section>`;

@@ -227,13 +227,13 @@ async function handleDashProductSave(f){
         .select('id,store_id,name,description,image_url,cost_price,sell_price,stock,is_active,created_at')
         .single();
       if(!getDashStore()||getDashStore().id!==storeId) return;
-      if(error){
-        if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      if(error||!data){
+        if(error&&typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
         showMsg('prodErr',prodErrMsg(error));return;
       }
       const list=Array.isArray(state.dash.products)?state.dash.products.slice():[];
       const idx=list.findIndex(x=>x.id===editId);
-      if(idx>=0&&data) list[idx]=data;
+      if(idx>=0) list[idx]=data;
       state.dash.products=list;
     }else{
       const {data,error}=await sb.from('products')
@@ -241,12 +241,12 @@ async function handleDashProductSave(f){
         .select('id,store_id,name,description,image_url,cost_price,sell_price,stock,is_active,created_at')
         .single();
       if(!getDashStore()||getDashStore().id!==storeId) return;
-      if(error){
-        if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
+      if(error||!data){
+        if(error&&typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error)){handleExpiredSession();return}
         showMsg('prodErr',prodErrMsg(error));return;
       }
       const list=Array.isArray(state.dash.products)?state.dash.products.slice():[];
-      if(data) list.unshift(data);
+      list.unshift(data);
       state.dash.products=list;
     }
 
@@ -256,6 +256,7 @@ async function handleDashProductSave(f){
     state.dash.prodFormOk=D.prodSaved;
     state.dash.statsLoadedKey='';
     state.dash.productsLoadedFor=storeId;
+    if(state.storeView&&state.storeView.store&&state.storeView.store.id===storeId) state.storeView=null;
     render();
   }catch(e){
     if(getDashStore()&&getDashStore().id===storeId) showMsg('prodErr',prodErrMsg(e));
@@ -306,6 +307,7 @@ async function toggleProdActive(id,btn){
     prod.is_active=next;
     state.dash.prodFormOk=D.prodStatusUpdated;
     state.dash.statsLoadedKey='';
+    if(state.storeView&&state.storeView.store&&state.storeView.store.id===storeId) state.storeView=null;
     render();
   }catch(e){
     if(getDashStore()&&getDashStore().id===storeId){state.dash.prodFormErr=D.errProdSave;render();}
@@ -352,6 +354,7 @@ async function confirmDelProd(id,btn){
     state.dash.prodFormOk=D.prodDeleted;
     state.dash.statsLoadedKey='';
     state.dash.salesLoadedFor='';
+    if(state.storeView&&state.storeView.store&&state.storeView.store.id===storeId) state.storeView=null;
     render();
   }catch(e){
     if(getDashStore()&&getDashStore().id===storeId){state.dash.prodFormErr=D.errProdSave;render();}
