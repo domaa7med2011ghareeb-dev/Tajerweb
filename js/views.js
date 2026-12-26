@@ -153,7 +153,6 @@ return `<header class="top" aria-label="${esc(L.brand)}">
       <button type="button" class="dock-item" data-tone="amber" data-act="scroll" data-target="templates"><span class="dock-ico">${dockIconSvg('templates')}</span><span class="dock-lbl">${esc(L.templates)}</span></button>
       <button type="button" class="dock-item" data-tone="teal" data-act="scroll" data-target="how"><span class="dock-ico">${dockIconSvg('folders')}</span><span class="dock-lbl">${esc(L.how)}</span></button>
       <button type="button" class="dock-item" data-tone="plum" data-act="scroll" data-target="plans"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.plansLink)}</span></button>
-      <a class="dock-item dock-ai" data-tone="gold" href="/ai-studio"><span class="dock-ico">${dockIconSvg('plans')}</span><span class="dock-lbl">${esc(L.aiNav)}</span></a>
       <a class="dock-item" data-tone="slate" href="#about"><span class="dock-ico">${dockIconSvg('about')}</span><span class="dock-lbl">${esc(L.aboutLink)}</span></a>
       <a class="dock-item" data-tone="stone" href="#settings"><span class="dock-ico">${dockIconSvg('settings')}</span><span class="dock-lbl">${esc(L.settings)}</span></a>
       <a class="dock-item dock-wa" data-tone="green" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer"><span class="dock-ico">${storeIconSvg('whatsapp')}</span><span class="dock-lbl">${esc(L.contact)}</span></a>
@@ -585,8 +584,6 @@ function vDashboard(){const L=T[state.lang];
     const P=L.plansUi||{};
     const onboardHtml=typeof renderOnboardingBar==='function'?renderOnboardingBar(stores):'';
     const createFormHtml=typeof renderCreateStoreFormHtml==='function'?renderCreateStoreFormHtml():'';
-    const aiL=L.ai&&L.ai.aiLauncher;
-    const aiBlock=aiL?`<div class="dhead"><div><strong>${esc(aiL.title)}</strong><p class="note" style="margin:3px 0 0">${esc(aiL.sub)}</p></div><a class="btn sm" href="/ai-studio">${esc(aiL.btn)}</a></div>`:'';
     const plansBlock=typeof renderPlansCardsHtml==='function'
       ?`<div class="panel stack" style="margin-top:14px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
       :'';
@@ -598,10 +595,6 @@ function vDashboard(){const L=T[state.lang];
     ${onboardHtml}
     ${createFormHtml}
     ${plansBlock}
-    <details id="dashMoreOptions" class="panel" style="margin-top:16px"${state.dash&&state.dash.moreOptionsOpen?' open':''}>
-      <summary>${esc(L.moreOptionsLbl)}</summary>
-      <div class="stack" style="margin-top:12px">${aiBlock}</div>
-    </details>
     </section>`;
   }else{
     if(typeof renderDashWorkspace==='function'){
@@ -697,7 +690,7 @@ function vStore(slug){const L=T[state.lang];
   if(sv.error||!sv.store){
     return `<section class="narrow center"><div class="panel stack"><h1>${esc(D.storeUnavailableTitle||L.errLoadStore)}</h1><p class="muted">${esc(D.storeUnavailableBody||'')}</p><div class="row" style="justify-content:center"><button type="button" class="btn" data-act="retryStore" data-slug="${esc(slug)}">${L.retryBtn}</button><a class="btn ghost" href="#">${L.goHome}</a></div></div></section>`;
   }
-  const s=sv.store;
+  const s=Object.assign({},sv.store,{name:typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(sv.store.name):sv.store.name});
   const tplKey=TPL.some(x=>x.id===s.template_id)?s.template_id:'default';
   const order=state.storeOrderLast&&state.storeOrderLast.store&&state.storeOrderLast.store.id===s.id?state.storeOrderLast:null;
   if(order){
@@ -715,6 +708,10 @@ function vStore(slug){const L=T[state.lang];
         <button type="button" class="btn ghost" data-act="newStoreOrder">${L.newOrderBtn}</button>
       </div>
     </div></section>`;
+  }
+  const designedSpec=typeof extractStoreDesignSpec==='function'?extractStoreDesignSpec(sv.aiFiles):null;
+  if(designedSpec&&typeof renderDesignedStorefrontView==='function'){
+    return renderDesignedStorefrontView(s,Array.isArray(sv.products)?sv.products:[],designedSpec,{mode:'live'});
   }
   if(Array.isArray(sv.aiFiles)&&sv.aiFiles.length&&typeof buildAiPreviewPayload==='function'){
     const A=L.ai||{};

@@ -357,7 +357,14 @@ async function handleCreateStore(f){
       state.dash.storeId=data.id;
       state.dash.newStoreOpen=false;
     }
-    if(typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
+    const w=typeof getWizardState==='function'?getWizardState():null;
+    const hasWizProducts=Boolean(w&&w.form&&Array.isArray(w.form.products)&&w.form.products.some(p=>String(p&&p.name||'').trim()));
+    if(data&&w&&(w.spec||hasWizProducts)&&typeof persistWizardStoreAssets==='function'){
+      await persistWizardStoreAssets(data,w,true);
+      state.wizard=createEmptyWizardState();
+    }else if(typeof ensureDashTabLoaded==='function'){
+      ensureDashTabLoaded(false);
+    }
     render();
   }catch(e){
     showMsg('storeErr',storeErrMsg(e));
@@ -382,17 +389,23 @@ async function loadPublicStore(slug,force){
     state.storeView={slug:clean,store:null,products:[],loading:false,notFound:true,error:false};
     return;
   }
-  const expiredCache=state.storeView&&state.storeView.slug===clean&&(
-    (Date.now()-(Number(state.storeView.fetchedAt)||0)>2000)||
-    (state.ai&&Number(state.ai.publishedAt||0)>(Number(state.storeView.fetchedAt)||0))
+  const prev=(state.storeView&&state.storeView.slug===clean)?state.storeView:null;
+  const expiredCache=prev&&(
+    (Date.now()-(Number(prev.fetchedAt)||0)>30000)||
+    (state.ai&&Number(state.ai.publishedAt||0)>(Number(prev.fetchedAt)||0))
   );
-  if(!force&&state.storeView&&state.storeView.slug===clean&&(state.storeView.loading||(!expiredCache&&(state.storeView.store||state.storeView.notFound||state.storeView.suspended)))) return;
+  if(!force&&prev&&(prev.loading||(!expiredCache&&(prev.store||prev.notFound||prev.suspended)))) return;
   const seq=++storeViewSeq;
   if(!sb||!sb.from){
     state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
     return;
   }
-  state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:0,loading:true,notFound:false,error:false};
+  const hasExisting=Boolean(prev&&prev.store&&!force);
+  if(!hasExisting){
+    state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:0,loading:true,notFound:false,error:false};
+  }else{
+    prev.loading=true;
+  }
   try{
     const {data:storeData,error:storeErr}=await sb.from('public_stores')
       .select('id,name,slug,template_id,field,phone,whatsapp,logo_url,store_type,created_at,description,working_hours,city,instagram,facebook,tiktok')
@@ -433,7 +446,21 @@ async function loadPublicStore(slug,force){
     const prodsList=Array.isArray(prodData)?prodData:[];
     const aiFiles=(rawAiFiles&&typeof syncStoreDataIntoAiFiles==='function')?syncStoreDataIntoAiFiles(rawAiFiles,storeData,prodsList):rawAiFiles;
     syncCartStore(storeData.id);
-    state.storeView={slug:clean,store:storeData,products:prodsList,aiFiles,aiUpdatedAt,fetchedAt:Date.now(),loading:false,notFound:false,error:false};
+    const keepUi=(state.storeView&&state.storeView.slug===clean&&!force)?state.storeView:null;
+    state.storeView={
+      slug:clean,
+      store:storeData,
+      products:prodsList,
+      aiFiles,
+      aiUpdatedAt,
+      fetchedAt:Date.now(),
+      loading:false,
+      notFound:false,
+      error:false,
+      sfIntroDone:keepUi?Boolean(keepUi.sfIntroDone):false,
+      sfCartOpen:keepUi?Boolean(keepUi.sfCartOpen):false,
+      sfActiveCat:keepUi?(keepUi.sfActiveCat||'الكل'):'الكل'
+    };
     renderStoreIfHere(clean);
   }catch(e){
     if(seq===storeViewSeq){
