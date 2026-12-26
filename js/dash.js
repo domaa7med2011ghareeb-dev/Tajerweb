@@ -214,6 +214,7 @@ function renderStoreLinkCard(store,opts){
       <button type="button" class="btn ghost sm" data-act="copyStoreUrl" data-slug="${esc(store.slug)}" data-status="${esc(statusId)}">${D.copyLinkBtn}</button>
       <a class="btn ghost sm" href="${esc(waShareUrl)}" target="_blank" rel="noopener noreferrer" data-act="shareStore" data-slug="${esc(store.slug)}" data-name="${esc(store.name)}">${D.shareLinkBtn}</a>
       ${o.allowChange?`<button type="button" id="changeSlugTrigger" class="btn ghost sm" data-act="toggleSlugEdit">${D.changeSlugBtn}</button>`:''}
+      ${o.allowChange?`<button type="button" class="btn sm" data-act="wizOpenForStore">صمّملي متجري</button>`:''}
     </div>
     <span id="${esc(statusId)}" class="note" aria-live="polite" hidden></span>
     ${changeForm}
@@ -328,9 +329,12 @@ function renderCreateStoreFormHtml(opts){
   const tplList=typeof getTemplatesList==='function'?getTemplatesList():[];
   const cancelBtn=o.cancelAct?`<button type="button" class="btn ghost" data-act="${esc(o.cancelAct)}">${esc(D.cancelBtn||L.cancelBtn)}</button>`:'';
   const w=typeof getWizardState==='function'?getWizardState():null;
-  const wf=w?w.form:{name:'',activity:'',preferred_color:'',slug:'',store_type:'shop',phone:'',whatsapp:'',products:[]};
+  const wf=w?w.form:{name:'',activity:'',preferred_color:'',intro_enabled:false,intro_color:'#000000',slug:'',store_type:'shop',phone:'',whatsapp:'',products:[]};
   const useColor=Boolean(wf.preferred_color);
+  const introOn=Boolean(wf.intro_enabled);
+  const introColor=wf.intro_color||'#000000';
   const swatches=typeof TW_COLOR_SWATCHES!=='undefined'?TW_COLOR_SWATCHES:[];
+  const introSwatches=typeof TW_INTRO_SWATCHES!=='undefined'?TW_INTRO_SWATCHES:['#000000','#111827','#1E3A8A','#3B0764','#7C2D12','#064E3B'];
   const activities=typeof TW_ACTIVITY_SUGGESTIONS!=='undefined'?TW_ACTIVITY_SUGGESTIONS:[];
   const prodRows=(Array.isArray(wf.products)&&wf.products.length?wf.products:[]).map((p,i)=>`<div class="tw-wiz-prod-row">
     <input type="text" data-wiz-form-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج" maxlength="80">
@@ -339,7 +343,7 @@ function renderCreateStoreFormHtml(opts){
       <span>${p.previewUrl?'✓ صورة':'صورة (اختياري)'}</span>
       <input type="file" accept="image/jpeg,image/png,image/webp" data-wiz-file="1" data-i="${i}" hidden>
     </label>
-    ${wf.products.length>1?`<button type="button" class="btn ghost sm" data-act="wizFormDelProd" data-i="${i}" aria-label="حذف المنتج">×</button>`:''}
+    ${wf.products.length>1?`<button type="button" class="btn ghost tw-wiz-del-x" data-act="wizFormDelProd" data-i="${i}" aria-label="حذف المنتج">×</button>`:''}
   </div>${p.imageError?`<p class="err" style="margin:0">${esc(p.imageError)}</p>`:''}`).join('');
 
   return `<form data-form="create-store" data-use-color="${useColor?'1':'0'}" class="stack panel" style="margin-top:20px" novalidate>
@@ -357,6 +361,17 @@ function renderCreateStoreFormHtml(opts){
         ${swatches.map(col=>`<button type="button" class="tw-wiz-swatch${wf.preferred_color===col?' is-active':''}" data-act="wizFormPickColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
         <input type="color" name="preferred_color" value="${esc(wf.preferred_color||'#C2410C')}" aria-label="اختيار لون">
       </div>
+      <div class="tw-wiz-intro-opt">
+        <label class="tw-wiz-intro-chk">
+          <input type="checkbox" data-wiz-intro-toggle="1" ${introOn?'checked':''}>
+          <span>دخلة للموقع</span>
+        </label>
+        ${introOn?`<div class="tw-wiz-swatches">
+          <span class="note">لون الدخلة:</span>
+          ${introSwatches.map(col=>`<button type="button" class="tw-wiz-swatch${introColor.toUpperCase()===col?' is-active':''}" data-act="wizFormPickIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
+          <input type="color" name="intro_color" value="${esc(introColor)}" aria-label="اختيار لون الدخلة">
+        </div>`:''}
+      </div>
     </div>
     <div class="stack" style="gap:8px">
       <div class="row" style="justify-content:space-between;align-items:center">
@@ -367,7 +382,7 @@ function renderCreateStoreFormHtml(opts){
     </div>
     <div class="tw-wiz-cta-box">
       <button type="button" class="btn tw-wiz-design-btn" data-act="wizDesign">صمّملي متجري</button>
-      <span class="note">يعرض لك معاينة متجرك بالكامل مع إمكانية التعديل والتراجع قبل الاعتماد.</span>
+      <span class="note">اضغط اعتمد لحفظ التصميم والمنتجات على رابط متجرك.</span>
     </div>
     ${w&&w.error&&!w.active?`<p class="err" role="alert">${esc(w.error)}</p>`:''}
     <details class="tw-wiz-manual-details">

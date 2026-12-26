@@ -175,6 +175,7 @@ const TW_FONT_OPTIONS=[
 ];
 
 const TW_COLOR_SWATCHES=['#C2410C','#9A7B2C','#881337','#9A4A28','#0F766E','#1D4ED8','#2F6F4E','#334155'];
+const TW_INTRO_SWATCHES=['#000000','#111827','#1E3A8A','#3B0764','#7C2D12','#064E3B'];
 
 const TW_ACTIVITY_SUGGESTIONS=[
   'بيتزا ومطاعم','عطور وبخور','ملابس وأزياء','حلويات ومخبوزات','عيادة وعناية','إلكترونيات وهدايا'
@@ -185,6 +186,11 @@ function createEmptyWizardState(){
     active:false,
     loading:false,
     approving:false,
+    dirty:false,
+    confirmClose:false,
+    targetStoreId:'',
+    savedSpec:null,
+    savedProductsSnapshot:null,
     error:'',
     notice:'',
     editOpen:false,
@@ -202,13 +208,25 @@ function createEmptyWizardState(){
       name:'',
       activity:'',
       preferred_color:'',
+      intro_enabled:false,
+      intro_color:'#000000',
       slug:'',
       store_type:'shop',
       phone:'',
       whatsapp:'',
-      products:[{tempId:'wp-1',name:'',price:'',file:null,previewUrl:'',imageError:''}]
+      products:[{tempId:'wp-1',dbId:'',name:'',price:'',file:null,previewUrl:'',imageError:''}]
     }
   };
+}
+
+function introContrastFg(hex){
+  const m=String(hex||'').trim().match(/^#([0-9a-fA-F]{6})$/);
+  if(!m) return '#FFFFFF';
+  const r=parseInt(m[1].slice(0,2),16);
+  const g=parseInt(m[1].slice(2,4),16);
+  const b=parseInt(m[1].slice(4,6),16);
+  const yiq=(r*299+g*587+b*114)/1000;
+  return yiq>=150?'#111111':'#FFFFFF';
 }
 
 function getWizardState(){
@@ -251,6 +269,8 @@ function buildBuiltinDesignSpec(opts){
   const themeId=TW_DESIGN_THEMES[o.forceTheme]?o.forceTheme:inferThemeFromActivityClient(activity,excl);
   const th=TW_DESIGN_THEMES[themeId]||TW_DESIGN_THEMES['modern-retail'];
   const prefColor=/^#[0-9a-fA-F]{6}$/.test(String(o.preferredColor||'').trim())?String(o.preferredColor).trim():th.accent;
+  const introEnabled=Boolean(o.introEnabled);
+  const introColor=/^#[0-9a-fA-F]{6}$/.test(String(o.introColor||'').trim())?String(o.introColor).trim():'#000000';
   const userProducts=Array.isArray(o.products)?o.products.filter(p=>cleanPlainDesignerText(p&&p.name,60)):[];
   return {
     design_version:5,
@@ -258,6 +278,8 @@ function buildBuiltinDesignSpec(opts){
     layout_id:th.defaultLayout,
     font_id:th.defaultFont,
     accent_color:prefColor,
+    intro_enabled:introEnabled,
+    intro_color:introColor,
     brand_name:brand,
     activity,
     texts:{
@@ -281,6 +303,9 @@ function validateClientDesignSpec(raw,opts){
   const fontId=TW_FONT_OPTIONS.some(f=>f.id===raw.font_id)?raw.font_id:th.defaultFont;
   const layoutId=String(raw.layout_id||th.defaultLayout);
   const accent=/^#[0-9a-fA-F]{6}$/.test(String(raw.accent_color||'').trim())?String(raw.accent_color).trim():fb.accent_color;
+  const introEnabled=(opts&&opts.introEnabled!==undefined)?Boolean(opts.introEnabled):Boolean(raw.intro_enabled);
+  const rawIntroCol=String((opts&&opts.introColor)||raw.intro_color||'').trim();
+  const introColor=/^#[0-9a-fA-F]{6}$/.test(rawIntroCol)?rawIntroCol:'#000000';
   const texts=raw.texts&&typeof raw.texts==='object'?raw.texts:{};
   const title=cleanPlainDesignerText(texts.hero_title,70)||fb.texts.hero_title;
   const sub=cleanPlainDesignerText(texts.hero_subtitle,150)||fb.texts.hero_subtitle;
@@ -312,6 +337,8 @@ function validateClientDesignSpec(raw,opts){
     layout_id:layoutId,
     font_id:fontId,
     accent_color:accent,
+    intro_enabled:introEnabled,
+    intro_color:introColor,
     brand_name:fb.brand_name,
     activity:fb.activity,
     texts:{hero_title:title,hero_subtitle:sub,hero_cta:cta},
@@ -488,19 +515,24 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     `--sf-hero-fg:${th.heroFg}`,
     `--sf-font:${fontOpt.css}`,
     `--sf-card-r:${th.cardRadius}`,
-    `--sf-btn-r:${th.btnRadius}`
+    `--sf-btn-r:${th.btnRadius}`,
+    `--sf-intro-bg:${/^#[0-9a-fA-F]{6}$/.test(String(spec.intro_color||''))?spec.intro_color:'#000000'}`,
+    `--sf-intro-fg:${introContrastFg(spec.intro_color||'#000000')}`
   ].join(';');
 
+  const introEnabled=Boolean(spec.intro_enabled);
   const introClass=`tw-sf-intro${isPreview?' is-preview':''}${introDone?' is-done':''}`;
 
-  // 1) افتتاحية 2.5 ثانية على خلفية سوداء + خط يدوي + تخطي
-  const introHtml=`<div id="twSfIntro" class="${introClass}" role="dialog" aria-modal="true" aria-label="${esc(brandName)}"${introDone?' hidden':''}>
-    <div class="tw-sf-intro-inner">
-      <div class="tw-sf-handwriting">${esc(brandName)}</div>
-      <div class="tw-sf-intro-line" aria-hidden="true"></div>
-    </div>
-    <button type="button" class="tw-sf-skip" data-act="${isPreview?'wizSkipIntro':'sfSkipIntro'}">تخطي</button>
-  </div>`;
+  // 1) افتتاحية 2.5 ثانية على اللون المختار عند تفعيل "دخلة للموقع" فقط، ودون تفعيلها لا دخلة
+  const introHtml=introEnabled
+    ?`<div id="twSfIntro" class="${introClass}" role="dialog" aria-modal="true" aria-label="${esc(brandName)}"${introDone?' hidden':''}>
+      <div class="tw-sf-intro-inner">
+        <div class="tw-sf-handwriting">${esc(brandName)}</div>
+        <div class="tw-sf-intro-line" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="tw-sf-skip" data-act="${isPreview?'wizSkipIntro':'sfSkipIntro'}">تخطي</button>
+    </div>`
+    :'';
 
   // 2) هيدر ثابت: الاسم والسلة
   const headerHtml=`<header class="tw-sf-header">
@@ -642,6 +674,7 @@ function pushWizardUndo(){
     spec:JSON.parse(JSON.stringify(w.spec)),
     products:w.form.products.map(p=>({...p}))
   });
+  w.dirty=true;
   if(w.undoStack.length>25) w.undoStack.shift();
 }
 
@@ -652,6 +685,9 @@ function undoWizardChange(){
   w.spec=prev.spec;
   w.form.products=prev.products;
   w.form.name=prev.spec.brand_name||w.form.name;
+  w.form.intro_enabled=Boolean(prev.spec.intro_enabled);
+  w.form.intro_color=prev.spec.intro_color||'#000000';
+  w.dirty=true;
   w.notice='تم التراجع عن آخر تعديل.';
   w.error='';
   render();
@@ -701,6 +737,10 @@ function syncWizardFormInputs(formEl){
   if(n) w.form.name=n.value;
   if(a) w.form.activity=a.value;
   if(c&&formEl.dataset.useColor==='1') w.form.preferred_color=c.value;
+  const ic=formEl.querySelector('input[name="intro_color"]');
+  const it=formEl.querySelector('input[data-wiz-intro-toggle="1"]');
+  if(it) w.form.intro_enabled=Boolean(it.checked);
+  if(ic) w.form.intro_color=ic.value||'#000000';
   if(s) w.form.slug=s.value;
   if(t) w.form.store_type=t.value;
   if(ph) w.form.phone=ph.value;
@@ -713,7 +753,7 @@ async function runWizardDesign(redesign){
   if(formEl) syncWizardFormInputs(formEl);
 
   const brandName=sanitizeDisplayStoreName(cleanPlainDesignerText(w.form.name,80));
-  const activity=cleanPlainDesignerText(w.form.activity,60);
+  const activity=cleanPlainDesignerText(w.form.activity,60)||cleanPlainDesignerText(w.spec&&w.spec.activity,60);
   if(!cleanPlainDesignerText(w.form.name,80)||cleanPlainDesignerText(w.form.name,80).length<2){
     w.error='اكتب اسم المتجر أولاً (حرفين على الأقل).';
     render();
@@ -745,7 +785,9 @@ async function runWizardDesign(redesign){
   w.error='';
   w.notice='';
   w.active=true;
-  w.sfIntroDone=false;
+  w.dirty=true;
+  w.confirmClose=false;
+  w.sfIntroDone=!w.form.intro_enabled;
   w.sfActiveCat='الكل';
   w.sfCartOpen=false;
   w.sfOrderDone=null;
@@ -760,6 +802,8 @@ async function runWizardDesign(redesign){
     name:brandName,
     activity,
     preferredColor:w.form.preferred_color,
+    introEnabled:Boolean(w.form.intro_enabled),
+    introColor:w.form.intro_color||'#000000',
     products:cleanProds,
     excludeThemes:w.excludeThemes
   };
@@ -787,7 +831,7 @@ async function runWizardDesign(redesign){
   w.spec=spec;
   w.loading=false;
   render();
-  scheduleStorefrontIntroHide();
+  if(spec.intro_enabled) scheduleStorefrontIntroHide();
 }
 
 async function applyWizardShortEdit(){
@@ -828,6 +872,8 @@ async function applyWizardShortEdit(){
         name:w.spec.brand_name,
         activity:w.spec.activity,
         preferredColor:w.spec.accent_color,
+        introEnabled:Boolean(w.spec.intro_enabled),
+        introColor:w.spec.intro_color||'#000000',
         products:w.form.products
       });
     }
@@ -860,6 +906,222 @@ async function applyWizardShortEdit(){
   render();
 }
 
+async function persistWizardStoreAssets(storeRow,w,isNewStore){
+  if(!storeRow||!storeRow.id||!sb||!sb.from) return;
+  const spec=w&&w.spec?w.spec:null;
+  const cleanName=sanitizeDisplayStoreName((spec&&spec.brand_name)||storeRow.name);
+
+  // تسجيل المتجر في الحالة أولاً قبل رفع الصور لأن uploadStoreImage تتحقق من getDashStore().id
+  const list=Array.isArray(state.myStores)?state.myStores.slice():[];
+  const existingIdx=list.findIndex(s=>s.id===storeRow.id);
+  if(existingIdx>=0) list[existingIdx]=Object.assign({},list[existingIdx],storeRow,{name:cleanName});
+  else list.push(Object.assign({},storeRow,{name:cleanName}));
+  state.myStores=list;
+  if(state.session&&state.session.user) state.myStoresUid=state.session.user.id;
+  state.myStoresError=false;
+  if(state.dash){
+    state.dash.storeId=storeRow.id;
+    state.dash.newStoreOpen=false;
+    state.dash.prodsLoadedKey='';
+    state.dash.productsLoadedFor='';
+  }
+
+  const th=TW_DESIGN_THEMES[(spec&&spec.theme_id)||'modern-retail']||TW_DESIGN_THEMES['modern-retail'];
+  const cats=spec&&Array.isArray(spec.categories)&&spec.categories.length?spec.categories:th.defaultCats;
+  const userProds=(w&&w.form&&Array.isArray(w.form.products)?w.form.products:[]).filter(p=>cleanPlainDesignerText(p.name,80));
+
+  // عند تعديل متجر قائم: تعطيل المنتجات التي حذفها التاجر في لوحة التعديل
+  if(!isNewStore&&Array.isArray(w.savedProductsSnapshot)){
+    const keptIds=new Set(userProds.map(p=>p.dbId).filter(Boolean));
+    for(const oldP of w.savedProductsSnapshot){
+      if(oldP&&oldP.dbId&&!keptIds.has(oldP.dbId)){
+        await sb.from('products').update({is_active:false}).eq('id',oldP.dbId).eq('store_id',storeRow.id);
+      }
+    }
+  }
+
+  for(let i=0;i<userProds.length;i++){
+    const p=userProds[i];
+    let imgUrl=(p.previewUrl&&!/^data:/i.test(p.previewUrl)&&safeUrl(p.previewUrl)!=='#')?safeUrl(p.previewUrl):null;
+    if(p.file&&typeof uploadStoreImage==='function'){
+      try{
+        const upUrl=await uploadStoreImage(storeRow.id,p.file,'',T[state.lang].dash);
+        if(upUrl) imgUrl=upUrl;
+      }catch(_){}
+    }
+    const pName=cleanPlainDesignerText(p.name,100);
+    const pPrice=Math.max(0,Number(p.price)||0);
+    const catLabel=cleanPlainDesignerText(p.category,40)||cats[i%cats.length]||'';
+    if(!isNewStore&&p.dbId){
+      const upd={name:pName,sell_price:pPrice};
+      if(imgUrl) upd.image_url=imgUrl;
+      await sb.from('products').update(upd).eq('id',p.dbId).eq('store_id',storeRow.id);
+    }else{
+      await sb.from('products').insert({
+        store_id:storeRow.id,
+        name:pName,
+        description:catLabel,
+        cost_price:0,
+        sell_price:pPrice,
+        stock:50,
+        image_url:imgUrl,
+        is_active:true
+      });
+    }
+  }
+
+  if(spec&&sb.rpc){
+    const savedSpec=Object.assign({},spec,{
+      brand_name:cleanName,
+      intro_enabled:Boolean(spec.intro_enabled),
+      intro_color:/^#[0-9a-fA-F]{6}$/.test(String(spec.intro_color||''))?spec.intro_color:'#000000',
+      sample_products:userProds.length?[]:(Array.isArray(spec.sample_products)?spec.sample_products:[])
+    });
+    await sb.rpc('save_ai_workspace',{
+      p_store_id:storeRow.id,
+      p_title:cleanName,
+      p_tier_mode:'standard',
+      p_files:[{path:'store-spec.json',content:JSON.stringify(savedSpec,null,2)}],
+      p_audit:null
+    });
+    if(state.ai) state.ai.loadedForStore='';
+  }
+
+  // إبطال كاش العرض العام ليظهر التصميم والمنتجات فورًا عند فتح رابط المتجر
+  if(state.storeView&&state.storeView.slug===storeRow.slug) state.storeView=null;
+  if(typeof loadDashProducts==='function') loadDashProducts(true);
+  if(typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(true);
+}
+
+async function openWizardForExistingStore(){
+  const store=typeof getDashStore==='function'?getDashStore():null;
+  if(!store||!sb) return;
+  const w=createEmptyWizardState();
+  state.wizard=w;
+  w.targetStoreId=store.id;
+  w.active=true;
+  w.loading=true;
+  w.editOpen=true;
+  w.dirty=false;
+  w.form.name=sanitizeDisplayStoreName(store.name);
+  w.form.slug=store.slug||'';
+  w.form.whatsapp=store.whatsapp||store.phone||'';
+  w.form.phone=store.phone||store.whatsapp||'';
+  w.form.store_type=store.store_type==='home_business'?'home_business':'shop';
+  render();
+
+  try{
+    let prods=[];
+    if(Array.isArray(state.dash&&state.dash.products)&&state.dash.productsLoadedFor===store.id){
+      prods=state.dash.products.filter(p=>p&&p.is_active!==false);
+    }else if(sb.from){
+      const pr=await sb.from('products').select('id,name,description,sell_price,image_url,is_active').eq('store_id',store.id).eq('is_active',true).order('created_at',{ascending:true});
+      if(!pr.error&&Array.isArray(pr.data)) prods=pr.data;
+    }
+
+    let existingSpec=null;
+    if(sb.rpc&&store.slug){
+      try{
+        const aiRes=await sb.rpc('get_public_store_ai',{p_slug:store.slug});
+        if(aiRes&&!aiRes.error&&aiRes.data&&Array.isArray(aiRes.data.files)){
+          existingSpec=extractStoreDesignSpec(aiRes.data.files);
+        }
+      }catch(_){}
+    }
+
+    const mappedProds=prods.map((p,idx)=>({
+      tempId:'dbp-'+String(p.id||idx),
+      dbId:String(p.id||''),
+      name:String(p.name||''),
+      price:String(Number(p.sell_price)||0),
+      category:String(p.description||''),
+      file:null,
+      previewUrl:p.image_url||'',
+      imageError:''
+    }));
+
+    w.form.products=mappedProds.length?mappedProds:[{tempId:'wp-1',dbId:'',name:'',price:'',file:null,previewUrl:'',imageError:''}];
+    w.savedProductsSnapshot=w.form.products.map(p=>({...p}));
+
+    const guessedActivity=(existingSpec&&existingSpec.activity)||store.field||'تجارة عامة';
+    w.form.activity=guessedActivity;
+    const spec=existingSpec
+      ?validateClientDesignSpec(existingSpec,{
+        name:store.name,
+        activity:guessedActivity,
+        preferredColor:existingSpec.accent_color,
+        introEnabled:Boolean(existingSpec.intro_enabled),
+        introColor:existingSpec.intro_color||'#000000',
+        products:mappedProds
+      })
+      :buildBuiltinDesignSpec({
+        name:store.name,
+        activity:guessedActivity,
+        introEnabled:false,
+        introColor:'#000000',
+        products:mappedProds
+      });
+
+    w.spec=spec;
+    w.savedSpec=JSON.parse(JSON.stringify(spec));
+    w.form.preferred_color=spec.accent_color||'';
+    w.form.intro_enabled=Boolean(spec.intro_enabled);
+    w.form.intro_color=spec.intro_color||'#000000';
+    w.sfIntroDone=!w.form.intro_enabled;
+    w.dirty=false;
+    w.loading=false;
+    render();
+    if(spec.intro_enabled) scheduleStorefrontIntroHide();
+  }catch(_){
+    w.loading=false;
+    w.error='تعذر تحميل بيانات المتجر للتصميم.';
+    render();
+  }
+}
+
+function requestCloseWizardPreview(){
+  const w=getWizardState();
+  if(w.dirty&&w.spec){
+    w.confirmClose=true;
+    render();
+    return;
+  }
+  w.active=false;
+  w.editOpen=false;
+  w.confirmClose=false;
+  w.targetStoreId='';
+  render();
+}
+
+function confirmWizardCloseYes(){
+  const w=getWizardState();
+  w.confirmClose=false;
+  approveWizardDesign();
+}
+
+function confirmWizardCloseNo(){
+  const w=getWizardState();
+  w.confirmClose=false;
+  w.active=false;
+  w.editOpen=false;
+  w.dirty=false;
+  w.needContactBar=false;
+  w.error='';
+  w.notice='';
+  if(w.savedSpec){
+    w.spec=JSON.parse(JSON.stringify(w.savedSpec));
+    w.form.intro_enabled=Boolean(w.savedSpec.intro_enabled);
+    w.form.intro_color=w.savedSpec.intro_color||'#000000';
+  }else{
+    w.spec=null;
+  }
+  if(Array.isArray(w.savedProductsSnapshot)){
+    w.form.products=w.savedProductsSnapshot.map(p=>({...p}));
+  }
+  w.targetStoreId='';
+  render();
+}
+
 async function approveWizardDesign(){
   const w=getWizardState();
   if(!w.spec||w.approving) return;
@@ -867,7 +1129,41 @@ async function approveWizardDesign(){
     location.hash='login';
     return;
   }
+  if(!sb||!sb.from){
+    w.error='تعذر الاتصال بقاعدة البيانات.';
+    render();
+    return;
+  }
 
+  const th=TW_DESIGN_THEMES[w.spec.theme_id]||TW_DESIGN_THEMES['modern-retail'];
+  const cleanName=sanitizeDisplayStoreName(w.spec.brand_name);
+
+  // تحديث متجر قائم
+  if(w.targetStoreId){
+    const storeRow=(Array.isArray(state.myStores)?state.myStores:[]).find(s=>s.id===w.targetStoreId);
+    if(!storeRow){w.targetStoreId='';return;}
+    w.approving=true;
+    w.error='';
+    w.notice='';
+    render();
+    try{
+      if(cleanName&&cleanName!==storeRow.name){
+        await sb.from('stores').update({name:cleanName}).eq('id',storeRow.id).eq('owner_id',state.session.user.id);
+        storeRow.name=cleanName;
+      }
+      await persistWizardStoreAssets(storeRow,w,false);
+      state.storeCreatedOk=true;
+      state.wizard=createEmptyWizardState();
+      render();
+    }catch(e){
+      w.approving=false;
+      w.error=storeErrMsg(e);
+      render();
+    }
+    return;
+  }
+
+  // إنشاء متجر جديد
   let slug=String(w.form.slug||'').trim().toLowerCase();
   if(!STORE_SLUG_RE.test(slug)){
     const base=typeof slugify==='function'?slugify(w.spec.brand_name):'';
@@ -882,21 +1178,14 @@ async function approveWizardDesign(){
     render();
     return;
   }
-  if(!sb||!sb.from){
-    w.error='تعذر الاتصال بقاعدة البيانات.';
-    render();
-    return;
-  }
 
   w.approving=true;
   w.error='';
   w.notice='';
   render();
 
-  const th=TW_DESIGN_THEMES[w.spec.theme_id]||TW_DESIGN_THEMES['modern-retail'];
   const tplId=getTemplatesList().some(t=>t.id===th.tplId)?th.tplId:'store';
   const storeType=w.form.store_type==='home_business'?'home_business':'shop';
-  const cleanName=sanitizeDisplayStoreName(w.spec.brand_name);
 
   try{
     let finalSlug=slug;
@@ -938,56 +1227,9 @@ async function approveWizardDesign(){
       return;
     }
 
-    // رفع صور المنتجات وإدخال منتجات العميل في قاعدة البيانات
-    const userProds=(w.form.products||[]).filter(p=>cleanPlainDesignerText(p.name,80));
-    const cats=Array.isArray(w.spec.categories)&&w.spec.categories.length?w.spec.categories:th.defaultCats;
-    for(let i=0;i<userProds.length;i++){
-      const p=userProds[i];
-      let imgUrl=null;
-      if(p.file&&typeof uploadStoreImage==='function'){
-        try{imgUrl=await uploadStoreImage(created.id,p.file,'',T[state.lang].dash);}catch(_){}
-      }
-      const pName=cleanPlainDesignerText(p.name,100);
-      const pPrice=Math.max(0,Number(p.price)||0);
-      const catLabel=cleanPlainDesignerText(p.category,40)||cats[i%cats.length]||'';
-      await sb.from('products').insert({
-        store_id:created.id,
-        name:pName,
-        description:catLabel,
-        cost_price:0,
-        sell_price:pPrice,
-        stock:50,
-        image_url:imgUrl,
-        is_active:true
-      });
-    }
-
-    // حفظ JSON التصميم المعتمد ليعرض على الرابط العام #store-<slug>
-    const savedSpec=Object.assign({},w.spec,{
-      brand_name:cleanName,
-      sample_products:userProds.length?[]:w.spec.sample_products
-    });
-    await sb.rpc('save_ai_workspace',{
-      p_store_id:created.id,
-      p_title:cleanName,
-      p_tier_mode:'standard',
-      p_files:[{path:'store-spec.json',content:JSON.stringify(savedSpec,null,2)}],
-      p_audit:null
-    });
-
-    const list=Array.isArray(state.myStores)?state.myStores.slice():[];
-    if(!list.some(s=>s.id===created.id)) list.push(created);
-    state.myStores=list;
-    state.myStoresUid=state.session.user.id;
-    state.myStoresError=false;
+    await persistWizardStoreAssets(created,w,true);
     state.storeCreatedOk=true;
     state.wizard=createEmptyWizardState();
-    if(state.dash){
-      state.dash.storeId=created.id;
-      state.dash.newStoreOpen=false;
-      state.dash.prodsLoadedKey='';
-    }
-    if(typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(true);
     render();
   }catch(e){
     w.approving=false;
@@ -1041,12 +1283,25 @@ function renderWizardPreviewOverlay(){
     </div>
 
     <div class="tw-wiz-field">
+      <div class="tw-wiz-intro-opt">
+        <label class="tw-wiz-intro-chk">
+          <input type="checkbox" data-wiz-edit-intro-toggle="1" ${spec.intro_enabled?'checked':''}>
+          <span>دخلة للموقع</span>
+        </label>
+        ${spec.intro_enabled?`<div class="tw-wiz-swatches">
+          ${TW_INTRO_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${String(spec.intro_color||'#000000').toUpperCase()===col?' is-active':''}" data-act="wizSetIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
+          <input type="color" data-wiz-edit="intro_color" value="${esc(spec.intro_color||'#000000')}" aria-label="لون الدخلة">
+        </div>`:''}
+      </div>
+    </div>
+
+    <div class="tw-wiz-field">
       <span class="lbl">منتجاتك</span>
       <div class="stack">
         ${w.form.products.map((p,i)=>`<div class="tw-wiz-prod-mini">
           <input type="text" data-wiz-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج">
-          <input type="number" min="0" step="1" data-wiz-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر">
-          <button type="button" class="btn sm ghost" data-act="wizDelProd" data-i="${i}" aria-label="حذف">×</button>
+          <input type="number" min="0" step="1" data-wiz-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
+          <button type="button" class="btn ghost tw-wiz-del-x" data-act="wizDelProd" data-i="${i}" aria-label="حذف">×</button>
         </div>`).join('')}
       </div>
       <button type="button" class="btn sm ghost" data-act="wizAddProd">+ إضافة منتج</button>
@@ -1072,6 +1327,16 @@ function renderWizardPreviewOverlay(){
     ?`<div class="tw-wiz-loading"><div class="tw-wiz-spinner" aria-hidden="true"></div><p>جارٍ تصميم المتجر وتنسيق الهوية...</p></div>`
     :(spec?renderDesignedStorefrontView({name:spec.brand_name},[],spec,{mode:'preview'}):'');
 
+  const confirmDialogHtml=w.confirmClose?`<div class="tw-wiz-confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="wizConfirmTitle">
+    <div class="tw-wiz-confirm-box stack">
+      <h3 id="wizConfirmTitle">تحب تحفظ التعديلات؟</h3>
+      <div class="row">
+        <button type="button" class="btn" data-act="wizConfirmSaveYes">نعم</button>
+        <button type="button" class="btn ghost" data-act="wizConfirmSaveNo">لا</button>
+      </div>
+    </div>
+  </div>`:'';
+
   return `<section class="tw-wiz-overlay" aria-label="معاينة وتعديل المتجر">
     <div class="tw-wiz-topbar">
       <div class="row">
@@ -1079,6 +1344,7 @@ function renderWizardPreviewOverlay(){
         <button type="button" class="btn ghost" data-act="wizRedesign"${w.loading||w.approving?' disabled':''}>صمّم غيره</button>
         <button type="button" class="btn ghost" data-act="wizToggleEdit" aria-expanded="${w.editOpen?'true':'false'}">عدّل</button>
         <button type="button" class="btn ghost" data-act="wizUndo"${w.undoStack.length&&!w.loading?'':' disabled'}>تراجع</button>
+        <span class="tw-wiz-save-hint">اضغط اعتمد لحفظ التصميم</span>
       </div>
       <button type="button" class="btn ghost sm" data-act="wizClosePreview">رجوع للنموذج</button>
     </div>
@@ -1089,5 +1355,6 @@ function renderWizardPreviewOverlay(){
       ${editPanel}
       <div class="tw-wiz-stage">${stageHtml}</div>
     </div>
+    ${confirmDialogHtml}
   </section>`;
 }
