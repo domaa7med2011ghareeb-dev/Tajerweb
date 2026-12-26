@@ -327,18 +327,62 @@ function renderCreateStoreFormHtml(opts){
   const o=opts||{};
   const tplList=typeof getTemplatesList==='function'?getTemplatesList():[];
   const cancelBtn=o.cancelAct?`<button type="button" class="btn ghost" data-act="${esc(o.cancelAct)}">${esc(D.cancelBtn||L.cancelBtn)}</button>`:'';
-  return `<form data-form="create-store" class="stack panel" style="margin-top:20px" novalidate>
+  const w=typeof getWizardState==='function'?getWizardState():null;
+  const wf=w?w.form:{name:'',activity:'',preferred_color:'',slug:'',store_type:'shop',phone:'',whatsapp:'',products:[]};
+  const useColor=Boolean(wf.preferred_color);
+  const swatches=typeof TW_COLOR_SWATCHES!=='undefined'?TW_COLOR_SWATCHES:[];
+  const activities=typeof TW_ACTIVITY_SUGGESTIONS!=='undefined'?TW_ACTIVITY_SUGGESTIONS:[];
+  const prodRows=(Array.isArray(wf.products)&&wf.products.length?wf.products:[]).map((p,i)=>`<div class="tw-wiz-prod-row">
+    <input type="text" data-wiz-form-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج" maxlength="80">
+    <input type="number" min="0" step="1" data-wiz-form-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
+    <label class="tw-wiz-file-lbl btn ghost sm">
+      <span>${p.previewUrl?'✓ صورة':'صورة (اختياري)'}</span>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-wiz-file="1" data-i="${i}" hidden>
+    </label>
+    ${wf.products.length>1?`<button type="button" class="btn ghost sm" data-act="wizFormDelProd" data-i="${i}" aria-label="حذف المنتج">×</button>`:''}
+  </div>${p.imageError?`<p class="err" style="margin:0">${esc(p.imageError)}</p>`:''}`).join('');
+
+  return `<form data-form="create-store" data-use-color="${useColor?'1':'0'}" class="stack panel" style="margin-top:20px" novalidate>
     <h2 style="font-size:calc(20px * var(--fz))">${L.createStoreTitle}</h2>
     <p class="note">${L.createStoreSub}</p>
-    <label><span class="lbl">${L.storeName} <span class="req">*</span></span><input name="name" minlength="2" maxlength="80" placeholder="${esc(L.storeNamePh)}" required></label>
-    <label><span class="lbl">${L.storeSlug} <span class="req">*</span></span><input name="slug" dir="ltr" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="${esc(L.storeSlugPh)}" required><span class="note">${L.storeSlugHint}</span></label>
-    <div id="slugStatus" class="note" aria-live="polite" hidden></div>
-    <label><span class="lbl">${L.storeType} <span class="req">*</span></span><select name="store_type" required><option value="shop">${esc(L.storeTypes.shop)}</option><option value="home_business">${esc(L.storeTypes.home_business)}</option></select></label>
-    <label><span class="lbl">${L.storeTemplate} <span class="req">*</span></span><select name="template_id" required>${tplList.map(t=>{const label=(L.tpl&&L.tpl[t.id])?L.tpl[t.id].n:(t.name||t.id);return `<option value="${esc(t.id)}">${esc(label)}</option>`}).join('')}</select></label>
-    <label><span class="lbl">${L.storePhone} <span class="req">*</span></span><input name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
-    <label><span class="lbl">${L.storeWhatsapp} <span class="req">*</span></span><input name="whatsapp" type="tel" dir="ltr" autocomplete="tel" maxlength="30" required></label>
-    <p class="err" id="storeErr" aria-live="polite" hidden></p>
-    <div class="row"><button class="btn" type="submit">${L.createStoreBtn}</button>${cancelBtn}</div>
+    <label><span class="lbl">${L.storeName} <span class="req">*</span></span><input name="name" minlength="2" maxlength="80" value="${esc(wf.name)}" placeholder="${esc(L.storeNamePh)}" required></label>
+    <div class="stack" style="gap:6px">
+      <label><span class="lbl">النشاط / مجال المتجر <span class="req">*</span></span><input name="activity" maxlength="60" value="${esc(wf.activity)}" placeholder="مثلاً: بيتزا ومطاعم، عطور وبخور، ملابس"></label>
+      <div class="tw-wiz-chips">${activities.map(act=>`<button type="button" class="tw-wiz-chip${wf.activity===act?' is-active':''}" data-act="wizPickActivity" data-v="${esc(act)}">${esc(act)}</button>`).join('')}</div>
+    </div>
+    <div class="stack" style="gap:6px">
+      <span class="lbl">اللون المفضل (اختياري)</span>
+      <div class="tw-wiz-swatches">
+        <button type="button" class="btn ghost sm${!useColor?' is-active':''}" data-act="wizFormClearColor">تلقائي حسب النشاط</button>
+        ${swatches.map(col=>`<button type="button" class="tw-wiz-swatch${wf.preferred_color===col?' is-active':''}" data-act="wizFormPickColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
+        <input type="color" name="preferred_color" value="${esc(wf.preferred_color||'#C2410C')}" aria-label="اختيار لون">
+      </div>
+    </div>
+    <div class="stack" style="gap:8px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <span class="lbl">منتجاتك (اختياري — اسم وسعر وصورة)</span>
+        <button type="button" class="btn ghost sm" data-act="wizFormAddProd">+ منتج</button>
+      </div>
+      ${prodRows}
+    </div>
+    <div class="tw-wiz-cta-box">
+      <button type="button" class="btn tw-wiz-design-btn" data-act="wizDesign">صمّملي متجري</button>
+      <span class="note">يعرض لك معاينة متجرك بالكامل مع إمكانية التعديل والتراجع قبل الاعتماد.</span>
+    </div>
+    ${w&&w.error&&!w.active?`<p class="err" role="alert">${esc(w.error)}</p>`:''}
+    <details class="tw-wiz-manual-details">
+      <summary>إعدادات الرابط والواتساب أو الإنشاء المباشر بقالب جاهز</summary>
+      <div class="stack" style="margin-top:12px">
+        <label><span class="lbl">${L.storeSlug} <span class="req">*</span></span><input name="slug" dir="ltr" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(wf.slug)}" placeholder="${esc(L.storeSlugPh)}" required><span class="note">${L.storeSlugHint}</span></label>
+        <div id="slugStatus" class="note" aria-live="polite" hidden></div>
+        <label><span class="lbl">${L.storeType} <span class="req">*</span></span><select name="store_type" required><option value="shop"${wf.store_type==='shop'?' selected':''}>${esc(L.storeTypes.shop)}</option><option value="home_business"${wf.store_type==='home_business'?' selected':''}>${esc(L.storeTypes.home_business)}</option></select></label>
+        <label><span class="lbl">${L.storeTemplate} <span class="req">*</span></span><select name="template_id" required>${tplList.map(t=>{const label=(L.tpl&&L.tpl[t.id])?L.tpl[t.id].n:(t.name||t.id);return `<option value="${esc(t.id)}">${esc(label)}</option>`}).join('')}</select></label>
+        <label><span class="lbl">${L.storePhone} <span class="req">*</span></span><input name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="30" value="${esc(wf.phone)}" required></label>
+        <label><span class="lbl">${L.storeWhatsapp} <span class="req">*</span></span><input name="whatsapp" type="tel" dir="ltr" autocomplete="tel" maxlength="30" value="${esc(wf.whatsapp)}" required></label>
+        <p class="err" id="storeErr" aria-live="polite" hidden></p>
+        <div class="row"><button class="btn ghost" type="submit">${L.createStoreBtn}</button>${cancelBtn}</div>
+      </div>
+    </details>
   </form>`;
 }
 
@@ -373,9 +417,9 @@ function renderDashWorkspace(stores){
   const switcherControl=stores.length>1
     ?`<label class="dash-switch-lbl">
         <span class="lbl" style="flex:none">${D.switchStore}</span>
-        <select data-act="dashStoreSelect">${stores.map(s=>`<option value="${esc(s.id)}" ${s.id===store.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+        <select data-act="dashStoreSelect">${stores.map(s=>`<option value="${esc(s.id)}" ${s.id===store.id?'selected':''}>${esc(typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(s.name):s.name)}</option>`).join('')}</select>
       </label>`
-    :`<strong style="font-size:calc(18px * var(--fz))">${esc(store.name)}</strong>`;
+    :`<strong style="font-size:calc(18px * var(--fz))">${esc(typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(store.name):store.name)}</strong>`;
 
   const switcher=`<div class="panel stack">
     <div class="row store-bar" style="justify-content:space-between;align-items:center">
@@ -396,14 +440,7 @@ function renderDashWorkspace(stores){
   const tabsHtml=`<div class="dash-tabs" role="tablist">${tabKeys.map(k=>
     `<button type="button" role="tab" aria-selected="${tab===k?'true':'false'}" class="btn sm ${tab===k?'':'ghost'}" data-act="dashTab" data-tab="${k}">${esc(D.tabs[k]||k)}</button>`
   ).join('')}</div>`;
-  const aiL=L.ai&&L.ai.aiLauncher;
-  const aiSpotlight=(!demoMode&&aiL)?`<div class="panel ai-launcher dhead">
-    <div>
-      <strong>${esc(aiL.title)}</strong>
-      <p class="note" style="margin:3px 0 0">${esc(aiL.sub)}</p>
-    </div>
-    <a class="btn sm" href="/ai-studio">${esc(aiL.btn)}</a>
-  </div>`:'';
+  const aiSpotlight='';
 
   let panelHtml='';
   if(tab==='summary') panelHtml=renderDashSummaryTab(store);

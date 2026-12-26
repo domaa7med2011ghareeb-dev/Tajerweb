@@ -280,43 +280,49 @@ async function loadAiStudioState(force){
     return;
   }
 
+  if(!force&&state.ai.loading) return;
   if(!force&&state.ai.quotaLoadedFor===uid&&state.ai.loadedForStore===storeId&&state.ai.files.length) return;
 
   const qSeq=++aiQuotaSeq;
   const wSeq=++aiWsSeq;
   state.ai.loading=true;
+  let changed=false;
   try{
     const prevSig=JSON.stringify({s:state.ai.loadedForStore,q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
     const qRes=await sb.rpc('ai_quota_status');
-    if(qSeq===aiQuotaSeq&&!qRes.error&&qRes.data){
-      state.ai.quota=qRes.data;
+    if(qSeq===aiQuotaSeq){
       state.ai.quotaLoadedFor=uid;
+      if(!qRes.error&&qRes.data) state.ai.quota=qRes.data;
     }
     const wRes=await sb.rpc('get_ai_workspace',{p_store_id:storeId||null});
-    if(wSeq===aiWsSeq&&!wRes.error&&wRes.data){
-      if(wRes.data.project&&Array.isArray(wRes.data.files)&&wRes.data.files.length){
+    if(wSeq===aiWsSeq){
+      state.ai.loadedForStore=storeId;
+      if(!wRes.error&&wRes.data&&wRes.data.project&&Array.isArray(wRes.data.files)&&wRes.data.files.length){
         state.ai.projectId=wRes.data.project.id||'';
         state.ai.files=wRes.data.files;
         state.ai.messages=Array.isArray(wRes.data.messages)?wRes.data.messages:[];
         state.ai.audit=runAiSecurityAudit(state.ai.files);
-      }else{
+      }else if(!state.ai.files.length||force){
         state.ai.projectId='';
         state.ai.messages=[];
         state.ai.files=getAiSafeFiles(store);
         state.ai.audit=runAiSecurityAudit(state.ai.files);
       }
-      state.ai.loadedForStore=storeId;
     }
     const nextSig=JSON.stringify({s:state.ai.loadedForStore,q:state.ai.quota,p:state.ai.projectId,m:state.ai.messages.length,f:state.ai.files.length});
-    state.ai.__changed=prevSig!==nextSig;
+    changed=prevSig!==nextSig;
   }catch(e){
-    if(!state.ai.files.length) state.ai.files=getAiSafeFiles(store);
-    state.ai.audit=runAiSecurityAudit(state.ai.files);
-    state.ai.__changed=true;
+    state.ai.quotaLoadedFor=uid;
+    state.ai.loadedForStore=storeId;
+    if(!state.ai.files.length){
+      state.ai.files=getAiSafeFiles(store);
+      state.ai.audit=runAiSecurityAudit(state.ai.files);
+      changed=true;
+    }
   }finally{
     if(qSeq===aiQuotaSeq){
       state.ai.loading=false;
-      if(state.ai.__changed&&typeof renderDashIfHere==='function') renderDashIfHere();
+      if(changed&&typeof renderDashIfHere==='function') renderDashIfHere();
     }
   }
 }

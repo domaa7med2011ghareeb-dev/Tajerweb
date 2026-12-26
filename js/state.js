@@ -35,6 +35,11 @@ try{
 }catch(e){}
 
 function savePrefs(){try{localStorage.setItem('tw_prefs',JSON.stringify({lang:state.lang,cur:state.cur,theme:state.theme,fontScale:state.fontScale,highContrast:state.highContrast,reduceMotion:state.reduceMotion,sound:state.sound}))}catch(e){}}
+function sanitizeDisplayStoreName(name){
+  const s=String(name==null?'':name).trim();
+  if(!s||/^security_hardening$/i.test(s)) return 'متجري';
+  return s;
+}
 function payOpts(){const L=T[state.lang];return PAY.concat([L.payPreview])}
 function esc(s){return String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]))}
 function safeUrl(u){

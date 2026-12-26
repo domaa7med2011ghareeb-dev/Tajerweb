@@ -449,7 +449,7 @@
         <div class="te-brand">
           <span class="te-logo-dot" aria-hidden="true"></span>
           <span class="te-title">مهندس تاجر</span>
-          ${store ? `<span class="te-store-badge">${esc(store.name)}</span>` : ''}
+          ${store ? `<span class="te-store-badge">${esc(/^security_hardening$/i.test(String(store.name || '').trim()) ? 'متجري' : store.name)}</span>` : ''}
           ${quotaBadge}
         </div>
         <div class="te-top-actions">

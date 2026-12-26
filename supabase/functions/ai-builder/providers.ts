@@ -49,7 +49,7 @@ async function callGeminiProvider(
 ): Promise<ProviderResult> {
   const models = task === 'fast'
     ? ['gemini-2.5-flash', 'gemini-flash-latest']
-    : ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest'];
+    : ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
   let lastErr: Error | null = null;
   for (const model of models) {
     try {
@@ -59,10 +59,10 @@ async function callGeminiProvider(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sysPrompt }] },
-          generationConfig: { temperature: task === 'fast' ? 0.45 : 0.65, maxOutputTokens: 16384, responseMimeType: 'application/json' },
+          generationConfig: { temperature: task === 'fast' ? 0.4 : 0.55, maxOutputTokens: task === 'fast' ? 4096 : 8192, responseMimeType: 'application/json' },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
         }),
-      }, Math.min(timeoutMs, 28000));
+      }, Math.min(timeoutMs, 24000));
       if (!res.ok) throw new Error(`Gemini ${model} HTTP ${res.status}`);
       const data = await res.json();
       const cand = data?.candidates?.[0];
