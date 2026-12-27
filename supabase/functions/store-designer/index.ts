@@ -439,6 +439,21 @@ Deno.serve(async (req: Request) => {
     }
 
     const adminClient = createClient(sbUrl, sbService);
+    const { data: profRow } = await adminClient
+      .from('profiles')
+      .select('plan, role')
+      .eq('id', user.id)
+      .maybeSingle();
+    const userPlan = String(profRow?.plan || 'merchant').toLowerCase();
+    const isAdmin = String(profRow?.role || '').toLowerCase() === 'admin';
+    if (!isAdmin && userPlan !== 'plus' && userPlan !== 'pro') {
+      return jsonResp(req, 403, {
+        error: 'plan_upgrade_plus_required',
+        required_plan: 'plus',
+        message: 'ميزة صمّملي متجري متاحة ابتداءً من باقة تاجر بلس وتاجر برو.',
+      });
+    }
+
     const { data: qData, error: qErr } = await adminClient.rpc('consume_ai_quota', { p_user_id: user.id });
     if (qErr) return jsonResp(req, 500, { error: 'quota_error' });
     if (qData && qData.allowed === false) {

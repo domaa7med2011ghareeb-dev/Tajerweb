@@ -1267,12 +1267,45 @@ Object.assign(T.ar,{
     currentBadge:'باقتك الحالية',freeForever:'0 ج.م — مجانًا للأبد',perSub:'/ دفعة لمرة واحدة',
     unlimited:'غير محدود',unlimitedProds:'منتجات غير محدودة',prods15:`حتى ${_PL.FREE_PRODUCT_LIMIT} منتجًا/متجر`,
     storesWord:'متاجر',freePerMonth:'مجاني/شهر',freeOnce30d:`1 مجاني (أول ${_PL.FREE_ZIP_DAYS} يوم)`,thenLbl:'ثم',
-    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مهندس تاجر AI',aiLocked:'5 طلبات تجربة يوميًا',aiPlus:'15 طلبًا يوميًا (100%)',aiPro:'30 طلبًا يوميًا (ضعف بلس)',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
+    featStores:'عدد المتاجر',featProds:'حد المنتجات',featAi:'مصمم المتجر',aiLocked:'مقفول (القوالب الـ 10 مجانًا)',aiPlus:'مفتوح: صمّملي متجري AI',aiPro:'صمّملي متجري + التعديل اليدوي',featExport:'تصدير الموقع (ZIP)',featHost:'رابط متجر + لوحة تحكم',
     perks:{
-      merchant:['متجر عام + الهويات الـ 10 مجانًا','لوحة الأرباح والمصاريف وحاسبة التسعير','معاينة استوديو AI (بدون تعديل)'],
-      plus:['فتح استوديو AI «قول فكرتك ونحولها سوا»','رصيد AI يومي 100% يتجدد كل 24 ساعة','تعديل ملفات الموقع + فحص الأمان التلقائي'],
-      pro:['30 طلب AI يوميًا (ضعف باقة بلس)','وضع المهندس المتقدم وهويات تصميم فاخرة','متاجر ومنتجات بلا حدود + 3 تصديرات ZIP مجانية/شهر']
+      merchant:[
+        'حتى 3 متاجر وحتى 200 منتج لكل متجر',
+        'تطبيق أي من القوالب الـ 10 الجاهزة مجانًا بدون عمولة',
+        'سلة تسوق + إرسال الطلبات لواتساب فورًا',
+        'لوحة الأرباح، المصروفات، مبيعات المحل وحاسبة التسعير',
+        'تصدير ZIP اختياري بـ 199 ج.م',
+        '🔒 بدون «صمّملي متجري» وبدون التعديل اليدوي'
+      ],
+      plus:[
+        'حتى 15 متجرًا + منتجات غير محدودة لكل متجر',
+        'فتح ميزة «صمّملي متجري» بالذكاء الاصطناعي وتنسيق الهويات والخطوط',
+        'تخصيص الألوان والتدرجات والدخلة الترحيبية بالوسائط للمتجر',
+        'كل مميزات لوحة التاجر والأرباح والمبيعات والطلبات',
+        'تصدير كود الموقع ZIP بـ 299 ج.م بدون علامة تاجر ويب'
+      ],
+      pro:[
+        'متاجر ومنتجات غير محدودة بالكامل',
+        'فتح «صمّملي متجري» بالذكاء الاصطناعي',
+        'التعديل اليدوي الكامل: تعديل أو مسح أي نص، إضافة فقرات بين أجزاء الصفحة، وتغيير الألوان بحفظ واعتماد فوري',
+        '3 تصديرات ZIP مجانية شهريًا (ثم 350 ج.م) خالية من علامة تاجر ويب',
+        'كامل مميزات المحاسبة والتقارير والطلبات بدون حدود'
+      ]
     },
+    lockPlusTag:'باقة تاجر بلس فأعلى',
+    lockProTag:'باقة تاجر برو',
+    designLockedMsg:'ميزة «صمّملي متجري» متاحة ابتداءً من باقة تاجر بلس. يمكنك إنشاء متجرك مجانًا بالقوالب الـ 10 أو الترقية الآن.',
+    manualLockedMsg:'التعديل اليدوي للنصوص وإضافة الفقرات بين أجزاء الصفحة متاح في باقة تاجر برو فقط.',
+    manualEditBtn:'التعديل اليدوي',
+    manualEditTitle:'التعديل اليدوي الكامل (تاجر برو)',
+    manualSaveBtn:'حفظ التعديلات',
+    manualSavedMsg:'تم حفظ التعديلات بنجاح — اضغط «اعتمد» لنشرها على متجرك.',
+    manualPricesNote:'أسعار وبيانات المنتجات وتفاصيلها تُدار من لوحة التحكم (تبويب المنتجات).',
+    manualAddTextBtn:'+ إضافة نص هنا',
+    manualDeleteTextBtn:'حذف النص',
+    manualRestoreTextBtn:'استعادة النص',
+    manualDelBlockBtn:'حذف الفقرة',
+    manualBlockPh:'اكتب النص أو الإعلان الذي تريد إضافته هنا...',
     upgradeBtn:'طلب الترقية عبر واتساب',
     upgradeWaMsg:'مرحبًا، أريد ترقية حسابي ({email}) إلى باقة: {plan}',
     startBtn:'ابدأ بهذه الباقة',
@@ -1314,12 +1347,45 @@ Object.assign(T.en,{
     currentBadge:'Current plan',freeForever:'Free forever',perSub:'/ one-time',
     unlimited:'Unlimited',unlimitedProds:'Unlimited products',prods15:`Up to ${_PL.FREE_PRODUCT_LIMIT} products/store`,
     storesWord:'stores',freePerMonth:'free/mo',freeOnce30d:`1 free (first ${_PL.FREE_ZIP_DAYS} days)`,thenLbl:'then',
-    featStores:'Stores limit',featProds:'Products limit',featAi:'Cloud AI Architect',aiLocked:'Locked (Preview only)',aiPlus:'100% daily (Resets 24h)',aiPro:'Unlimited + Architect mode',featExport:'Website export (ZIP)',featHost:'Live storefront + Dashboard',
+    featStores:'Stores limit',featProds:'Products limit',featAi:'Store Designer',aiLocked:'Locked (10 free templates)',aiPlus:'Design My Store AI unlocked',aiPro:'Design My Store + Manual Editor',featExport:'Website export (ZIP)',featHost:'Live storefront + Dashboard',
     perks:{
-      merchant:['Public storefront + all 10 templates free','Net profit dashboard & pricing calculator','AI Studio preview (read-only)'],
-      plus:['Unlocks «Tell us your idea» AI Studio','100% daily AI quota resetting every 24h','Multi-file cloud editing + auto security audit'],
-      pro:['Unlimited AI Builder with zero daily stop','Pro Architect mode for complex multi-section sites','Unlimited stores/products + 3 free ZIP exports/mo']
+      merchant:[
+        'Up to 3 stores & up to 200 products per store',
+        'All 10 ready-made store templates free with 0% commission',
+        'Shopping cart + instant WhatsApp checkout',
+        'Net profit, expenses, in-shop sales & pricing calculator',
+        'Optional ZIP export for 199 EGP',
+        '🔒 Excludes Design My Store & Manual Editor'
+      ],
+      plus:[
+        'Up to 15 stores + unlimited products per store',
+        'Unlocks Design My Store AI with custom themes & fonts',
+        'Custom color gradients & media store intro',
+        'Full merchant dashboard, profits, orders & analytics',
+        'ZIP website export for 299 EGP without Tajer Web watermark'
+      ],
+      pro:[
+        'Unlimited stores and unlimited products',
+        'Includes Design My Store AI',
+        'Full Manual Editor: edit or delete any page text, insert text blocks anywhere between sections, customize colors, Save & Approve',
+        '3 free ZIP exports/month (then 350 EGP) without Tajer Web watermark',
+        'All accounting, analytics & order management features'
+      ]
     },
+    lockPlusTag:'Tajer Plus or higher',
+    lockProTag:'Tajer Pro only',
+    designLockedMsg:'Design My Store is available on Tajer Plus & Tajer Pro plans. You can create a store free using the 10 templates or upgrade now.',
+    manualLockedMsg:'Full Manual Editor (editing/deleting texts and adding text blocks anywhere) is available on Tajer Pro only.',
+    manualEditBtn:'Manual Edit',
+    manualEditTitle:'Full Manual Editor (Tajer Pro)',
+    manualSaveBtn:'Save Changes',
+    manualSavedMsg:'Changes saved — click Approve to publish to your store.',
+    manualPricesNote:'Product prices and details are managed from Dashboard → Products.',
+    manualAddTextBtn:'+ Add text here',
+    manualDeleteTextBtn:'Delete text',
+    manualRestoreTextBtn:'Restore text',
+    manualDelBlockBtn:'Remove block',
+    manualBlockPh:'Write the text or banner you want to add here...',
     upgradeBtn:'Upgrade via WhatsApp',
     upgradeWaMsg:'Hello, I want to upgrade my account ({email}) to plan: {plan}',
     startBtn:'Start with this plan',
@@ -1361,12 +1427,45 @@ Object.assign(T.de,{
     currentBadge:'Aktuelles Paket',freeForever:'Für immer kostenlos',perSub:'/ einmalig',
     unlimited:'Unbegrenzt',unlimitedProds:'Unbegrenzte Produkte',prods15:`Bis zu ${_PL.FREE_PRODUCT_LIMIT} Produkte/Shop`,
     storesWord:'Shops',freePerMonth:'gratis/Monat',freeOnce30d:`1 gratis (erste ${_PL.FREE_ZIP_DAYS} Tage)`,thenLbl:'danach',
-    featStores:'Shop-Limit',featProds:'Produkt-Limit',featAi:'Cloud-KI-Studio',aiLocked:'Gesperrt (nur Vorschau)',aiPlus:'100 % täglich (24h Reset)',aiPro:'Unbegrenzt + Profi-Modus',featExport:'Website-Export (ZIP)',featHost:'Live-Shop + Dashboard',
+    featStores:'Shop-Limit',featProds:'Produkt-Limit',featAi:'Shop-Designer',aiLocked:'Gesperrt (10 Vorlagen gratis)',aiPlus:'Shop-Designer KI aktiv',aiPro:'Designer + Manueller Editor',featExport:'Website-Export (ZIP)',featHost:'Live-Shop + Dashboard',
     perks:{
-      merchant:['Öffentlicher Shop + alle 10 Vorlagen gratis','Gewinn-Dashboard & Preiskalkulator','KI-Studio-Vorschau (nur Lesen)'],
-      plus:['Schaltet das KI-Studio vollständig frei','100 % Tageskontingent (Reset alle 24 Std.)','Mehrdatei-Bearbeitung + Sicherheitsprüfung'],
-      pro:['Unbegrenzte KI ohne Tagesstopp','Profi-Architekt-Modus für komplexe Layouts','Unbegrenzte Shops + 3 gratis ZIP-Exporte/Monat']
+      merchant:[
+        'Bis zu 3 Shops & bis zu 200 Produkte pro Shop',
+        'Alle 10 fertigen Shop-Vorlagen gratis ohne Provision',
+        'Warenkorb + direkter WhatsApp-Bestellabschluss',
+        'Gewinn-, Ausgaben-, Ladenverkauf- & Preiskalkulator',
+        'Optionaler ZIP-Export für 199 EGP',
+        '🔒 Ohne Shop-Designer & ohne Manuellen Editor'
+      ],
+      plus:[
+        'Bis zu 15 Shops + unbegrenzte Produkte pro Shop',
+        'Schaltet KI-Shop-Designer mit Designs & Schriften frei',
+        'Eigene Farbverläufe & Medien-Intro für den Shop',
+        'Alle Dashboard-, Gewinn- & Bestellfunktionen',
+        'ZIP-Website-Export für 299 EGP ohne Wasserzeichen'
+      ],
+      pro:[
+        'Unbegrenzte Shops & unbegrenzte Produkte',
+        'Inklusive KI-Shop-Designer',
+        'Voller Manueller Editor: Texte ändern/löschen, Textblöcke überall einfügen, Farben anpassen, Speichern & Freigeben',
+        '3 gratis ZIP-Exporte/Monat (danach 350 EGP) ohne Wasserzeichen',
+        'Alle Buchhaltungs- & Analysefunktionen ohne Limit'
+      ]
     },
+    lockPlusTag:'Ab Tajer Plus',
+    lockProTag:'Nur Tajer Pro',
+    designLockedMsg:'Der KI-Shop-Designer ist ab Tajer Plus verfügbar. Sie können kostenlos eine der 10 Vorlagen nutzen oder jetzt upgraden.',
+    manualLockedMsg:'Der Manuelle Editor (Texte ändern/löschen und Textblöcke überall einfügen) ist nur im Paket Tajer Pro verfügbar.',
+    manualEditBtn:'Manuell bearbeiten',
+    manualEditTitle:'Voller Manueller Editor (Tajer Pro)',
+    manualSaveBtn:'Änderungen speichern',
+    manualSavedMsg:'Änderungen gespeichert — klicken Sie auf Bestätigen zum Veröffentlichen.',
+    manualPricesNote:'Produktpreise und Details werden im Dashboard → Produkte verwaltet.',
+    manualAddTextBtn:'+ Text hier einfügen',
+    manualDeleteTextBtn:'Text löschen',
+    manualRestoreTextBtn:'Text wiederherstellen',
+    manualDelBlockBtn:'Block entfernen',
+    manualBlockPh:'Geben Sie hier den gewünschten Text ein...',
     upgradeBtn:'Per WhatsApp upgraden',
     upgradeWaMsg:'Hallo, ich möchte mein Konto ({email}) auf das Paket {plan} upgraden.',
     startBtn:'Mit diesem Paket starten',
@@ -1408,12 +1507,45 @@ Object.assign(T.fr,{
     currentBadge:'Forfait actuel',freeForever:'Gratuit à vie',perSub:'/ paiement unique',
     unlimited:'Illimité',unlimitedProds:'Produits illimités',prods15:`Jusqu’à ${_PL.FREE_PRODUCT_LIMIT} produits/boutique`,
     storesWord:'boutiques',freePerMonth:'gratuits/mois',freeOnce30d:`1 gratuit (${_PL.FREE_ZIP_DAYS} premiers jours)`,thenLbl:'puis',
-    featStores:'Nombre de boutiques',featProds:'Limite de produits',featAi:'Architecte IA Cloud',aiLocked:'Verrouillé (aperçu)',aiPlus:'100 % / jour (reset 24h)',aiPro:'Illimité + Mode Architecte',featExport:'Export site (ZIP)',featHost:'Boutique en ligne + Tableau',
+    featStores:'Nombre de boutiques',featProds:'Limite de produits',featAi:'Concepteur Boutique',aiLocked:'Verrouillé (10 modèles gratuits)',aiPlus:'Concepteur IA débloqué',aiPro:'Concepteur + Éditeur manuel',featExport:'Export site (ZIP)',featHost:'Boutique en ligne + Tableau',
     perks:{
-      merchant:['Boutique publique + 10 modèles gratuits','Tableau des bénéfices & calculateur','Aperçu du Studio IA (lecture seule)'],
-      plus:['Débloque le Studio IA complet','Quota quotidien 100 % renouvelé chaque jour','Édition multi-fichiers + audit de sécurité'],
-      pro:['IA illimitée sans interruption quotidienne','Mode Architecte Pro pour sites complexes','Boutiques illimitées + 3 exports ZIP gratuits/mois']
+      merchant:[
+        'Jusqu’à 3 boutiques et 200 produits par boutique',
+        '10 modèles prêts gratuits sans aucune commission',
+        'Panier + commande directe sur WhatsApp',
+        'Bénéfices, dépenses, ventes en magasin & calculateur',
+        'Export ZIP optionnel à 199 EGP',
+        '🔒 Sans Concepteur IA ni Éditeur manuel'
+      ],
+      plus:[
+        'Jusqu’à 15 boutiques + produits illimités par boutique',
+        'Débloque « Créer ma boutique IA » avec thèmes & polices',
+        'Dégradés personnalisés & intro média de la boutique',
+        'Tout le tableau de bord, bénéfices et commandes',
+        'Export ZIP à 299 EGP sans filigrane Tajer Web'
+      ],
+      pro:[
+        'Boutiques et produits illimités',
+        'Inclut « Créer ma boutique IA »',
+        'Éditeur manuel complet : modifier/supprimer tout texte, ajouter des blocs de texte entre les sections, couleurs, Enregistrer & Valider',
+        '3 exports ZIP gratuits/mois (puis 350 EGP) sans filigrane Tajer Web',
+        'Toutes les fonctionnalités comptables et analytiques'
+      ]
     },
+    lockPlusTag:'Dès Tajer Plus',
+    lockProTag:'Tajer Pro uniquement',
+    designLockedMsg:'Le Concepteur IA est disponible à partir du forfait Tajer Plus. Utilisez les 10 modèles gratuits ou passez au forfait supérieur.',
+    manualLockedMsg:'L’Éditeur manuel complet est disponible uniquement avec le forfait Tajer Pro.',
+    manualEditBtn:'Édition manuelle',
+    manualEditTitle:'Éditeur manuel complet (Tajer Pro)',
+    manualSaveBtn:'Enregistrer',
+    manualSavedMsg:'Modifications enregistrées — cliquez sur Valider pour publier.',
+    manualPricesNote:'Les prix et détails des produits se gèrent depuis le Tableau de bord → Produits.',
+    manualAddTextBtn:'+ Ajouter du texte ici',
+    manualDeleteTextBtn:'Supprimer texte',
+    manualRestoreTextBtn:'Restaurer texte',
+    manualDelBlockBtn:'Supprimer bloc',
+    manualBlockPh:'Saisissez votre texte ou annonce ici...',
     upgradeBtn:'Passer à ce forfait',
     upgradeWaMsg:'Bonjour, je souhaite passer mon compte ({email}) au forfait : {plan}',
     startBtn:'Commencer avec ce forfait',

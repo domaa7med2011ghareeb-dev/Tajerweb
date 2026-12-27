@@ -620,7 +620,89 @@ document.addEventListener('click',e=>{
   else if(a==='wizOpenForStore'&&typeof openWizardForExistingStore==='function') openWizardForExistingStore();
   else if(a==='wizDesign'&&typeof runWizardDesign==='function') runWizardDesign(false);
   else if(a==='wizRedesign'&&typeof runWizardDesign==='function') runWizardDesign(true);
-  else if(a==='wizToggleEdit'&&typeof getWizardState==='function'){const w=getWizardState();w.editOpen=!w.editOpen;render()}
+  else if(a==='wizToggleEdit'&&typeof getWizardState==='function'){const w=getWizardState();w.editOpen=!w.editOpen;if(!w.editOpen)w.manualMode=false;render()}
+  else if(a==='wizLockedPlus'){
+    const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+    if(state.dash) state.dash.planLockErr=P.designLockedMsg||'ميزة صمّملي متجري متاحة ابتداءً من باقة تاجر بلس.';
+    if(typeof getWizardState==='function') getWizardState().error=state.dash?state.dash.planLockErr:'';
+    render();
+  }
+  else if(a==='wizLockedPro'&&typeof getWizardState==='function'){
+    const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+    const w=getWizardState();
+    w.error=P.manualLockedMsg||'التعديل اليدوي متاح في باقة تاجر برو فقط.';
+    w.notice='';
+    render();
+  }
+  else if(a==='wizToggleManual'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      w.manualMode=!w.manualMode;
+      if(w.manualMode) w.editOpen=true;
+      w.error='';
+      render();
+    }else{
+      const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+      w.error=P.manualLockedMsg||'التعديل اليدوي متاح في باقة تاجر برو فقط.';
+      render();
+    }
+  }
+  else if(a==='wizManualSave'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(w.spec&&typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      const me=ensureManualEditsObj(w.spec);
+      me.saved=true;
+      w.spec.manual_edits=me;
+      w.dirty=true;
+      const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+      w.notice=P.manualSavedMsg||'تم حفظ التعديلات — اضغط اعتمد للنشر.';
+      w.error='';
+      render();
+    }
+  }
+  else if(a==='wizManualToggleDel'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(w.spec&&typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      pushWizardUndo();
+      const me=ensureManualEditsObj(w.spec);
+      const k=String(el.dataset.key||'');
+      const idx=me.deleted_texts.indexOf(k);
+      if(idx>=0) me.deleted_texts.splice(idx,1);
+      else if(k) me.deleted_texts.push(k);
+      w.spec.manual_edits=me;
+      render();
+    }
+  }
+  else if(a==='wizManualAddBlock'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(w.spec&&typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      pushWizardUndo();
+      const me=ensureManualEditsObj(w.spec);
+      const slot=String(el.dataset.slot||'after_hero');
+      const newId='cb-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+      me.custom_blocks.push({id:newId,slot,text:'نص جديد يمكنك تعديله من التعديل اليدوي',align:'center',tone:'card'});
+      w.spec.manual_edits=me;
+      w.editOpen=true;
+      render();
+      setTimeout(()=>{const ta=document.querySelector(`[data-wiz-manual-block="${newId}"]`);if(ta&&typeof ta.focus==='function'){ta.focus();ta.select();}},20);
+    }
+  }
+  else if(a==='wizManualDelBlock'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(w.spec&&typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      pushWizardUndo();
+      const me=ensureManualEditsObj(w.spec);
+      const bid=String(el.dataset.id||'');
+      me.custom_blocks=me.custom_blocks.filter(b=>b.id!==bid);
+      w.spec.manual_edits=me;
+      render();
+    }
+  }
+  else if(a==='wizManualFocusBlock'){
+    const bid=String(el.dataset.id||'');
+    const ta=document.querySelector(`[data-wiz-manual-block="${bid}"]`);
+    if(ta&&typeof ta.focus==='function'){ta.scrollIntoView({block:'center'});ta.focus();}
+  }
   else if(a==='wizUndo'&&typeof undoWizardChange==='function') undoWizardChange();
   else if(a==='wizApprove'&&typeof approveWizardDesign==='function') approveWizardDesign();
   else if(a==='wizClosePreview'&&typeof requestCloseWizardPreview==='function') requestCloseWizardPreview();
@@ -820,6 +902,32 @@ document.addEventListener('input',e=>{
   }
   if(t&&t.dataset&&typeof getWizardState==='function'){
     const w=getWizardState();
+    if(t.dataset.wizManualText){
+      if(!w.spec||typeof canUseProManualEditor!=='function'||!canUseProManualEditor()) return;
+      const me=ensureManualEditsObj(w.spec);
+      const key=String(t.dataset.wizManualText||'');
+      me.text_overrides[key]=cleanPlainDesignerText(t.value,220);
+      w.spec.manual_edits=me;
+      w.dirty=true;
+      const mapSel={brand_name:'.tw-sf-brand',activity_pill:'.tw-sf-activity-pill',hero_title:'.tw-sf-hero h1',hero_subtitle:'.tw-sf-hero p',hero_cta:'.tw-sf-cta[data-act="sfScrollShop"]',footer_desc:'.tw-sf-footer-desc'};
+      const tgt=mapSel[key]?document.querySelector(mapSel[key]):null;
+      if(tgt) tgt.textContent=me.text_overrides[key];
+      return;
+    }
+    if(t.dataset.wizManualBlock){
+      if(!w.spec||typeof canUseProManualEditor!=='function'||!canUseProManualEditor()) return;
+      const me=ensureManualEditsObj(w.spec);
+      const bid=String(t.dataset.wizManualBlock||'');
+      const blk=me.custom_blocks.find(b=>b.id===bid);
+      if(blk){
+        blk.text=cleanPlainDesignerText(t.value,400);
+        w.spec.manual_edits=me;
+        w.dirty=true;
+        const pEl=document.querySelector(`.tw-sf-custom-block[data-cb-id="${bid}"] p`);
+        if(pEl) pEl.textContent=blk.text;
+      }
+      return;
+    }
     if(t.dataset.wizFormProd){
       const idx=Number(t.dataset.i);
       if(w.form.products[idx]) w.form.products[idx][t.dataset.wizFormProd]=t.value;
@@ -899,6 +1007,21 @@ document.addEventListener('change',e=>{
       w.sfIntroDone=!w.spec.intro_enabled;
       render();
       if(w.spec.intro_enabled) scheduleStorefrontIntroHide();
+    }
+    return;
+  }
+  if(e.target.dataset&&e.target.dataset.wizManualBlockProp&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    if(w.spec&&typeof canUseProManualEditor==='function'&&canUseProManualEditor()){
+      pushWizardUndo();
+      const me=ensureManualEditsObj(w.spec);
+      const bid=String(e.target.dataset.id||'');
+      const blk=me.custom_blocks.find(b=>b.id===bid);
+      if(blk){
+        blk[e.target.dataset.wizManualBlockProp]=e.target.value;
+        w.spec.manual_edits=me;
+        render();
+      }
     }
     return;
   }

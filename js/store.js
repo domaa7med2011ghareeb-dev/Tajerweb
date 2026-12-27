@@ -108,6 +108,8 @@ function storeErrMsg(err){
   if(msg.includes('محجوز مؤقت')||code==='23505'||msg.includes('duplicate')||msg.includes('stores_slug_key')||msg.includes('unique')) return L.errSlugTaken;
   if(msg.includes('محجوز')||msg.includes('reserved')) return D.errSlugReserved||L.errStoreSlug;
   if(msg.includes('عدد الفحوصات كبير')) return L.errRateLimit||L.errStoreSave;
+  if(msg.includes('plan_upgrade_pro_required')){return (L.plansUi&&L.plansUi.manualLockedMsg)||L.errStoreSave}
+  if(msg.includes('plan_upgrade_plus_required')){return (L.plansUi&&L.plansUi.designLockedMsg)||L.errStoreSave}
   if(msg.includes('الحد الأقصى 3 متاجر')||msg.includes('stores_limit')) return L.errStoreLimit;
   if(msg.includes('slug')) return L.errStoreSlug;
   return L.errStoreSave;

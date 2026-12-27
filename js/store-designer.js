@@ -181,6 +181,37 @@ const TW_ACTIVITY_SUGGESTIONS=[
   'بيتزا ومطاعم','عطور وبخور','ملابس وأزياء','حلويات ومخبوزات','عيادة وعناية','إلكترونيات وهدايا'
 ];
 
+function canUseStoreDesigner(){
+  if(typeof isAdminUser==='function'&&isAdminUser()) return true;
+  if(!state.session||isAnonymousSession(state.session)) return false;
+  const p=typeof getUserPlanId==='function'?getUserPlanId():String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  return p==='plus'||p==='pro';
+}
+
+function canUseProManualEditor(){
+  if(typeof isAdminUser==='function'&&isAdminUser()) return true;
+  if(!state.session||isAnonymousSession(state.session)) return false;
+  const p=typeof getUserPlanId==='function'?getUserPlanId():String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  return p==='pro';
+}
+
+function ensureManualEditsObj(spec){
+  if(!spec||typeof spec!=='object') return {deleted_texts:[],text_overrides:{},custom_blocks:[],saved:false};
+  const me=(spec.manual_edits&&typeof spec.manual_edits==='object'&&!Array.isArray(spec.manual_edits))?spec.manual_edits:{};
+  return {
+    deleted_texts:Array.isArray(me.deleted_texts)?me.deleted_texts.map(x=>String(x||'').trim()).filter(Boolean):[],
+    text_overrides:(me.text_overrides&&typeof me.text_overrides==='object'&&!Array.isArray(me.text_overrides))?{...me.text_overrides}:{},
+    custom_blocks:Array.isArray(me.custom_blocks)?me.custom_blocks.filter(b=>b&&typeof b==='object'&&b.id).map(b=>({
+      id:String(b.id),
+      slot:['before_hero','after_hero','before_products','after_products','before_footer'].includes(b.slot)?b.slot:'after_hero',
+      text:cleanPlainDesignerText(b.text,400),
+      align:b.align==='start'?'start':'center',
+      tone:b.tone==='accent'?'accent':'card'
+    })):[],
+    saved:Boolean(me.saved)
+  };
+}
+
 function createEmptyWizardState(){
   return {
     active:false,
@@ -194,6 +225,8 @@ function createEmptyWizardState(){
     error:'',
     notice:'',
     editOpen:false,
+    manualMode:false,
+    manualSavedNotice:'',
     editPrompt:'',
     needContactBar:false,
     excludeThemes:[],
@@ -343,7 +376,8 @@ function validateClientDesignSpec(raw,opts){
     activity:fb.activity,
     texts:{hero_title:title,hero_subtitle:sub,hero_cta:cta},
     categories:cats.length>=2?cats:th.defaultCats.slice(),
-    sample_products:samples
+    sample_products:samples,
+    manual_edits:ensureManualEditsObj(raw)
   };
 }
 
@@ -602,6 +636,31 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const cartItems=isPreview?w.sfCart:state.cart;
   const cartCount=(cartItems||[]).reduce((sum,it)=>sum+Number(it.qty||0),0);
   const cartSum=cartTotal(cartItems||[]);
+  const me=ensureManualEditsObj(spec);
+  const delSet=new Set(me.deleted_texts);
+  const getManualTxt=(key,fallbackVal)=>{
+    if(delSet.has(key)) return '';
+    if(Object.prototype.hasOwnProperty.call(me.text_overrides,key)){
+      return cleanPlainDesignerText(me.text_overrides[key],300);
+    }
+    return fallbackVal;
+  };
+  const showManualSlots=Boolean(isPreview&&w.manualMode&&canUseProManualEditor());
+  const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+  const renderSlotBlocks=slotName=>{
+    const blocks=me.custom_blocks.filter(b=>b.slot===slotName&&b.text);
+    const blocksHtml=blocks.map(b=>`<div class="tw-sf-custom-block tw-sf-cb-${esc(b.tone)} tw-sf-cb-${esc(b.align)}" data-cb-id="${esc(b.id)}">
+      <p>${esc(b.text)}</p>
+      ${showManualSlots?`<div class="tw-sf-cb-tools">
+        <button type="button" class="btn ghost sm" data-act="wizManualFocusBlock" data-id="${esc(b.id)}">✏️</button>
+        <button type="button" class="btn ghost sm" data-act="wizManualDelBlock" data-id="${esc(b.id)}" aria-label="${esc(P.manualDelBlockBtn||'حذف')}">×</button>
+      </div>`:''}
+    </div>`).join('');
+    const addBtnHtml=showManualSlots
+      ?`<div class="tw-sf-slot-add"><button type="button" class="btn ghost sm tw-sf-add-slot-btn" data-act="wizManualAddBlock" data-slot="${esc(slotName)}">${esc(P.manualAddTextBtn||'+ إضافة نص هنا')}</button></div>`
+      :'';
+    return (blocksHtml||addBtnHtml)?`<div class="tw-sf-slot" data-slot="${esc(slotName)}">${blocksHtml}${addBtnHtml}</div>`:'';
+  };
 
   const rootStyle=[
     `--sf-bg:${th.bg}`,
@@ -637,10 +696,11 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   // 2) هيدر ثابت: الشعار + الاسم والسلة
   const rawLogo=store&&store.logo_url?(typeof safeImgPreview==='function'?safeImgPreview(store.logo_url):(safeUrl(store.logo_url)!=='#'?safeUrl(store.logo_url):'')):'';
   const headerLogoHtml=rawLogo?`<img class="tw-sf-header-logo" src="${esc(rawLogo)}" alt="${esc(brandName)}" width="40" height="40">`:'';
+  const shownBrand=getManualTxt('brand_name',brandName);
   const headerHtml=`<header class="tw-sf-header">
     <div class="tw-sf-brand-wrap">
       ${headerLogoHtml}
-      <div class="tw-sf-brand">${esc(brandName)}</div>
+      ${shownBrand?`<div class="tw-sf-brand">${esc(shownBrand)}</div>`:''}
     </div>
     <button type="button" class="tw-sf-cart-btn" data-act="${isPreview?'wizToggleCart':'sfToggleCart'}" aria-expanded="${cartOpen?'true':'false'}">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 10.5a2 2 0 0 0 2 1.5h7.6a2 2 0 0 0 1.9-1.4L21 7H6"/></svg>
@@ -650,26 +710,31 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   </header>`;
 
   // 3) واجهة: عنوان كبير، جملة، زر "تسوق الآن"
+  const shownPill=getManualTxt('activity_pill',spec.activity||th.label);
+  const shownHeroTitle=getManualTxt('hero_title',(spec.texts&&spec.texts.hero_title)||th.defaultTitle);
+  const shownHeroSub=getManualTxt('hero_subtitle',(spec.texts&&spec.texts.hero_subtitle)||th.defaultSub);
+  const shownHeroCta=getManualTxt('hero_cta',(spec.texts&&spec.texts.hero_cta)||'تسوق الآن');
   const heroHtml=`<section class="tw-sf-hero" data-layout="${esc(spec.layout_id||th.defaultLayout)}">
     <div class="tw-sf-hero-copy">
-      <span class="tw-sf-activity-pill">${esc(spec.activity||th.label)}</span>
-      <h1>${esc((spec.texts&&spec.texts.hero_title)||th.defaultTitle)}</h1>
-      <p>${esc((spec.texts&&spec.texts.hero_subtitle)||th.defaultSub)}</p>
-      <div class="tw-sf-hero-actions">
-        <button type="button" class="tw-sf-cta" data-act="sfScrollShop">${esc((spec.texts&&spec.texts.hero_cta)||'تسوق الآن')}</button>
-      </div>
+      ${shownPill?`<span class="tw-sf-activity-pill">${esc(shownPill)}</span>`:''}
+      ${shownHeroTitle?`<h1>${esc(shownHeroTitle)}</h1>`:''}
+      ${shownHeroSub?`<p>${esc(shownHeroSub)}</p>`:''}
+      ${shownHeroCta?`<div class="tw-sf-hero-actions">
+        <button type="button" class="tw-sf-cta" data-act="sfScrollShop">${esc(shownHeroCta)}</button>
+      </div>`:''}
     </div>
     <div class="tw-sf-hero-visual" aria-hidden="true">${sfVectorArtworkSvg(th.id)}</div>
   </section>`;
 
   // 4) فلترة بالأقسام
   const allCats=['الكل',...cats];
+  const shownProdHeading=getManualTxt('products_heading','');
   const catsHtml=`<nav class="tw-sf-cats" aria-label="الأقسام">
     ${allCats.map(c=>`<button type="button" class="tw-sf-cat${activeCat===c?' is-active':''}" data-act="${isPreview?'wizSelectCat':'sfSelectCat'}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
   </nav>`;
 
   // 5) كروت منتجات بصور 4:5 (عمودان على الموبايل و4 على اللاب)
-  const gridHtml=`<section id="twSfProducts" class="tw-sf-products">${renderDesignedGridHtml(isPreview,items,activeCat,th.id)}</section>`;
+  const gridHtml=`${shownProdHeading?`<h2 class="tw-sf-sec-title">${esc(shownProdHeading)}</h2>`:''}<section id="twSfProducts" class="tw-sf-products">${renderDesignedGridHtml(isPreview,items,activeCat,th.id)}</section>`;
 
   // 6) سلة جانبية + الطلب
   let drawerBodyHtml='';
@@ -716,7 +781,8 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   // 7) فوتر باسم المتجر + المدينة + المواعيد + حسابات التواصل
   const cityTxt=store&&store.city?String(store.city).trim():'';
   const hoursTxt=store&&store.working_hours?String(store.working_hours).trim():'';
-  const descTxt=store&&store.description?String(store.description).trim():'';
+  const baseDesc=store&&store.description?String(store.description).trim():'';
+  const descTxt=getManualTxt('footer_desc',baseDesc);
   const socialItems=[
     {net:'instagram',lbl:'Instagram',val:store&&store.instagram},
     {net:'facebook',lbl:'Facebook',val:store&&store.facebook},
@@ -748,14 +814,19 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     </div>
   </footer>`;
 
-  return `<div class="tw-sf-root${isPreview?' is-preview':''}" data-sf-theme="${esc(th.id)}" style="${esc(rootStyle)}">
+  return `<div class="tw-sf-root${isPreview?' is-preview':''}${showManualSlots?' is-manual-edit':''}" data-sf-theme="${esc(th.id)}" style="${esc(rootStyle)}">
     ${introHtml}
     ${headerHtml}
     <main ${isPreview?'':'id="mainContent" tabindex="-1" '}class="tw-sf-main">
+      ${renderSlotBlocks('before_hero')}
       ${heroHtml}
+      ${renderSlotBlocks('after_hero')}
       ${catsHtml}
+      ${renderSlotBlocks('before_products')}
       ${gridHtml}
+      ${renderSlotBlocks('after_products')}
     </main>
+    ${renderSlotBlocks('before_footer')}
     ${footerHtml}
     ${drawerHtml}
   </div>`;
@@ -843,6 +914,12 @@ function syncWizardFormInputs(formEl){
 
 async function runWizardDesign(redesign){
   const w=getWizardState();
+  if(!canUseStoreDesigner()){
+    const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+    w.error=P.designLockedMsg||'ميزة صمّملي متجري متاحة ابتداءً من باقة تاجر بلس.';
+    render();
+    return;
+  }
   const formEl=document.querySelector('form[data-form="create-store"]');
   if(formEl) syncWizardFormInputs(formEl);
 
@@ -1065,19 +1142,23 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
   }
 
   if(spec&&sb.rpc){
+    const meOut=ensureManualEditsObj(spec);
     const savedSpec=Object.assign({},spec,{
       brand_name:cleanName,
       intro_enabled:Boolean(spec.intro_enabled),
       intro_color:/^#[0-9a-fA-F]{6}$/.test(String(spec.intro_color||''))?spec.intro_color:'#000000',
-      sample_products:userProds.length?[]:(Array.isArray(spec.sample_products)?spec.sample_products:[])
+      sample_products:userProds.length?[]:(Array.isArray(spec.sample_products)?spec.sample_products:[]),
+      manual_edits:canUseProManualEditor()?meOut:undefined
     });
-    await sb.rpc('save_ai_workspace',{
+    if(!canUseProManualEditor()) delete savedSpec.manual_edits;
+    const {error:wsErr}=await sb.rpc('save_ai_workspace',{
       p_store_id:storeRow.id,
       p_title:cleanName,
-      p_tier_mode:'standard',
+      p_tier_mode:canUseProManualEditor()?'architect':'standard',
       p_files:[{path:'store-spec.json',content:JSON.stringify(savedSpec,null,2)}],
       p_audit:null
     });
+    if(wsErr) throw wsErr;
     if(state.ai) state.ai.loadedForStore='';
   }
 
@@ -1090,6 +1171,12 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
 async function openWizardForExistingStore(){
   const store=typeof getDashStore==='function'?getDashStore():null;
   if(!store||!sb) return;
+  if(!canUseStoreDesigner()){
+    const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+    if(state.dash) state.dash.planLockErr=P.designLockedMsg||'ميزة صمّملي متجري متاحة ابتداءً من باقة تاجر بلس.';
+    render();
+    return;
+  }
   const w=createEmptyWizardState();
   state.wizard=w;
   w.targetStoreId=store.id;
@@ -1338,12 +1425,69 @@ function renderWizardPreviewOverlay(){
 
   const spec=w.spec;
   const categories=spec&&Array.isArray(spec.categories)?spec.categories:[];
+  const P=(T[state.lang]&&T[state.lang].plansUi)||{};
+  const isPro=canUseProManualEditor();
+  const me=ensureManualEditsObj(spec);
+  const activeStore=w.targetStoreId?(Array.isArray(state.myStores)?state.myStores.find(x=>x.id===w.targetStoreId):null):null;
+  const manualFields=spec?[
+    {key:'brand_name',lbl:'اسم المتجر في الهيدر',val:spec.brand_name||''},
+    {key:'activity_pill',lbl:'شارة النشاط',val:spec.activity||''},
+    {key:'hero_title',lbl:'العنوان الرئيسي',val:(spec.texts&&spec.texts.hero_title)||''},
+    {key:'hero_subtitle',lbl:'الوصف الترحيبي',val:(spec.texts&&spec.texts.hero_subtitle)||''},
+    {key:'hero_cta',lbl:'نص زر البداية',val:(spec.texts&&spec.texts.hero_cta)||'تسوق الآن'},
+    {key:'products_heading',lbl:'عنوان قسم المنتجات (اختياري)',val:''},
+    {key:'footer_desc',lbl:'نص تعريفي إضافي في الفوتر',val:(activeStore&&activeStore.description)||''}
+  ]:[];
+  const slotLabels={before_hero:'فوق الواجهة',after_hero:'بعد الواجهة',before_products:'قبل المنتجات',after_products:'بعد المنتجات',before_footer:'قبل الفوتر'};
 
   const editPanel=(w.editOpen&&spec)?`<aside class="tw-wiz-edit-panel stack" aria-label="تعديل التصميم">
     <div class="tw-wiz-edit-head">
-      <strong>تعديل المتجر</strong>
+      <strong>${w.manualMode&&isPro?esc(P.manualEditTitle||'التعديل اليدوي (تاجر برو)'):'تعديل المتجر'}</strong>
       <button type="button" class="btn ghost sm" data-act="wizToggleEdit">×</button>
     </div>
+
+    ${w.manualMode&&isPro?`<div class="tw-wiz-manual-panel stack">
+      <p class="note" style="margin:0">${esc(P.manualPricesNote||'أسعار وبيانات المنتجات من لوحة التحكم.')}</p>
+      <div class="tw-wiz-field">
+        <span class="lbl">تعديل أو حذف أي نص في الصفحة</span>
+        ${manualFields.map(mf=>{
+          const isDel=me.deleted_texts.includes(mf.key);
+          const curVal=Object.prototype.hasOwnProperty.call(me.text_overrides,mf.key)?me.text_overrides[mf.key]:mf.val;
+          return `<div class="tw-wiz-manual-item">
+            <div class="dhead">
+              <label class="lbl" for="wizMan_${esc(mf.key)}">${esc(mf.lbl)}</label>
+              <button type="button" class="btn ghost sm" data-act="wizManualToggleDel" data-key="${esc(mf.key)}">${isDel?esc(P.manualRestoreTextBtn||'استعادة'):esc(P.manualDeleteTextBtn||'حذف النص')}</button>
+            </div>
+            ${isDel?`<span class="note">تم حذف هذا النص من العرض (اضغط استعادة لإرجاعه).</span>`
+              :`<input id="wizMan_${esc(mf.key)}" type="text" data-wiz-manual-text="${esc(mf.key)}" value="${esc(curVal)}" maxlength="220">`}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="tw-wiz-field">
+        <span class="lbl">فقرات ونصوص مضافة بين أجزاء الصفحة</span>
+        ${me.custom_blocks.map(b=>`<div class="tw-wiz-manual-block-edit" data-block-id="${esc(b.id)}">
+          <div class="dhead">
+            <span class="badge">${esc(slotLabels[b.slot]||b.slot)}</span>
+            <button type="button" class="btn ghost sm" data-act="wizManualDelBlock" data-id="${esc(b.id)}">×</button>
+          </div>
+          <textarea rows="2" maxlength="400" data-wiz-manual-block="${esc(b.id)}" placeholder="${esc(P.manualBlockPh||'اكتب النص هنا...')}">${esc(b.text)}</textarea>
+          <div class="row">
+            <select data-wiz-manual-block-prop="slot" data-id="${esc(b.id)}">
+              ${Object.keys(slotLabels).map(sk=>`<option value="${sk}"${b.slot===sk?' selected':''}>${esc(slotLabels[sk])}</option>`).join('')}
+            </select>
+            <select data-wiz-manual-block-prop="tone" data-id="${esc(b.id)}">
+              <option value="card"${b.tone==='card'?' selected':''}>خلفية هادئة</option>
+              <option value="accent"${b.tone==='accent'?' selected':''}>لون مميز</option>
+            </select>
+          </div>
+        </div>`).join('')}
+        <button type="button" class="btn sm ghost" data-act="wizManualAddBlock" data-slot="after_hero">${esc(P.manualAddTextBtn||'+ إضافة نص هنا')}</button>
+      </div>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn sm" data-act="wizManualSave">${esc(P.manualSaveBtn||'حفظ التعديلات')}</button>
+        <button type="button" class="btn sm ghost" data-act="wizApprove"${w.loading||w.approving?' disabled':''}>اعتمد الآن</button>
+      </div>
+    </div>`:''}
 
     <div class="tw-wiz-field">
       <span class="lbl">اسم المتجر</span>
@@ -1417,7 +1561,6 @@ function renderWizardPreviewOverlay(){
     <button type="button" class="btn sm${w.approving?' tw-btn-busy':''}" data-act="wizApprove"${w.approving?' disabled aria-busy="true"':''}>تأكيد الاعتماد</button>
   </div>`:'';
 
-  const activeStore=w.targetStoreId?(Array.isArray(state.myStores)?state.myStores.find(x=>x.id===w.targetStoreId):null):null;
   const previewStoreObj=activeStore||({name:spec?spec.brand_name:''});
   const stageHtml=w.loading
     ?`<div class="tw-wiz-loading"><div class="tw-wiz-spinner" aria-hidden="true"></div><p>جارٍ تصميم المتجر وتنسيق الهوية...</p></div>`
@@ -1439,6 +1582,10 @@ function renderWizardPreviewOverlay(){
         <button type="button" class="btn${w.approving?' tw-btn-busy':''}" data-act="wizApprove"${w.loading||w.approving?' disabled':''}${w.approving?' aria-busy="true"':''}>${w.approving?'جارٍ الحفظ...':'اعتمد'}</button>
         <button type="button" class="btn ghost" data-act="wizRedesign"${w.loading||w.approving?' disabled':''}>صمّم غيره</button>
         <button type="button" class="btn ghost" data-act="wizToggleEdit" aria-expanded="${w.editOpen?'true':'false'}">عدّل</button>
+        ${isPro
+          ?`<button type="button" class="btn ${w.manualMode?'':'ghost'}" data-act="wizToggleManual" aria-pressed="${w.manualMode?'true':'false'}">✏️ ${esc(P.manualEditBtn||'التعديل اليدوي')}</button>
+             ${w.manualMode?`<button type="button" class="btn ghost sm" data-act="wizManualSave">${esc(P.manualSaveBtn||'حفظ')}</button>`:''}`
+          :`<button type="button" class="btn ghost tw-btn-locked" data-act="wizLockedPro" aria-label="${esc(P.manualEditBtn||'التعديل اليدوي')} — ${esc(P.lockProTag||'تاجر برو')}">🔒 ${esc(P.manualEditBtn||'التعديل اليدوي')} <span class="tw-lock-tag">(${esc(P.lockProTag||'تاجر برو')})</span></button>`}
         <button type="button" class="btn ghost" data-act="wizUndo"${w.undoStack.length&&!w.loading?'':' disabled'}>تراجع</button>
         <span class="tw-wiz-save-hint">اضغط اعتمد لحفظ التصميم</span>
       </div>

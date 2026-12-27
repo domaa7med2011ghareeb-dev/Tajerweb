@@ -214,8 +214,11 @@ function renderStoreLinkCard(store,opts){
       <button type="button" class="btn ghost sm" data-act="copyStoreUrl" data-slug="${esc(store.slug)}" data-status="${esc(statusId)}">${D.copyLinkBtn}</button>
       <a class="btn ghost sm" href="${esc(waShareUrl)}" target="_blank" rel="noopener noreferrer" data-act="shareStore" data-slug="${esc(store.slug)}" data-name="${esc(store.name)}">${D.shareLinkBtn}</a>
       ${o.allowChange?`<button type="button" id="changeSlugTrigger" class="btn ghost sm" data-act="toggleSlugEdit">${D.changeSlugBtn}</button>`:''}
-      ${o.allowChange?`<button type="button" class="btn sm" data-act="wizOpenForStore">صمّملي متجري</button>`:''}
+      ${o.allowChange?(canUseStoreDesigner()
+        ?`<button type="button" class="btn sm" data-act="wizOpenForStore">صمّملي متجري</button>`
+        :`<button type="button" class="btn ghost sm tw-btn-locked" data-act="wizLockedPlus">🔒 صمّملي متجري (${esc((T[state.lang].plansUi&&T[state.lang].plansUi.lockPlusTag)||'باقة بلس')})</button>`):''}
     </div>
+    ${state.dash&&state.dash.planLockErr?`<p class="err" role="alert">${esc(state.dash.planLockErr)} <button type="button" class="btn ghost sm" data-act="goToPlans">${esc(L.upgradeNowBtn||'ترقية الباقة')}</button></p>`:''}
     <span id="${esc(statusId)}" class="note" aria-live="polite" hidden></span>
     ${changeForm}
   </div>`;
@@ -322,13 +325,22 @@ function renderOnboardingBar(stores){
   </div>`;
 }
 
+function canUseStoreDesigner(){
+  if(typeof isAdminUser==='function'&&isAdminUser()) return true;
+  if(!state.session||isAnonymousSession(state.session)) return false;
+  const p=typeof getUserPlanId==='function'?getUserPlanId():String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  return p==='plus'||p==='pro';
+}
+
 function renderCreateStoreFormHtml(opts){
   const L=T[state.lang];
   const D=L.dash||{};
+  const P=L.plansUi||{};
   const o=opts||{};
   const tplList=typeof getTemplatesList==='function'?getTemplatesList():[];
   const cancelBtn=o.cancelAct?`<button type="button" class="btn ghost" data-act="${esc(o.cancelAct)}">${esc(D.cancelBtn||L.cancelBtn)}</button>`:'';
   const w=typeof getWizardState==='function'?getWizardState():null;
+  const canDesign=canUseStoreDesigner();
   const wf=w?w.form:{name:'',activity:'',preferred_color:'',intro_enabled:false,intro_color:'#000000',slug:'',store_type:'shop',phone:'',whatsapp:'',products:[]};
   const useColor=Boolean(wf.preferred_color);
   const introOn=Boolean(wf.intro_enabled);
@@ -381,11 +393,14 @@ function renderCreateStoreFormHtml(opts){
       ${prodRows}
     </div>
     <div class="tw-wiz-cta-box">
-      <button type="button" class="btn tw-wiz-design-btn" data-act="wizDesign">صمّملي متجري</button>
-      <span class="note">اضغط اعتمد لحفظ التصميم والمنتجات على رابط متجرك.</span>
+      ${canDesign
+        ?`<button type="button" class="btn tw-wiz-design-btn" data-act="wizDesign">صمّملي متجري</button>
+           <span class="note">اضغط اعتمد لحفظ التصميم والمنتجات على رابط متجرك.</span>`
+        :`<button type="button" class="btn tw-wiz-design-btn tw-btn-locked" data-act="wizLockedPlus" aria-label="صمّملي متجري — ${esc(P.lockPlusTag||'باقة تاجر بلس فأعلى')}">🔒 صمّملي متجري <span class="tw-lock-tag">${esc(P.lockPlusTag||'باقة تاجر بلس فأعلى')}</span></button>
+           <span class="note">${esc(P.designLockedMsg||'متاحة في باقة تاجر بلس وتاجر برو')} <button type="button" class="btn ghost sm" data-act="goToPlans">${esc(L.upgradeNowBtn||'ترقية الباقة')}</button></span>`}
     </div>
     ${w&&w.error&&!w.active?`<p class="err" role="alert">${esc(w.error)}</p>`:''}
-    <details class="tw-wiz-manual-details">
+    <details class="tw-wiz-manual-details"${canDesign?'':' open'}>
       <summary>إعدادات الرابط والواتساب أو الإنشاء المباشر بقالب جاهز</summary>
       <div class="stack" style="margin-top:12px">
         <label><span class="lbl">${L.storeSlug} <span class="req">*</span></span><input name="slug" dir="ltr" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(wf.slug)}" placeholder="${esc(L.storeSlugPh)}" required><span class="note">${L.storeSlugHint}</span></label>
