@@ -369,10 +369,11 @@ function renderCreateStoreFormHtml(opts){
     <div class="stack" style="gap:6px">
       <span class="lbl">اللون المفضل (اختياري)</span>
       <div class="tw-wiz-swatches">
-        <button type="button" class="btn ghost sm${!useColor?' is-active':''}" data-act="wizFormClearColor">تلقائي حسب النشاط</button>
-        ${swatches.map(col=>`<button type="button" class="tw-wiz-swatch${wf.preferred_color===col?' is-active':''}" data-act="wizFormPickColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
-        <input type="color" name="preferred_color" value="${esc(wf.preferred_color||'#C2410C')}" aria-label="اختيار لون">
+        <button type="button" class="btn ghost sm${!useColor&&!(wf.preferred_gradient&&wf.preferred_gradient.length>=2)?' is-active':''}" data-act="wizFormClearColor">تلقائي حسب النشاط</button>
+        ${swatches.map(col=>`<button type="button" class="tw-wiz-swatch${wf.preferred_color===col&&!(wf.preferred_gradient&&wf.preferred_gradient.length>=2)?' is-active':''}" data-act="wizFormPickColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
+        <button type="button" class="btn ghost sm${(w&&w.customColorOpen&&w.customColorOpen.form_accent)?' is-active':''}" data-act="wizToggleCustomColor" data-target="form_accent">🎨 تخصيص</button>
       </div>
+      ${(w&&w.customColorOpen&&w.customColorOpen.form_accent&&typeof renderCustomColorPopover==='function')?renderCustomColorPopover('form_accent',wf.preferred_color||'#C2410C',wf.preferred_gradient):''}
       <div class="tw-wiz-intro-opt">
         <label class="tw-wiz-intro-chk">
           <input type="checkbox" data-wiz-intro-toggle="1" ${introOn?'checked':''}>
@@ -380,9 +381,10 @@ function renderCreateStoreFormHtml(opts){
         </label>
         ${introOn?`<div class="tw-wiz-swatches">
           <span class="note">لون الدخلة:</span>
-          ${introSwatches.map(col=>`<button type="button" class="tw-wiz-swatch${introColor.toUpperCase()===col?' is-active':''}" data-act="wizFormPickIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
-          <input type="color" name="intro_color" value="${esc(introColor)}" aria-label="اختيار لون الدخلة">
-        </div>`:''}
+          ${introSwatches.map(col=>`<button type="button" class="tw-wiz-swatch${introColor.toUpperCase()===col&&!(wf.intro_gradient&&wf.intro_gradient.length>=2)?' is-active':''}" data-act="wizFormPickIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
+          <button type="button" class="btn ghost sm${(w&&w.customColorOpen&&w.customColorOpen.form_intro)?' is-active':''}" data-act="wizToggleCustomColor" data-target="form_intro">🎨 تخصيص</button>
+        </div>
+        ${(w&&w.customColorOpen&&w.customColorOpen.form_intro&&typeof renderCustomColorPopover==='function')?renderCustomColorPopover('form_intro',introColor,wf.intro_gradient):''}`:''}
       </div>
     </div>
     <div class="stack" style="gap:8px">

@@ -212,6 +212,43 @@ function ensureManualEditsObj(spec){
   };
 }
 
+const TW_HEX_RE=/^#[0-9a-fA-F]{6}$/;
+
+function cleanGradientColors(arr){
+  if(!Array.isArray(arr)) return [];
+  return arr.map(c=>String(c||'').trim()).filter(c=>TW_HEX_RE.test(c)).slice(0,3);
+}
+
+function buildColorCssBg(solidHex,gradArr,fallback){
+  const cleanGrad=cleanGradientColors(gradArr);
+  if(cleanGrad.length>=2) return `linear-gradient(135deg,${cleanGrad.join(',')})`;
+  const s=String(solidHex||'').trim();
+  if(TW_HEX_RE.test(s)) return s;
+  return fallback||'#C2410C';
+}
+
+function renderCustomColorPopover(kind,baseHex,gradArr){
+  const g=cleanGradientColors(gradArr);
+  const isGrad=g.length>=2;
+  const c1=g[0]||(TW_HEX_RE.test(String(baseHex||''))?baseHex:'#C2410C');
+  const c2=g[1]||'#F59E0B';
+  const c3=g[2]||'';
+  return `<div class="tw-color-custom-box stack" data-custom-color-box="${esc(kind)}">
+    <div class="row" style="gap:6px">
+      <button type="button" class="btn sm ${!isGrad?'':'ghost'}" data-act="wizSetColorMode" data-target="${esc(kind)}" data-mode="single">لون واحد</button>
+      <button type="button" class="btn sm ${isGrad?'':'ghost'}" data-act="wizSetColorMode" data-target="${esc(kind)}" data-mode="gradient">تدرج (2–3 ألوان)</button>
+    </div>
+    <div class="tw-color-pickers row">
+      <label class="tw-cp-item"><span>لون 1</span><input type="color" data-wiz-cp="${esc(kind)}" data-idx="0" value="${esc(c1)}"></label>
+      ${isGrad?`<label class="tw-cp-item"><span>لون 2</span><input type="color" data-wiz-cp="${esc(kind)}" data-idx="1" value="${esc(c2)}"></label>`:''}
+      ${isGrad?(c3
+        ?`<label class="tw-cp-item"><span>لون 3</span><input type="color" data-wiz-cp="${esc(kind)}" data-idx="2" value="${esc(c3)}"><button type="button" class="btn ghost sm" data-act="wizToggleThirdColor" data-target="${esc(kind)}" aria-label="إزالة اللون الثالث">×</button></label>`
+        :`<button type="button" class="btn ghost sm" data-act="wizToggleThirdColor" data-target="${esc(kind)}">+ لون 3</button>`):''}
+      <span class="tw-cp-preview" style="background:${esc(buildColorCssBg(c1,isGrad?(c3?[c1,c2,c3]:[c1,c2]):[],c1))}" aria-hidden="true"></span>
+    </div>
+  </div>`;
+}
+
 function createEmptyWizardState(){
   return {
     active:false,
@@ -227,6 +264,7 @@ function createEmptyWizardState(){
     editOpen:false,
     manualMode:false,
     manualSavedNotice:'',
+    customColorOpen:{},
     editPrompt:'',
     needContactBar:false,
     excludeThemes:[],
@@ -241,8 +279,10 @@ function createEmptyWizardState(){
       name:'',
       activity:'',
       preferred_color:'',
+      preferred_gradient:[],
       intro_enabled:false,
       intro_color:'#000000',
+      intro_gradient:[],
       slug:'',
       store_type:'shop',
       phone:'',
@@ -301,9 +341,11 @@ function buildBuiltinDesignSpec(opts){
   const excl=Array.isArray(o.excludeThemes)?o.excludeThemes:[];
   const themeId=TW_DESIGN_THEMES[o.forceTheme]?o.forceTheme:inferThemeFromActivityClient(activity,excl);
   const th=TW_DESIGN_THEMES[themeId]||TW_DESIGN_THEMES['modern-retail'];
-  const prefColor=/^#[0-9a-fA-F]{6}$/.test(String(o.preferredColor||'').trim())?String(o.preferredColor).trim():th.accent;
+  const prefColor=TW_HEX_RE.test(String(o.preferredColor||'').trim())?String(o.preferredColor).trim():th.accent;
+  const prefGrad=cleanGradientColors(o.preferredGradient);
   const introEnabled=Boolean(o.introEnabled);
-  const introColor=/^#[0-9a-fA-F]{6}$/.test(String(o.introColor||'').trim())?String(o.introColor).trim():'#000000';
+  const introColor=TW_HEX_RE.test(String(o.introColor||'').trim())?String(o.introColor).trim():'#000000';
+  const introGrad=cleanGradientColors(o.introGradient);
   const userProducts=Array.isArray(o.products)?o.products.filter(p=>cleanPlainDesignerText(p&&p.name,60)):[];
   return {
     design_version:5,
@@ -311,8 +353,10 @@ function buildBuiltinDesignSpec(opts){
     layout_id:th.defaultLayout,
     font_id:th.defaultFont,
     accent_color:prefColor,
+    accent_gradient:prefGrad,
     intro_enabled:introEnabled,
     intro_color:introColor,
+    intro_gradient:introGrad,
     brand_name:brand,
     activity,
     texts:{
@@ -335,10 +379,12 @@ function validateClientDesignSpec(raw,opts){
   const th=TW_DESIGN_THEMES[themeId];
   const fontId=TW_FONT_OPTIONS.some(f=>f.id===raw.font_id)?raw.font_id:th.defaultFont;
   const layoutId=String(raw.layout_id||th.defaultLayout);
-  const accent=/^#[0-9a-fA-F]{6}$/.test(String(raw.accent_color||'').trim())?String(raw.accent_color).trim():fb.accent_color;
+  const accent=TW_HEX_RE.test(String(raw.accent_color||'').trim())?String(raw.accent_color).trim():fb.accent_color;
+  const accentGrad=cleanGradientColors(raw.accent_gradient);
   const introEnabled=(opts&&opts.introEnabled!==undefined)?Boolean(opts.introEnabled):Boolean(raw.intro_enabled);
   const rawIntroCol=String((opts&&opts.introColor)||raw.intro_color||'').trim();
-  const introColor=/^#[0-9a-fA-F]{6}$/.test(rawIntroCol)?rawIntroCol:'#000000';
+  const introColor=TW_HEX_RE.test(rawIntroCol)?rawIntroCol:'#000000';
+  const introGrad=cleanGradientColors((opts&&opts.introGradient!==undefined)?opts.introGradient:raw.intro_gradient);
   const texts=raw.texts&&typeof raw.texts==='object'?raw.texts:{};
   const title=cleanPlainDesignerText(texts.hero_title,70)||fb.texts.hero_title;
   const sub=cleanPlainDesignerText(texts.hero_subtitle,150)||fb.texts.hero_subtitle;
@@ -370,8 +416,10 @@ function validateClientDesignSpec(raw,opts){
     layout_id:layoutId,
     font_id:fontId,
     accent_color:accent,
+    accent_gradient:accentGrad,
     intro_enabled:introEnabled,
     intro_color:introColor,
+    intro_gradient:introGrad,
     brand_name:fb.brand_name,
     activity:fb.activity,
     texts:{hero_title:title,hero_subtitle:sub,hero_cta:cta},
@@ -662,21 +710,28 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     return (blocksHtml||addBtnHtml)?`<div class="tw-sf-slot" data-slot="${esc(slotName)}">${blocksHtml}${addBtnHtml}</div>`:'';
   };
 
+  const accentBgCss=buildColorCssBg(accent,spec.accent_gradient,accent);
+  const hasAccentGrad=cleanGradientColors(spec.accent_gradient).length>=2;
+  const introSolid=TW_HEX_RE.test(String(spec.intro_color||''))?spec.intro_color:'#000000';
+  const introGrad=cleanGradientColors(spec.intro_gradient);
+  const introBgCss=buildColorCssBg(introSolid,introGrad,introSolid);
+
   const rootStyle=[
     `--sf-bg:${th.bg}`,
     `--sf-surface:${th.surface}`,
     `--sf-fg:${th.fg}`,
     `--sf-muted:${th.muted}`,
     `--sf-accent:${accent}`,
+    `--sf-accent-bg:${accentBgCss}`,
     `--sf-accent-fg:${th.accentFg}`,
     `--sf-border:${th.border}`,
-    `--sf-hero-bg:${th.heroBg}`,
-    `--sf-hero-fg:${th.heroFg}`,
+    `--sf-hero-bg:${hasAccentGrad?accentBgCss:th.heroBg}`,
+    `--sf-hero-fg:${hasAccentGrad?'#FFFFFF':th.heroFg}`,
     `--sf-font:${fontOpt.css}`,
     `--sf-card-r:${th.cardRadius}`,
     `--sf-btn-r:${th.btnRadius}`,
-    `--sf-intro-bg:${/^#[0-9a-fA-F]{6}$/.test(String(spec.intro_color||''))?spec.intro_color:'#000000'}`,
-    `--sf-intro-fg:${introContrastFg(spec.intro_color||'#000000')}`
+    `--sf-intro-bg:${introBgCss}`,
+    `--sf-intro-fg:${introContrastFg(introGrad[0]||introSolid)}`
   ].join(';');
 
   const introEnabled=Boolean(spec.intro_enabled);
@@ -980,8 +1035,10 @@ async function runWizardDesign(redesign){
     name:brandName,
     activity,
     preferredColor:w.form.preferred_color,
+    preferredGradient:w.form.preferred_gradient,
     introEnabled:Boolean(w.form.intro_enabled),
     introColor:w.form.intro_color||'#000000',
+    introGradient:w.form.intro_gradient,
     products:cleanProds,
     excludeThemes:w.excludeThemes
   };
@@ -1505,9 +1562,10 @@ function renderWizardPreviewOverlay(){
     <div class="tw-wiz-field">
       <span class="lbl">اللون المميز</span>
       <div class="tw-wiz-swatches">
-        ${TW_COLOR_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${spec.accent_color.toUpperCase()===col?' is-active':''}" data-act="wizSetColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
-        <input type="color" data-wiz-edit="accent_color" value="${esc(spec.accent_color||'#C2410C')}" aria-label="اختيار لون مخصص">
+        ${TW_COLOR_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${spec.accent_color.toUpperCase()===col&&!(spec.accent_gradient&&spec.accent_gradient.length>=2)?' is-active':''}" data-act="wizSetColor" data-color="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
+        <button type="button" class="btn ghost sm${(w.customColorOpen&&w.customColorOpen.edit_accent)?' is-active':''}" data-act="wizToggleCustomColor" data-target="edit_accent">🎨 تخصيص</button>
       </div>
+      ${(w.customColorOpen&&w.customColorOpen.edit_accent)?renderCustomColorPopover('edit_accent',spec.accent_color,spec.accent_gradient):''}
     </div>
 
     <div class="tw-wiz-field">
@@ -1535,9 +1593,10 @@ function renderWizardPreviewOverlay(){
           <span>دخلة للموقع</span>
         </label>
         ${spec.intro_enabled?`<div class="tw-wiz-swatches">
-          ${TW_INTRO_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${String(spec.intro_color||'#000000').toUpperCase()===col?' is-active':''}" data-act="wizSetIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
-          <input type="color" data-wiz-edit="intro_color" value="${esc(spec.intro_color||'#000000')}" aria-label="لون الدخلة">
-        </div>`:''}
+          ${TW_INTRO_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${String(spec.intro_color||'#000000').toUpperCase()===col&&!(spec.intro_gradient&&spec.intro_gradient.length>=2)?' is-active':''}" data-act="wizSetIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
+          <button type="button" class="btn ghost sm${(w.customColorOpen&&w.customColorOpen.edit_intro)?' is-active':''}" data-act="wizToggleCustomColor" data-target="edit_intro">🎨 تخصيص</button>
+        </div>
+        ${(w.customColorOpen&&w.customColorOpen.edit_intro)?renderCustomColorPopover('edit_intro',spec.intro_color,spec.intro_gradient):''}`:''}
       </div>
     </div>
 

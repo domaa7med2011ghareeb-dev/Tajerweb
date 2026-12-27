@@ -612,9 +612,9 @@ document.addEventListener('click',e=>{
   }
   else if(a==='demoDel'){const arr=state.demo[el.dataset.id];if(arr){arr.splice(Number(el.dataset.i),1);render()}}
   else if(a==='wizPickActivity'&&typeof getWizardState==='function'){const w=getWizardState();w.form.activity=String(el.dataset.v||'');render()}
-  else if(a==='wizFormPickColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.preferred_color=String(el.dataset.color||'');render()}
-  else if(a==='wizFormClearColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.preferred_color='';render()}
-  else if(a==='wizFormPickIntroColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.intro_color=String(el.dataset.color||'#000000');w.form.intro_enabled=true;render()}
+  else if(a==='wizFormPickColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.preferred_color=String(el.dataset.color||'');w.form.preferred_gradient=[];render()}
+  else if(a==='wizFormClearColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.preferred_color='';w.form.preferred_gradient=[];render()}
+  else if(a==='wizFormPickIntroColor'&&typeof getWizardState==='function'){const w=getWizardState();w.form.intro_color=String(el.dataset.color||'#000000');w.form.intro_gradient=[];w.form.intro_enabled=true;render()}
   else if(a==='wizFormAddProd'&&typeof getWizardState==='function'){const w=getWizardState();w.form.products.push({tempId:'wp-'+Date.now(),dbId:'',name:'',price:'',file:null,previewUrl:'',imageError:''});render()}
   else if(a==='wizFormDelProd'&&typeof getWizardState==='function'){const w=getWizardState();const idx=Number(el.dataset.i);if(w.form.products.length>1)w.form.products.splice(idx,1);render()}
   else if(a==='wizOpenForStore'&&typeof openWizardForExistingStore==='function') openWizardForExistingStore();
@@ -708,15 +708,48 @@ document.addEventListener('click',e=>{
   else if(a==='wizClosePreview'&&typeof requestCloseWizardPreview==='function') requestCloseWizardPreview();
   else if(a==='wizConfirmSaveYes'&&typeof confirmWizardCloseYes==='function') confirmWizardCloseYes();
   else if(a==='wizConfirmSaveNo'&&typeof confirmWizardCloseNo==='function') confirmWizardCloseNo();
-  else if(a==='wizSetColor'&&typeof getWizardState==='function'){const w=getWizardState();if(w.spec){pushWizardUndo();w.spec.accent_color=String(el.dataset.color||'#C2410C');w.notice='';render()}}
+  else if(a==='wizSetColor'&&typeof getWizardState==='function'){const w=getWizardState();if(w.spec){pushWizardUndo();w.spec.accent_color=String(el.dataset.color||'#C2410C');w.spec.accent_gradient=[];w.notice='';render()}}
   else if(a==='wizSetIntroColor'&&typeof getWizardState==='function'){
     const w=getWizardState();
     if(w.spec){
       pushWizardUndo();
-      w.spec.intro_enabled=true;w.spec.intro_color=String(el.dataset.color||'#000000');
-      w.form.intro_enabled=true;w.form.intro_color=w.spec.intro_color;
+      w.spec.intro_enabled=true;w.spec.intro_color=String(el.dataset.color||'#000000');w.spec.intro_gradient=[];
+      w.form.intro_enabled=true;w.form.intro_color=w.spec.intro_color;w.form.intro_gradient=[];
       w.sfIntroDone=false;render();scheduleStorefrontIntroHide();
     }
+  }
+  else if(a==='wizToggleCustomColor'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    const k=String(el.dataset.target||'');
+    if(!w.customColorOpen) w.customColorOpen={};
+    w.customColorOpen[k]=!w.customColorOpen[k];
+    render();
+  }
+  else if(a==='wizSetColorMode'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    const k=String(el.dataset.target||'');
+    const mode=el.dataset.mode==='gradient'?'gradient':'single';
+    const apply=(solid,grad)=>{
+      const g=mode==='gradient'?(grad&&grad.length>=2?grad:[solid||'#C2410C','#F59E0B']):[];
+      return g;
+    };
+    if(k==='form_accent'){w.form.preferred_color=w.form.preferred_color||'#C2410C';w.form.preferred_gradient=apply(w.form.preferred_color,w.form.preferred_gradient);}
+    else if(k==='form_intro'){w.form.intro_enabled=true;w.form.intro_gradient=apply(w.form.intro_color||'#000000',w.form.intro_gradient);}
+    else if(k==='edit_accent'&&w.spec){pushWizardUndo();w.spec.accent_gradient=apply(w.spec.accent_color,w.spec.accent_gradient);}
+    else if(k==='edit_intro'&&w.spec){pushWizardUndo();w.spec.intro_enabled=true;w.spec.intro_gradient=apply(w.spec.intro_color,w.spec.intro_gradient);w.sfIntroDone=false;}
+    render();
+    if(k==='edit_intro'&&w.spec&&w.spec.intro_enabled) scheduleStorefrontIntroHide();
+  }
+  else if(a==='wizToggleThirdColor'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    const k=String(el.dataset.target||'');
+    const toggle3=(arr,def)=>{const g=cleanGradientColors(arr);if(g.length>=3)return g.slice(0,2);const base=g.length>=2?g:[def||'#C2410C','#F59E0B'];return [base[0],base[1],'#EC4899'];};
+    if(k==='form_accent') w.form.preferred_gradient=toggle3(w.form.preferred_gradient,w.form.preferred_color);
+    else if(k==='form_intro') w.form.intro_gradient=toggle3(w.form.intro_gradient,w.form.intro_color);
+    else if(k==='edit_accent'&&w.spec){pushWizardUndo();w.spec.accent_gradient=toggle3(w.spec.accent_gradient,w.spec.accent_color);}
+    else if(k==='edit_intro'&&w.spec){pushWizardUndo();w.spec.intro_gradient=toggle3(w.spec.intro_gradient,w.spec.intro_color);w.sfIntroDone=false;}
+    render();
+    if(k==='edit_intro'&&w.spec&&w.spec.intro_enabled) scheduleStorefrontIntroHide();
   }
   else if(a==='wizAddCat'&&typeof getWizardState==='function'){
     const w=getWizardState();const inp=document.getElementById('wizNewCatInput');
@@ -903,6 +936,42 @@ document.addEventListener('input',e=>{
   }
   if(t&&t.dataset&&typeof getWizardState==='function'){
     const w=getWizardState();
+    if(t.dataset.wizCp&&typeof getWizardState==='function'){
+      const k=String(t.dataset.wizCp||'');
+      const idx=Number(t.dataset.idx)||0;
+      const val=String(t.value||'').trim();
+      if(!/^#[0-9a-fA-F]{6}$/.test(val)) return;
+      const patchColor=(solidKey,gradArr,setSolid,setGrad,isIntro)=>{
+        const curG=Array.isArray(gradArr)?gradArr.slice():[];
+        if(curG.length>=2){
+          curG[idx]=val;
+          if(idx===0) setSolid(val);
+          setGrad(curG);
+        }else{
+          setSolid(val);
+          setGrad([]);
+        }
+        const rt=document.querySelector('.tw-sf-root');
+        if(rt){
+          if(isIntro){
+            rt.style.setProperty('--sf-intro-bg',buildColorCssBg(curG.length>=2?curG[0]:val,curG.length>=2?curG:[],val));
+            rt.style.setProperty('--sf-intro-fg',introContrastFg(curG.length>=2?curG[0]:val));
+          }else{
+            const bgCss=buildColorCssBg(curG.length>=2?curG[0]:val,curG.length>=2?curG:[],val);
+            rt.style.setProperty('--sf-accent',curG.length>=2?curG[0]:val);
+            rt.style.setProperty('--sf-accent-bg',bgCss);
+            if(curG.length>=2){rt.style.setProperty('--sf-hero-bg',bgCss);rt.style.setProperty('--sf-hero-fg','#FFFFFF');}
+          }
+        }
+        const pv=document.querySelector(`[data-custom-color-box="${k}"] .tw-cp-preview`);
+        if(pv) pv.style.background=buildColorCssBg(curG.length>=2?curG[0]:val,curG.length>=2?curG:[],val);
+      };
+      if(k==='form_accent') patchColor('preferred_color',w.form.preferred_gradient,v=>{w.form.preferred_color=v},g=>{w.form.preferred_gradient=g},false);
+      else if(k==='form_intro'){w.form.intro_enabled=true;patchColor('intro_color',w.form.intro_gradient,v=>{w.form.intro_color=v},g=>{w.form.intro_gradient=g},true);}
+      else if(k==='edit_accent'&&w.spec){w.dirty=true;patchColor('accent_color',w.spec.accent_gradient,v=>{w.spec.accent_color=v},g=>{w.spec.accent_gradient=g},false);}
+      else if(k==='edit_intro'&&w.spec){w.dirty=true;w.spec.intro_enabled=true;patchColor('intro_color',w.spec.intro_gradient,v=>{w.spec.intro_color=v;w.form.intro_color=v},g=>{w.spec.intro_gradient=g;w.form.intro_gradient=g},true);}
+      return;
+    }
     if(t.dataset.wizManualText){
       if(!w.spec||typeof canUseProManualEditor!=='function'||!canUseProManualEditor()) return;
       const me=ensureManualEditsObj(w.spec);
