@@ -49,8 +49,23 @@ function safeUrl(u){
   if(/^(\/[^/]|#|[a-z0-9._-]+(\/|$))/i.test(s)&&!/^[a-z0-9+.-]+:/i.test(s)) return s;
   return '#';
 }
+function toLatinDigits(raw){
+  return String(raw===undefined||raw===null?'':raw)
+    .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632))
+    .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776))
+    .replace(/٫/g,'.')
+    .replace(/٬/g,'');
+}
+function normalizePhoneInput(raw){
+  return toLatinDigits(raw).replace(/[\s-]+/g,'').trim();
+}
+function normalizeNumStr(raw){
+  const t=toLatinDigits(raw).trim();
+  if(!t) return '';
+  return t.startsWith('-')?('-'+t.slice(1).replace(/[\s-]+/g,'')):t.replace(/[\s-]+/g,'');
+}
 function normalizeWaPhone(raw){
-  const en=String(raw||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776));
+  const en=toLatinDigits(raw);
   const digits=en.replace(/\D/g,'').replace(/^00+/,'');
   if(!digits) return '';
   if(/^01\d{9}$/.test(digits)) return '20'+digits.slice(1);
@@ -59,12 +74,21 @@ function normalizeWaPhone(raw){
 function waLink(text){return 'https://wa.me/'+normalizeWaPhone(WA)+'?text='+encodeURIComponent(text)}
 function roundMoney(n){return Math.round((Number(n)||0)*100)/100}
 function parseMoneyInput(raw,max){
-  const s=String(raw===undefined||raw===null?'':raw).trim();
+  const s=normalizeNumStr(raw);
   if(!s) return NaN;
   const n=Number(s);
   const cap=max===undefined?10000000:max;
   if(!Number.isFinite(n)||n<0||n>cap) return NaN;
   return roundMoney(n);
+}
+function parseIntInput(raw,min,max){
+  const s=normalizeNumStr(raw);
+  if(!/^\d+$/.test(s)) return NaN;
+  const n=Number(s);
+  const lo=min===undefined?0:min;
+  const hi=max===undefined?Infinity:max;
+  if(!Number.isInteger(n)||n<lo||n>hi) return NaN;
+  return n;
 }
 function isSessionExpiredErr(err){
   if(!err) return false;
@@ -78,7 +102,10 @@ function fmt(egp){
   const loc=state.lang==='ar'?'ar-EG-u-nu-latn':'en-US';
   return new Intl.NumberFormat(loc,{style:'currency',currency:c.code,minimumFractionDigits:0,maximumFractionDigits:2}).format((Number(egp)||0)/c.rate);
 }
-function validPhone(p){return /^\+?[0-9\s-]+$/.test(p) && p.replace(/\D/g,'').length>=8}
+function validPhone(p){
+  const clean=normalizePhoneInput(p);
+  return /^\+?[0-9]+$/.test(clean) && clean.replace(/\D/g,'').length>=8;
+}
 const RESERVED_SLUGS=new Set(['admin','api','app','www','tajer','tajerweb','dashboard','login','register','settings','account','templates','how','home','demo','order','store','thanks','support','help','about','privacy']);
 function isReservedSlug(s){
   const v=String(s||'').trim().toLowerCase();

@@ -192,7 +192,7 @@ function renderDashExpensesTab(store){
     <h3 style="font-size:calc(18px * var(--fz));margin:0">${D.addExpTitle}</h3>
     <div class="dash-form-grid">
       <label><span class="lbl">${D.expTitle} <span class="req">*</span></span><input name="title" maxlength="120" required></label>
-      <label><span class="lbl">${D.expAmount} <span class="req">*</span></span><input name="amount" type="number" min="0" max="10000000" step="0.01" dir="ltr" required></label>
+      <label><span class="lbl">${D.expAmount} <span class="req">*</span></span><input name="amount" type="text" inputmode="decimal" dir="ltr" required></label>
       <label><span class="lbl">${D.expCategory}</span><input name="category" maxlength="60" placeholder="${esc(D.expCategoryPh)}"></label>
       <label><span class="lbl">${D.expDate} <span class="req">*</span></span><input name="date" type="date" dir="ltr" value="${localYmd()}" required></label>
     </div>
@@ -277,8 +277,7 @@ async function handleDashSaleSave(f){
   const storeId=store.id;
   const d=new FormData(f);
   const product_id=String(d.get('product_id')||'').trim();
-  const rawQty=String(d.get('quantity')||'').trim();
-  const quantity=/^\d+$/.test(rawQty)?Number(rawQty):NaN;
+  const quantity=parseIntInput(d.get('quantity'),1,10000);
   const unit_price=parseMoneyInput(d.get('unit_price'));
   const date=String(d.get('date')||'').trim()||localYmd();
   const btn=f.querySelector('button[type="submit"]');
@@ -389,9 +388,9 @@ function renderDashSalesTab(){
     <h3 style="font-size:calc(18px * var(--fz));margin:0">${D.addSaleTitle}</h3>
     <div class="dash-form-grid">
       <label><span class="lbl">${D.saleProd} <span class="req">*</span></span><select name="product_id" data-dash-select="saleProd" required>${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-      <label><span class="lbl">${D.saleQty} <span class="req">*</span></span><input name="quantity" type="number" min="1" max="10000" step="1" dir="ltr" value="1" required></label>
-      <label><span class="lbl">${D.salePrice} <span class="req">*</span></span><input id="saleUnitPrice" name="unit_price" type="number" min="0" max="10000000" step="0.01" dir="ltr" value="${firstProd?roundMoney(firstProd.sell_price):0}" required></label>
-      <label><span class="lbl">${D.saleCostAuto}</span><input id="saleUnitCost" name="unit_cost" type="number" dir="ltr" value="${firstProd?roundMoney(firstProd.cost_price):0}" readonly></label>
+      <label><span class="lbl">${D.saleQty} <span class="req">*</span></span><input name="quantity" type="text" inputmode="numeric" dir="ltr" value="1" required></label>
+      <label><span class="lbl">${D.salePrice} <span class="req">*</span></span><input id="saleUnitPrice" name="unit_price" type="text" inputmode="decimal" dir="ltr" value="${firstProd?roundMoney(firstProd.sell_price):0}" required></label>
+      <label><span class="lbl">${D.saleCostAuto}</span><input id="saleUnitCost" name="unit_cost" type="text" inputmode="decimal" dir="ltr" value="${firstProd?roundMoney(firstProd.cost_price):0}" readonly></label>
       <label><span class="lbl">${D.saleDate} <span class="req">*</span></span><input name="date" type="date" dir="ltr" value="${localYmd()}" required></label>
     </div>
     <p class="err" id="saleErr" aria-live="polite" ${state.dash.saleErr?'':'hidden'}>${esc(state.dash.saleErr)}</p>

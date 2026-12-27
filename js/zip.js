@@ -563,9 +563,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     if(e.target.id!=='orderForm') return;
     e.preventDefault();
     const fd=new FormData(e.target);
-    const n=String(fd.get('name')||'').trim(),ph=String(fd.get('phone')||'').trim(),ad=String(fd.get('addr')||'').trim(),nt=String(fd.get('note')||'').trim();
+    const rawPh=String(fd.get('phone')||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[\\s-]+/g,'').trim();
+    const n=String(fd.get('name')||'').trim(),ph=rawPh,ad=String(fd.get('addr')||'').trim(),nt=String(fd.get('note')||'').trim();
     const err=document.getElementById('orderErr');
-    if(!saved.cart.length||n.length<2||ph.replace(/\\D/g,'').length<8||ad.length<4){err.textContent=TXT.errFill;err.hidden=false;return}
+    if(!saved.cart.length||n.length<2||!/^\\+?[0-9]+$/.test(ph)||ph.replace(/\\D/g,'').length<8||ad.length<4){err.textContent=TXT.errFill;err.hidden=false;return}
     err.hidden=true;
     const tot=saved.cart.reduce((s,i)=>s+i.sell_price*i.qty,0);
     const lines=saved.cart.map(i=>'- '+i.name+' × '+i.qty+' — '+fmtMoney(i.sell_price*i.qty)).join('\\n');

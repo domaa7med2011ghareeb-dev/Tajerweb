@@ -572,9 +572,12 @@
     const fd = new FormData(form);
     const name = String(fd.get('name') || '').trim();
     const slug = String(fd.get('slug') || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    const wa = String(fd.get('whatsapp') || '').trim();
+    const rawWa = String(fd.get('whatsapp') || '');
+    const wa = typeof normalizePhoneInput === 'function'
+      ? normalizePhoneInput(rawWa)
+      : rawWa.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776)).replace(/[\s-]+/g, '').trim();
     teState.error = '';
-    if (name.length < 2 || slug.length < 3 || wa.length < 8) {
+    if (name.length < 2 || slug.length < 3 || !/^\+?[0-9]+$/.test(wa) || wa.replace(/\D/g, '').length < 8) {
       teState.error = 'اكتب اسم المتجر ورابط مختصر بالإنجليزي ورقم واتساب صحيح.';
       render();
       return;

@@ -190,8 +190,7 @@ async function handleDashProductSave(f){
   const description=String(d.get('description')||'').trim().slice(0,500);
   const cost_price=parseMoneyInput(d.get('cost_price'));
   const sell_price=parseMoneyInput(d.get('sell_price'));
-  const rawStock=String(d.get('stock')||'').trim();
-  const stock=/^\d+$/.test(rawStock)?Number(rawStock):NaN;
+  const stock=parseIntInput(d.get('stock'),0,100000);
   const btn=f.querySelector('button[type="submit"]');
   const editId=state.dash.editingProdId||'';
   const idleLbl=editId?D.saveProdBtn:D.addProdBtn;
@@ -423,9 +422,9 @@ function renderDashProductsTab(store){
     </div>
     <div class="dash-form-grid">
       <label><span class="lbl">${D.prodName} <span class="req">*</span></span><input name="name" maxlength="120" value="${esc(editProd?editProd.name:'')}" required></label>
-      <label><span class="lbl">${D.prodStock} <span class="req">*</span></span><input name="stock" type="number" min="0" max="100000" step="1" dir="ltr" value="${editProd?Number(editProd.stock):0}" required></label>
-      <label><span class="lbl">${D.prodCost} <span class="req">*</span></span><input name="cost_price" type="number" min="0" max="10000000" step="0.01" dir="ltr" value="${editProd?Number(editProd.cost_price):0}" required></label>
-      <label><span class="lbl">${D.prodSell} <span class="req">*</span></span><input name="sell_price" type="number" min="0" max="10000000" step="0.01" dir="ltr" value="${editProd?Number(editProd.sell_price):''}" required></label>
+      <label><span class="lbl">${D.prodStock} <span class="req">*</span></span><input name="stock" type="text" inputmode="numeric" dir="ltr" value="${editProd?Number(editProd.stock):0}" required></label>
+      <label><span class="lbl">${D.prodCost} <span class="req">*</span></span><input name="cost_price" type="text" inputmode="decimal" dir="ltr" value="${editProd?Number(editProd.cost_price):0}" required></label>
+      <label><span class="lbl">${D.prodSell} <span class="req">*</span></span><input name="sell_price" type="text" inputmode="decimal" dir="ltr" value="${editProd?Number(editProd.sell_price):''}" required></label>
     </div>
     <label><span class="lbl">${D.prodDesc}</span><textarea name="description" rows="2" maxlength="500">${esc(editProd&&editProd.description?editProd.description:'')}</textarea></label>
     <label><span class="lbl">${D.prodImage}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-dash-file="prodImg"${isAnonymousSession(state.session)?' disabled':''}><span class="note">${isAnonymousSession(state.session)?L.demoImgBlocked:D.prodImageHint}</span></label>

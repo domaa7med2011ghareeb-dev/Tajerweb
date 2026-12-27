@@ -889,7 +889,7 @@ async function runWizardDesign(redesign){
 
   const cleanProds=(w.form.products||[]).filter(p=>cleanPlainDesignerText(p.name,60)).map(p=>({
     name:cleanPlainDesignerText(p.name,60),
-    price:Number(p.price)||0
+    price:Math.max(0,parseMoneyInput(p.price)||0)
   }));
 
   const opts={
@@ -1044,7 +1044,7 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
       }catch(_){}
     }
     const pName=cleanPlainDesignerText(p.name,100);
-    const pPrice=Math.max(0,Number(p.price)||0);
+    const pPrice=Math.max(0,parseMoneyInput(p.price)||0);
     const catLabel=cleanPlainDesignerText(p.category,40)||cats[i%cats.length]||'';
     if(!isNewStore&&p.dbId){
       const upd={name:pName,sell_price:pPrice};
@@ -1264,8 +1264,8 @@ async function approveWizardDesign(){
     slug=STORE_SLUG_RE.test(base)?base:'store-'+Math.random().toString(36).slice(2,7);
     w.form.slug=slug;
   }
-  const whatsapp=String(w.form.whatsapp||w.form.phone||'').trim();
-  const phone=String(w.form.phone||whatsapp).trim();
+  const whatsapp=normalizePhoneInput(w.form.whatsapp||w.form.phone);
+  const phone=normalizePhoneInput(w.form.phone||whatsapp);
   if(!validPhone(whatsapp)){
     w.needContactBar=true;
     w.error='اكتب رقم واتساب صحيح قبل اعتماد المتجر.';
@@ -1394,7 +1394,7 @@ function renderWizardPreviewOverlay(){
       <div class="stack">
         ${w.form.products.map((p,i)=>`<div class="tw-wiz-prod-mini">
           <input type="text" data-wiz-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج">
-          <input type="number" min="0" step="1" data-wiz-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
+          <input type="text" inputmode="decimal" dir="ltr" data-wiz-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
           <button type="button" class="btn ghost tw-wiz-del-x" data-act="wizDelProd" data-i="${i}" aria-label="حذف">×</button>
         </div>`).join('')}
       </div>

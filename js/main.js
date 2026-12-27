@@ -772,7 +772,7 @@ document.addEventListener('submit',e=>{
     const w=getWizardState();const L=T[state.lang];
     const fd=new FormData(f);
     const cn=String(fd.get('customer_name')||'').trim();
-    const cp=String(fd.get('customer_phone')||'').trim();
+    const cp=normalizePhoneInput(fd.get('customer_phone'));
     const ad=String(fd.get('address')||'').trim();
     if(cn.length<2){showMsg('wizOrderErr',L.errName);return}
     if(!validPhone(cp)){showMsg('wizOrderErr',L.errPhone);return}
@@ -798,7 +798,7 @@ document.addEventListener('submit',e=>{
     const L=T[state.lang];
     const fd=new FormData(f);
     const name=String(fd.get('name')||'').trim().slice(0,60);
-    const phone=String(fd.get('phone')||'').trim().slice(0,25);
+    const phone=normalizePhoneInput(fd.get('phone')).slice(0,25);
     const idea=String(fd.get('idea')||'').trim().slice(0,400);
     const err=document.getElementById('quickWaErr');
     if(!name||!validPhone(phone)){
@@ -814,7 +814,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t&&t.dataset&&t.dataset.calc){
-    state.dash[t.dataset.calc]=t.value;
+    state.dash[t.dataset.calc]=typeof toLatinDigits==='function'?toLatinDigits(t.value):t.value;
     if(typeof updatePricingCalcOutput==='function') updatePricingCalcOutput();
     return;
   }

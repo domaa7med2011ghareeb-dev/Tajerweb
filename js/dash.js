@@ -338,7 +338,7 @@ function renderCreateStoreFormHtml(opts){
   const activities=typeof TW_ACTIVITY_SUGGESTIONS!=='undefined'?TW_ACTIVITY_SUGGESTIONS:[];
   const prodRows=(Array.isArray(wf.products)&&wf.products.length?wf.products:[]).map((p,i)=>`<div class="tw-wiz-prod-row">
     <input type="text" data-wiz-form-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج" maxlength="80">
-    <input type="number" min="0" step="1" data-wiz-form-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
+    <input type="text" inputmode="decimal" dir="ltr" data-wiz-form-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
     <label class="tw-wiz-file-lbl btn ghost sm">
       <span>${p.previewUrl?'✓ صورة':'صورة (اختياري)'}</span>
       <input type="file" accept="image/jpeg,image/png,image/webp" data-wiz-file="1" data-i="${i}" hidden>

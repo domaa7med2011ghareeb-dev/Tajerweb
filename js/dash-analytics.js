@@ -152,10 +152,11 @@ function renderSmartAdvicePanel(sum,top,D){
 }
 
 function calcPricingValues(){
-  const cost=Math.max(0,Number(state.dash.calcCost)||0);
-  const extra=Math.max(0,Number(state.dash.calcExtra)||0);
-  const margin=Math.min(90,Math.max(0,Number(state.dash.calcMargin)||0));
-  const qty=Math.max(1,Math.min(100000,Math.round(Number(state.dash.calcQty)||1)));
+  const pNum=v=>{const n=parseMoneyInput(v);return Number.isFinite(n)?n:0;};
+  const cost=Math.max(0,pNum(state.dash.calcCost));
+  const extra=Math.max(0,pNum(state.dash.calcExtra));
+  const margin=Math.min(90,Math.max(0,pNum(state.dash.calcMargin)));
+  const qty=Math.max(1,Math.min(100000,Math.round(pNum(state.dash.calcQty)||1)));
   const unitCost=roundMoney((cost+extra)/qty);
   const suggestedSell=margin>=90?roundMoney(unitCost*10):roundMoney(unitCost/(1-(margin/100)));
   const unitProfit=roundMoney(suggestedSell-unitCost);
@@ -182,10 +183,10 @@ function renderPricingCalculator(D){
     <h3 style="font-size:calc(18px * var(--fz));margin:0">${esc(D.calcTitle)}</h3>
     <p class="note">${esc(D.calcSub)}</p>
     <div class="dash-form-grid">
-      <label for="calcCost"><span class="lbl">${esc(D.calcCostLbl)}</span><input id="calcCost" data-calc="calcCost" type="number" min="0" step="0.01" dir="ltr" value="${esc(state.dash.calcCost)}" placeholder="150"></label>
-      <label for="calcExtra"><span class="lbl">${esc(D.calcExtraLbl)}</span><input id="calcExtra" data-calc="calcExtra" type="number" min="0" step="0.01" dir="ltr" value="${esc(state.dash.calcExtra)}" placeholder="30"></label>
-      <label for="calcQty"><span class="lbl">${esc(D.calcQtyLbl)}</span><input id="calcQty" data-calc="calcQty" type="number" min="1" step="1" dir="ltr" value="${esc(state.dash.calcQty)}"></label>
-      <label for="calcMargin"><span class="lbl">${esc(D.calcMarginLbl)}</span><input id="calcMargin" data-calc="calcMargin" type="number" min="0" max="90" step="1" dir="ltr" value="${esc(state.dash.calcMargin)}"></label>
+      <label for="calcCost"><span class="lbl">${esc(D.calcCostLbl)}</span><input id="calcCost" data-calc="calcCost" type="text" inputmode="decimal" dir="ltr" value="${esc(state.dash.calcCost)}" placeholder="150"></label>
+      <label for="calcExtra"><span class="lbl">${esc(D.calcExtraLbl)}</span><input id="calcExtra" data-calc="calcExtra" type="text" inputmode="decimal" dir="ltr" value="${esc(state.dash.calcExtra)}" placeholder="30"></label>
+      <label for="calcQty"><span class="lbl">${esc(D.calcQtyLbl)}</span><input id="calcQty" data-calc="calcQty" type="text" inputmode="numeric" dir="ltr" value="${esc(state.dash.calcQty)}"></label>
+      <label for="calcMargin"><span class="lbl">${esc(D.calcMarginLbl)}</span><input id="calcMargin" data-calc="calcMargin" type="text" inputmode="numeric" dir="ltr" value="${esc(state.dash.calcMargin)}"></label>
     </div>
     <div id="pricingCalcOut" aria-live="polite">
       <div class="calc-kpis">

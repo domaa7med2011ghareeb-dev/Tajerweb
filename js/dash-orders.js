@@ -86,7 +86,8 @@ async function loadDashOrders(force){
 }
 
 function handleDashOrderSearch(f){
-  const q=String(new FormData(f).get('q')||'').trim().slice(0,60);
+  const rawQ=String(new FormData(f).get('q')||'').trim().slice(0,60);
+  const q=typeof toLatinDigits==='function'?toLatinDigits(rawQ):rawQ;
   state.dash.ordersQuery=q;
   state.dash.ordersPage=0;
   state.dash.ordersLoadedKey='';

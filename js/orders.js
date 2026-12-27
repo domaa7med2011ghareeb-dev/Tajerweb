@@ -2,7 +2,7 @@ function submitOrder(f){
   const L=T[state.lang];const fd=new FormData(f);
   if(String(fd.get('website')||'')) return; // حقل المصيدة: لو اتملى يبقى بوت
   const name=String(fd.get('name')||'').trim().slice(0,80);
-  const phone=String(fd.get('phone')||'').trim().slice(0,25);
+  const phone=normalizePhoneInput(fd.get('phone')).slice(0,25);
   const email=String(fd.get('email')||'').trim().slice(0,120);
   const details=String(fd.get('details')||'').trim().slice(0,500);
   const err=document.getElementById('orderErr');

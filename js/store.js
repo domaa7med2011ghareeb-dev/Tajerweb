@@ -330,8 +330,8 @@ async function handleCreateStore(f){
   const slug=String(d.get('slug')||'').trim().toLowerCase();
   const store_type=String(d.get('store_type')||'shop').trim();
   const template_id=String(d.get('template_id')||'').trim();
-  const phone=String(d.get('phone')||'').trim();
-  const whatsapp=String(d.get('whatsapp')||'').trim();
+  const phone=normalizePhoneInput(d.get('phone'));
+  const whatsapp=normalizePhoneInput(d.get('whatsapp'));
   const btn=f.querySelector('button[type="submit"]');
   showMsg('storeErr','');
 
@@ -670,7 +670,7 @@ async function handlePlaceStoreOrder(f){
   const store=sv&&sv.store;
   const d=new FormData(f);
   const name=String(d.get('customer_name')||'').trim();
-  const phone=String(d.get('customer_phone')||'').trim();
+  const phone=normalizePhoneInput(d.get('customer_phone'));
   const address=String(d.get('address')||'').trim();
   const btn=f.querySelector('button[type="submit"]');
   showMsg('storeOrderErr','');
