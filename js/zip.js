@@ -141,6 +141,7 @@ function buildExportedStoreFiles(payload,extraProfile){
     tiktok:String(rawStore.tiktok||ex.tiktok||''),
     lang,
     dir,
+    remove_watermark:Boolean(payload&&payload.verified_paid===true),
     products:Array.isArray(payload&&payload.products)?payload.products.map(p=>({
       id:String(p.id||''),
       name:String(p.name||''),
@@ -505,7 +506,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     </main>
     <footer class="foot">
       \${socials?\`<div class="socials">\${socials}</div>\`:''}
-      <div>\${esc(S.name)} — \${esc(TXT.powered)}</div>
+      <div>\${esc(S.name)}\${S.remove_watermark?'':' — '+esc(TXT.powered)}</div>
     </footer>
     \${modalHtml}
     \${drawerHtml}

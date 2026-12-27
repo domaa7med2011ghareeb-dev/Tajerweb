@@ -147,10 +147,19 @@ async function downloadStoreExportZip(orderId,btn){
     const {data,error}=await withTimeout(sb.rpc('get_export_data',{p_order_id:orderId}),15000,'export data timeout');
     if(error) throw error;
     if(!data||!data.store) throw new Error('missing export payload');
+    const serverPaid=data.verified_paid===true;
     let files=buildExportedStoreFiles(data,storeObj);
-    if(aiFiles&&aiFiles.length){
+    if(aiFiles&&aiFiles.length&&aiFiles.some(f=>(f.path||f.name)==='index.html')){
       const synced=typeof syncStoreDataIntoAiFiles==='function'?syncStoreDataIntoAiFiles(aiFiles,data.store,data.products):aiFiles;
-      files=synced.map(f=>({name:f.path||f.name,content:f.content}));
+      files=synced.map(f=>{
+        let content=String(f.content||'');
+        if(serverPaid){
+          content=content
+            .replace(/مدعوم\s*(?:بواسطة|بتقنية)\s*تاجر\s*ويب/g,'')
+            .replace(/Powered\s+by\s+Tajer\s+Web/gi,'');
+        }
+        return {name:f.path||f.name,content};
+      });
     }
     const blob=buildZipBlob(files);
     const slug=String(data.store.slug||'store').replace(/[^a-z0-9-]/gi,'')||'store';
