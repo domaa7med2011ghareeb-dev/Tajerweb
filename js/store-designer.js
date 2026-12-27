@@ -726,8 +726,15 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     <div class="tw-sf-hero-visual" aria-hidden="true">${sfVectorArtworkSvg(th.id)}</div>
   </section>`;
 
-  // 4) فلترة بالأقسام
-  const allCats=['الكل',...cats];
+  // 4) فلترة بالأقسام (تجمع أقسام المنتجات الحقيقية مع أقسام التصميم تلقائيًا)
+  const itemCats=items.map(it=>cleanPlainDesignerText(it.category,40)).filter(Boolean);
+  const mergedCats=[];
+  const seenCats=new Set();
+  [...(Array.isArray(cats)?cats:[]),...itemCats].forEach(c=>{
+    const clean=cleanPlainDesignerText(c,40);
+    if(clean&&!seenCats.has(clean)){seenCats.add(clean);mergedCats.push(clean);}
+  });
+  const allCats=['الكل',...mergedCats];
   const shownProdHeading=getManualTxt('products_heading','');
   const catsHtml=`<nav class="tw-sf-cats" aria-label="الأقسام">
     ${allCats.map(c=>`<button type="button" class="tw-sf-cat${activeCat===c?' is-active':''}" data-act="${isPreview?'wizSelectCat':'sfSelectCat'}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
@@ -1131,6 +1138,7 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
       await sb.from('products').insert({
         store_id:storeRow.id,
         name:pName,
+        category:catLabel||null,
         description:catLabel,
         cost_price:0,
         sell_price:pPrice,
@@ -1196,7 +1204,7 @@ async function openWizardForExistingStore(){
     if(Array.isArray(state.dash&&state.dash.products)&&state.dash.productsLoadedFor===store.id){
       prods=state.dash.products.filter(p=>p&&p.is_active!==false);
     }else if(sb.from){
-      const pr=await sb.from('products').select('id,name,description,sell_price,image_url,is_active').eq('store_id',store.id).eq('is_active',true).order('created_at',{ascending:true});
+      const pr=await sb.from('products').select('id,name,category,description,sell_price,image_url,is_active').eq('store_id',store.id).eq('is_active',true).order('created_at',{ascending:true});
       if(!pr.error&&Array.isArray(pr.data)) prods=pr.data;
     }
 
@@ -1215,7 +1223,7 @@ async function openWizardForExistingStore(){
       dbId:String(p.id||''),
       name:String(p.name||''),
       price:String(Number(p.sell_price)||0),
-      category:String(p.description||''),
+      category:String(p.category||p.description||''),
       file:null,
       previewUrl:p.image_url||'',
       imageError:''

@@ -55,7 +55,7 @@ async function loadDashProducts(force){
   state.dash.productsError='';
   try{
     const {data,error}=await sb.from('products')
-      .select('id,store_id,name,description,image_url,cost_price,sell_price,stock,is_active,created_at')
+      .select('id,store_id,name,category,description,image_url,cost_price,sell_price,stock,is_active,created_at')
       .eq('store_id',storeId)
       .order('created_at',{ascending:false});
     if(seq!==prodsSeq||!getDashStore()||getDashStore().id!==storeId) return;
@@ -187,6 +187,7 @@ async function handleDashProductSave(f){
   const storeId=store.id;
   const d=new FormData(f);
   const name=String(d.get('name')||'').trim();
+  const category=String(d.get('category')||'').trim().slice(0,40);
   const description=String(d.get('description')||'').trim().slice(0,500);
   const cost_price=parseMoneyInput(d.get('cost_price'));
   const sell_price=parseMoneyInput(d.get('sell_price'));
@@ -220,10 +221,10 @@ async function handleDashProductSave(f){
 
     if(editId){
       const {data,error}=await sb.from('products')
-        .update({name,description:description||null,cost_price,sell_price,stock,image_url})
+        .update({name,category:category||null,description:description||null,cost_price,sell_price,stock,image_url})
         .eq('id',editId)
         .eq('store_id',storeId)
-        .select('id,store_id,name,description,image_url,cost_price,sell_price,stock,is_active,created_at')
+        .select('id,store_id,name,category,description,image_url,cost_price,sell_price,stock,is_active,created_at')
         .single();
       if(!getDashStore()||getDashStore().id!==storeId) return;
       if(error||!data){
@@ -236,8 +237,8 @@ async function handleDashProductSave(f){
       state.dash.products=list;
     }else{
       const {data,error}=await sb.from('products')
-        .insert({store_id:storeId,name,description:description||null,cost_price,sell_price,stock,image_url})
-        .select('id,store_id,name,description,image_url,cost_price,sell_price,stock,is_active,created_at')
+        .insert({store_id:storeId,name,category:category||null,description:description||null,cost_price,sell_price,stock,image_url})
+        .select('id,store_id,name,category,description,image_url,cost_price,sell_price,stock,is_active,created_at')
         .single();
       if(!getDashStore()||getDashStore().id!==storeId) return;
       if(error||!data){
@@ -386,6 +387,7 @@ function renderDashProductsListHtml(){
         <div>
           <strong>${esc(p.name)}</strong>
           <div class="store-meta muted">
+            ${p.category?`<span class="badge">${esc(p.category)}</span>`:''}
             <span>${esc(D.prodSell)}: ${fmt(roundMoney(p.sell_price))}</span>
             <span>•</span>
             <span>${esc(D.prodCost)}: ${fmt(roundMoney(p.cost_price))}</span>
@@ -415,6 +417,9 @@ function renderDashProductsTab(store){
   const previewSrc=state.dash.pendingImgPreview||((editProd&&editProd.image_url)?editProd.image_url:'');
   const cleanPreview=safeImgPreview(previewSrc);
 
+  const knownCats=[...new Set(prods.map(x=>String(x&&x.category||'').trim()).filter(Boolean))];
+  const catsListHtml=knownCats.length?`<datalist id="dashCatsList">${knownCats.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist>`:'';
+
   const formHtml=`<form data-form="dash-product" class="panel stack" novalidate>
     <div class="dhead">
       <h3 style="font-size:calc(18px * var(--fz));margin:0">${editProd?D.editProdTitle:D.addProdTitle}</h3>
@@ -422,10 +427,12 @@ function renderDashProductsTab(store){
     </div>
     <div class="dash-form-grid">
       <label><span class="lbl">${D.prodName} <span class="req">*</span></span><input name="name" maxlength="120" value="${esc(editProd?editProd.name:'')}" required></label>
+      <label><span class="lbl">${D.prodCat||'القسم (اختياري)'}</span><input name="category" maxlength="40" value="${esc(editProd&&editProd.category?editProd.category:'')}" placeholder="${esc(D.prodCatPh||'')}"${knownCats.length?' list="dashCatsList"':''}></label>
       <label><span class="lbl">${D.prodStock} <span class="req">*</span></span><input name="stock" type="text" inputmode="numeric" dir="ltr" value="${editProd?Number(editProd.stock):0}" required></label>
       <label><span class="lbl">${D.prodCost} <span class="req">*</span></span><input name="cost_price" type="text" inputmode="decimal" dir="ltr" value="${editProd?Number(editProd.cost_price):0}" required></label>
       <label><span class="lbl">${D.prodSell} <span class="req">*</span></span><input name="sell_price" type="text" inputmode="decimal" dir="ltr" value="${editProd?Number(editProd.sell_price):''}" required></label>
     </div>
+    ${catsListHtml}
     <label><span class="lbl">${D.prodDesc}</span><textarea name="description" rows="2" maxlength="500">${esc(editProd&&editProd.description?editProd.description:'')}</textarea></label>
     <label><span class="lbl">${D.prodImage}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-dash-file="prodImg"${isAnonymousSession(state.session)?' disabled':''}><span class="note">${isAnonymousSession(state.session)?L.demoImgBlocked:D.prodImageHint}</span></label>
     <img id="prodImgPreview" class="dash-thumb" alt="${esc(D.prodImage)}" ${cleanPreview?`src="${esc(cleanPreview)}"`:'hidden'}>

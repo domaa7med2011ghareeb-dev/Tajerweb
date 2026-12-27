@@ -160,6 +160,7 @@ function syncStoreDataIntoAiFiles(files,storeObj,productsList){
   const pubProds=rawProds.map(p=>({
     id:p.id||'',
     name:String(p.name||''),
+    category:String(p.category||''),
     description:String(p.description||''),
     price:Number(p.sell_price??p.price)||0,
     sell_price:Number(p.sell_price??p.price)||0,

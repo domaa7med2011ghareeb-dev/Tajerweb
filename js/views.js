@@ -748,19 +748,17 @@ function vStore(slug){const L=T[state.lang];
   const waShareHref=safeUrl('https://wa.me/?text='+encodeURIComponent((D.shareStoreText||'')+' '+s.name+' '+fullUrl));
   const hasNativeShare=typeof navigator!=='undefined'&&typeof navigator.share==='function';
 
-  const prodHtml=prods.length?`<div class="store-grid">${prods.map(p=>{
-    const stock=Number(p.stock)||0;
-    const rawImg=p.image_url?safeUrl(p.image_url):'#';
-    const imgHtml=rawImg!=='#'?`<img class="prod-img" src="${esc(rawImg)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="320" height="240">`:`<div class="prev prev-fallback" aria-hidden="true"><span></span><span></span><span></span></div>`;
-    return `<article class="card">
-      ${imgHtml}
-      <h3>${esc(p.name)}</h3>
-      ${p.description?`<p>${esc(p.description)}</p>`:''}
-      <div class="price">${fmt(Number(p.sell_price)||0)}</div>
-      <p class="note">${stock>0?`${L.inStock}: ${stock}`:L.outOfStock}</p>
-      <div class="row"><button type="button" class="btn sm" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0?'':'disabled'}>${stock>0?L.addToCart:L.outOfStock}</button></div>
-    </article>`;
-  }).join('')}</div>`:`<div class="panel"><p class="muted">${L.storeEmpty}</p></div>`;
+  const classicCats=[...new Set(prods.map(p=>String(p.category||'').trim()).filter(Boolean))];
+  const allLbl=(D.allCatsLbl)||'الكل';
+  const activeClassicCat=sv.sfActiveCat||allLbl;
+  const classicCatsHtml=classicCats.length
+    ?`<nav id="classicStoreCats" class="tw-sf-cats" style="margin-bottom:14px" aria-label="${esc(D.prodCat||'الأقسام')}">
+      ${[allLbl,...classicCats].map(c=>`<button type="button" class="tw-sf-cat${activeClassicCat===c?' is-active':''}" data-act="classicSelectCat" data-cat="${esc(c)}" aria-pressed="${activeClassicCat===c?'true':'false'}">${esc(c)}</button>`).join('')}
+    </nav>`
+    :'';
+  const prodHtml=prods.length
+    ?`${classicCatsHtml}<div id="classicStoreGrid" class="store-grid">${typeof renderClassicStoreGridHtml==='function'?renderClassicStoreGridHtml(prods,activeClassicCat):''}</div>`
+    :`<div class="panel"><p class="muted">${L.storeEmpty}</p></div>`;
 
   const cartHtml=state.cart.length?`<ul class="list">${state.cart.map(it=>`<li>
     <span>${esc(it.name)} — ${fmt(Number(it.sell_price)*Number(it.qty))}</span>

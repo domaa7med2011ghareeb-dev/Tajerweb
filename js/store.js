@@ -489,7 +489,7 @@ async function loadPublicStore(slug,force){
     }
     const [{data:prodData,error:prodErr}, aiRes]=await Promise.all([
       sb.from('public_products')
-        .select('id,store_id,name,description,image_url,sell_price,stock')
+        .select('id,store_id,name,description,image_url,sell_price,stock,category')
         .eq('store_id',storeData.id)
         .order('name',{ascending:true}),
       (async()=>{try{return await sb.rpc('get_public_store_ai',{p_slug:clean});}catch(_){return {data:null,error:null};}})()
@@ -549,6 +549,47 @@ async function loadPublicStore(slug,force){
       }
     }
   }
+}
+
+function renderClassicStoreGridHtml(prods,activeCat){
+  const L=T[state.lang];
+  const allLbl=(L.dash&&L.dash.allCatsLbl)||'الكل';
+  const cleanCat=String(activeCat||allLbl);
+  const shown=(!cleanCat||cleanCat===allLbl||cleanCat==='الكل')
+    ?prods
+    :prods.filter(p=>String(p.category||'').trim()===cleanCat);
+  return shown.length?shown.map(p=>{
+    const stock=Number(p.stock)||0;
+    const rawImg=p.image_url?safeUrl(p.image_url):'#';
+    const imgHtml=rawImg!=='#'?`<img class="prod-img" src="${esc(rawImg)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="320" height="240">`:`<div class="prev prev-fallback" aria-hidden="true"><span></span><span></span><span></span></div>`;
+    return `<article class="card">
+      ${imgHtml}
+      ${p.category?`<span class="badge">${esc(p.category)}</span>`:''}
+      <h3>${esc(p.name)}</h3>
+      ${p.description?`<p>${esc(p.description)}</p>`:''}
+      <div class="price">${fmt(Number(p.sell_price)||0)}</div>
+      <p class="note">${stock>0?`${L.inStock}: ${stock}`:L.outOfStock}</p>
+      <div class="row"><button type="button" class="btn sm" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0?'':'disabled'}>${stock>0?L.addToCart:L.outOfStock}</button></div>
+    </article>`;
+  }).join(''):`<div class="panel"><p class="muted">${L.storeEmpty}</p></div>`;
+}
+
+function updateClassicCategoryUi(nextCat){
+  const sv=state.storeView;
+  if(!sv) return;
+  const L=T[state.lang];
+  const allLbl=(L.dash&&L.dash.allCatsLbl)||'الكل';
+  const clean=String(nextCat||allLbl);
+  sv.sfActiveCat=clean;
+  const nav=document.getElementById('classicStoreCats');
+  if(nav){
+    nav.querySelectorAll('[data-act="classicSelectCat"]').forEach(btn=>{
+      btn.classList.toggle('is-active',String(btn.dataset.cat||'')===clean);
+      btn.setAttribute('aria-pressed',String(btn.dataset.cat||'')===clean?'true':'false');
+    });
+  }
+  const grid=document.getElementById('classicStoreGrid');
+  if(grid) grid.innerHTML=renderClassicStoreGridHtml(Array.isArray(sv.products)?sv.products:[],clean);
 }
 
 function updateStoreCartDom(focusId,focusAct){

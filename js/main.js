@@ -741,6 +741,7 @@ document.addEventListener('click',e=>{
   else if(a==='sfScrollShop'){const g=document.getElementById('twSfProducts');if(g&&typeof g.scrollIntoView==='function')g.scrollIntoView({behavior:state.reduceMotion?'auto':'smooth'})}
   else if(a==='wizSelectCat'&&typeof updateDesignedCategoryUi==='function') updateDesignedCategoryUi(true,el.dataset.cat);
   else if(a==='sfSelectCat'&&typeof updateDesignedCategoryUi==='function') updateDesignedCategoryUi(false,el.dataset.cat);
+  else if(a==='classicSelectCat'&&typeof updateClassicCategoryUi==='function') updateClassicCategoryUi(el.dataset.cat);
   else if(a==='wizToggleCart'&&typeof getWizardState==='function'){const w=getWizardState();w.sfCartOpen=!w.sfCartOpen;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}
   else if(a==='wizCloseCart'&&typeof getWizardState==='function'){getWizardState().sfCartOpen=false;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}
   else if(a==='sfToggleCart'){if(state.storeView){state.storeView.sfCartOpen=!state.storeView.sfCartOpen;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false);else render()}}
