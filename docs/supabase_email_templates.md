@@ -40,6 +40,7 @@
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#FFFDF8;border:1px solid #E2D9C6;border-radius:14px;overflow:hidden;">
     <tr>
       <td style="background:#2B2B2B;color:#F5F1EA;padding:20px 24px;text-align:center;">
+        <img src="https://tajerweb.vercel.app/images/brand-logo.png" alt="شعار تاجر ويب" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px;border:2px solid #B8A27A;">
         <div style="font-size:22px;font-weight:700;">تاجر ويب — Tajer Web</div>
         <div style="font-size:13px;color:#E2D9C6;margin-top:4px;">منصة المتاجر المجانية للتجار الصغيرين والأسر المنتجة</div>
       </td>
@@ -81,6 +82,7 @@
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#FFFDF8;border:1px solid #E2D9C6;border-radius:14px;overflow:hidden;">
     <tr>
       <td style="background:#2B2B2B;color:#F5F1EA;padding:20px 24px;text-align:center;">
+        <img src="https://tajerweb.vercel.app/images/brand-logo.png" alt="شعار تاجر ويب" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px;border:2px solid #B8A27A;">
         <div style="font-size:22px;font-weight:700;">تاجر ويب — Tajer Web</div>
         <div style="font-size:13px;color:#E2D9C6;margin-top:4px;">منصة المتاجر المجانية للتجار الصغيرين والأسر المنتجة</div>
       </td>
