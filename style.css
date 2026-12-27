@@ -142,6 +142,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .foot .btn{background:var(--accent)}
 .contact-lines a{color:inherit;display:inline-flex;align-items:center;gap:8px;text-decoration:none;width:fit-content;min-height:44px;padding-block:10px}
 .contact-lines a:hover,.contact-lines a:focus-visible{text-decoration:underline;color:var(--accent)}
+.tw-contact-link{transition:color .18s ease,background-color .18s ease;border-radius:8px;padding-inline:6px;margin-inline:-6px}
+.tw-contact-link:hover,.tw-contact-link:focus-visible,.tw-contact-link:active{color:var(--link)!important;text-decoration:underline}
+.foot .tw-contact-link:hover,.foot .tw-contact-link:focus-visible,.foot .tw-contact-link:active{color:var(--accent)!important;background:rgba(255,255,255,.08)}
 .contact-lines a svg{flex:none}
 [data-theme] .demo{animation:rise .5s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}

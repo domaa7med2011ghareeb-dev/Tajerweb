@@ -370,7 +370,14 @@ document.addEventListener('click',e=>{
   if(e.target&&e.target.id==='logoutModal'){closeLogoutModal(true);return}
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
-  if(a==='theme') setTheme(el.dataset.v);
+  if(a==='supportEmail'&&typeof supportEmailHref==='function'){
+    const href=supportEmailHref();
+    el.setAttribute('href',href);
+    if(/^mailto:/i.test(href)){el.removeAttribute('target');el.removeAttribute('rel');}
+    else{el.setAttribute('target','_blank');el.setAttribute('rel','noopener noreferrer');}
+    return;
+  }
+  else if(a==='theme') setTheme(el.dataset.v);
   else if(a==='mobNavToggle'){
     state.mobNavOpen=!state.mobNavOpen;
     const dn=document.getElementById('dockNav');

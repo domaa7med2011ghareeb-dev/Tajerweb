@@ -170,9 +170,33 @@ return `<header class="top" aria-label="${esc(L.brand)}">
   </div>
 </header>`}
 
-function footer(){const L=T[state.lang];return `<footer class="foot"><div class="wrap fgrid">
+function isMobileContactClient(){
+  if(typeof navigator!=='undefined'&&/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent||'')) return true;
+  if(typeof window!=='undefined'){
+    if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches) return true;
+    if(Number(window.innerWidth||0)>0&&window.innerWidth<=768) return true;
+  }
+  return false;
+}
+
+function supportEmailHref(){
+  const L=T[state.lang]||T.ar;
+  const sub=L.brand?`${L.brand} — ${L.contact||'تواصل'}`:'Tajer Web — تواصل';
+  const body=L.contactMsg||'السلام عليكم، كنت محتاج أسأل عن تفاصيل تاجر ويب.';
+  const to='tajerweb1@gmail.com';
+  if(isMobileContactClient()){
+    return `mailto:${to}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
+  }
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
+}
+
+function supportPhoneHref(){
+  return 'https://wa.me/201008261916';
+}
+
+function footer(){const L=T[state.lang];const mob=isMobileContactClient();const mailHref=supportEmailHref();return `<footer class="foot"><div class="wrap fgrid">
   <div class="brand">${logo()}<span>${L.brand}</span></div>
-  <div><p>${L.footer}</p><div class="contact-lines"><span dir="ltr">+20 100 826 1916</span><span dir="ltr">tajerweb1@gmail.com</span><a href="${esc(safeUrl('https://www.instagram.com/'+IG+'/'))}" target="_blank" rel="noopener noreferrer" dir="ltr"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/></svg>Instagram: @${IG}</a><div class="row" style="gap:14px"><a href="#about">${esc(L.aboutLink)}</a><a href="#privacy">${esc(L.privacy)}</a><a href="#settings">${esc(L.settings)}</a><button type="button" class="btn ghost sm" data-act="replayIntro">${esc(L.intro&&L.intro.replayBtn||'Intro')}</button></div></div></div>
+  <div><p>${L.footer}</p><div class="contact-lines"><a class="tw-contact-link" data-act="supportWa" href="${esc(safeUrl(supportPhoneHref()))}" target="_blank" rel="noopener noreferrer" dir="ltr">+20 100 826 1916</a><a class="tw-contact-link tw-contact-email" data-act="supportEmail" href="${esc(safeUrl(mailHref))}"${mob?'':' target="_blank" rel="noopener noreferrer"'} dir="ltr">tajerweb1@gmail.com</a><a href="${esc(safeUrl('https://www.instagram.com/'+IG+'/'))}" target="_blank" rel="noopener noreferrer" dir="ltr"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/></svg>Instagram: @${IG}</a><div class="row" style="gap:14px"><a href="#about">${esc(L.aboutLink)}</a><a href="#privacy">${esc(L.privacy)}</a><a href="#settings">${esc(L.settings)}</a><button type="button" class="btn ghost sm" data-act="replayIntro">${esc(L.intro&&L.intro.replayBtn||'Intro')}</button></div></div></div>
   <a class="btn" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer">${L.contact}</a>
 </div></footer>`}
 
@@ -333,8 +357,8 @@ return `
       <div class="closing-direct">
         <a class="closing-wa-btn" href="${esc(safeUrl(waLink(L.contactMsg)))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(L.contact)}">${storeIconSvg('whatsapp')}</a>
         <div class="contact-lines">
-          <strong dir="ltr">+20 100 826 1916</strong>
-          <span class="muted" dir="ltr">tajerweb1@gmail.com</span>
+          <a class="tw-contact-link" data-act="supportWa" href="${esc(safeUrl(supportPhoneHref()))}" target="_blank" rel="noopener noreferrer" dir="ltr"><strong>+20 100 826 1916</strong></a>
+          <a class="tw-contact-link tw-contact-email" data-act="supportEmail" href="${esc(safeUrl(supportEmailHref()))}"${isMobileContactClient()?'':' target="_blank" rel="noopener noreferrer"'} dir="ltr">tajerweb1@gmail.com</a>
         </div>
       </div>
       <div class="brand-banner-wrap"><img class="brand-banner" src="images/brand-banner.jpg" alt="${esc(L.brand)}" width="380" height="106" decoding="async"></div>
