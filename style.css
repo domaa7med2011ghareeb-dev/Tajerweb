@@ -814,6 +814,9 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 
 /* الواجهة السباعية للمتجر */
 .tw-sf-root{position:relative;min-height:70vh;background:var(--sf-bg);color:var(--sf-fg);font-family:var(--sf-font,'Cairo',sans-serif);border-radius:16px;overflow-x:clip;transition:background-color .3s ease,color .3s ease}
+.tw-sf-root input,.tw-sf-root select,.tw-sf-root textarea{background:var(--sf-bg);color:var(--sf-fg);border-color:var(--sf-border)}
+.tw-sf-root .btn.ghost{color:var(--sf-fg);border-color:var(--sf-border)}
+.tw-sf-root .note,.tw-sf-root .muted{color:var(--sf-muted)}
 .tw-sf-root.is-preview{border-radius:0;min-height:100%}
 .tw-sf-intro{position:fixed;inset:0;z-index:160;background:var(--sf-intro-bg,#000);color:var(--sf-intro-fg,#fff);display:grid;place-items:center;opacity:1;transition:opacity .3s ease,visibility .3s ease}
 .tw-sf-intro.is-preview{position:absolute;z-index:40}

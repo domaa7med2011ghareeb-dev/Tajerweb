@@ -19,6 +19,8 @@
     var h0=location.hash.slice(1)||'';
     var isStoreRoute0=h0.indexOf('store-')===0;
     if(isStoreRoute0){
+      document.documentElement.dataset.theme='light';
+      document.documentElement.dataset.contrast='normal';
       syncRootMeta('light',false);
     }else if(prefs&&typeof prefs==='object'&&!Array.isArray(prefs)){
       var t=['light','dark','sand','ink'].indexOf(prefs.theme)!==-1?prefs.theme:'light';

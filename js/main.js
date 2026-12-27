@@ -146,9 +146,9 @@ function render(){
   const isStoreEarly=h.startsWith('store-');
   document.documentElement.lang=state.lang;
   document.documentElement.dir=DIR[state.lang];
-  document.documentElement.dataset.theme=state.theme;
+  document.documentElement.dataset.theme=isStoreEarly?'light':state.theme;
   document.documentElement.dataset.font=state.fontScale||'normal';
-  document.documentElement.dataset.contrast=state.highContrast?'high':'normal';
+  document.documentElement.dataset.contrast=isStoreEarly?'normal':(state.highContrast?'high':'normal');
   document.documentElement.dataset.motion=state.reduceMotion?'reduce':'normal';
   syncThemeMetaTags(isStoreEarly);
   if(L.pageTitle) document.title=L.pageTitle;
