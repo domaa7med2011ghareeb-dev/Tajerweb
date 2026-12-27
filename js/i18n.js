@@ -1962,6 +1962,30 @@ Object.assign(T.ar,{ai:{
   backToAiBtn:'العودة لمهندس AI',standaloneNote:'معاينة حية مستقلة لمتجرك — جرّبه بحرية ثم ارجع لتطلب أي تعديل أو تحمّله ZIP.',
   phases:{reading:'فهم طلبك وتحليل المتطلبات...',planning:'تصميم الهوية والألوان والمعمارية...',building:'كتابة الملفات والكتالوج والبرمجة...',auditing:'فحص الأمان وCSP وتوافق الموبايل...',ready:'تم الانتهاء — جاهز للتجربة!'}
 }});
+Object.assign(T.ar,{delStore:{
+  btn:'حذف موقعك',
+  zoneDesc:'احذف أي متجر تملكه وجميع بياناته نهائيًا (متاح في جميع الباقات).',
+  modalTitle:'حذف موقعك',
+  modalSub:'اختر المتجر الذي تريد حذفه نهائيًا من حسابك:',
+  searchPh:'ابحث باسم المتجر أو الرابط...',
+  searchBtn:'بحث',
+  clearBtn:'مسح',
+  deleteBtn:'حذف',
+  noMatch:'لا توجد متاجر مطابقة للبحث.',
+  noStores:'لا توجد متاجر في حسابك حاليًا.',
+  warn1Badge:'الإنذار الأول (1 من 2)',
+  warn1Title:'تنبيه: سيتم حذف المتجر وجميع بياناته',
+  warn1Body:'أنت على وشك حذف متجر «{name}» (#store-{slug}). سيؤدي هذا إلى حذف جميع المنتجات والطلبات والمبيعات والمصاريف والصور وتصميم المتجر.',
+  warn1Next:'متابعة للحذف',
+  backBtn:'رجوع',
+  warn2Badge:'الإنذار الثاني والنهائي (2 من 2)',
+  warn2Title:'تحذير نهائي! لا يمكن التراجع',
+  warn2Body:'عند الضغط على تأكيد الحذف النهائي، سيتم مسح متجر «{name}» وكل بياناته نهائيًا من تاجر ويب ولن يمكن استرجاعه أبدًا.',
+  warn2Confirm:'نعم، احذف المتجر وجميع بياناته نهائيًا',
+  cancelBtn:'إلغاء',
+  deletedOk:'تم حذف متجر «{name}» وجميع بياناته نهائيًا.',
+  errDelete:'تعذر حذف المتجر الآن، حاول مرة أخرى.'
+}});
 Object.assign(T.en,{ai:{
   kicker:'Cloud AI Architect',headline:'Tell us your idea & we build it together',
   sub:'A cloud AI engineer that writes and edits your storefront files and runs an automatic security & UX audit before delivery.',
@@ -2019,6 +2043,30 @@ Object.assign(T.en,{ai:{
   previewNotFound:'Preview not found or access denied.',previewAuthReq:'Sign in to view your project preview.',
   backToAiBtn:'Back to AI Architect',standaloneNote:'Live standalone preview — test your store freely, then return to refine or export ZIP.',
   phases:{reading:'Reading prompt & requirements...',planning:'Designing brand identity & layout...',building:'Generating files, catalog & logic...',auditing:'Running security & strict CSP audit...',ready:'Done — ready to test!'}
+}});
+Object.assign(T.en,{delStore:{
+  btn:'Delete your site',
+  zoneDesc:'Permanently delete any store you own and all of its data (available on all plans).',
+  modalTitle:'Delete your site',
+  modalSub:'Choose the store you want to permanently delete from your account:',
+  searchPh:'Search by store name or slug...',
+  searchBtn:'Search',
+  clearBtn:'Clear',
+  deleteBtn:'Delete',
+  noMatch:'No stores match your search.',
+  noStores:'You currently have no stores in your account.',
+  warn1Badge:'Warning 1 of 2',
+  warn1Title:'Warning: Your store and all data will be deleted',
+  warn1Body:'You are about to delete store “{name}” (#store-{slug}). This will erase all products, orders, sales, expenses, images, and store design.',
+  warn1Next:'Continue to delete',
+  backBtn:'Back',
+  warn2Badge:'Final Warning 2 of 2',
+  warn2Title:'Final warning! This cannot be undone',
+  warn2Body:'Once you confirm, store “{name}” and all of its data will be permanently erased from Tajer Web and can never be recovered.',
+  warn2Confirm:'Yes, permanently delete store & all data',
+  cancelBtn:'Cancel',
+  deletedOk:'Store “{name}” and all its data were permanently deleted.',
+  errDelete:'Could not delete store right now, please try again.'
 }});
 Object.assign(T.de,{ai:{
   kicker:'Cloud-KI-Architekt',headline:'Sag uns deine Idee – wir bauen sie zusammen',
@@ -2078,6 +2126,30 @@ Object.assign(T.de,{ai:{
   backToAiBtn:'Zurück zum KI-Architekt',standaloneNote:'Live-Vorschau — testen Sie alles frei und laden Sie danach die ZIP-Datei herunter.',
   phases:{reading:'Anfrage & Anforderungen analysieren...',planning:'Design & Architektur planen...',building:'Dateien, Katalog & Logik schreiben...',auditing:'Sicherheits- & CSP-Prüfung...',ready:'Fertig — bereit zum Testen!'}
 }});
+Object.assign(T.de,{delStore:{
+  btn:'Website löschen',
+  zoneDesc:'Löschen Sie jeden eigenen Shop samt allen Daten dauerhaft (in allen Tarifen verfügbar).',
+  modalTitle:'Website löschen',
+  modalSub:'Wählen Sie den Shop aus, den Sie dauerhaft aus Ihrem Konto löschen möchten:',
+  searchPh:'Nach Shop-Namen oder Link suchen...',
+  searchBtn:'Suchen',
+  clearBtn:'Löschen',
+  deleteBtn:'Löschen',
+  noMatch:'Keine passenden Shops gefunden.',
+  noStores:'Derzeit sind keine Shops in Ihrem Konto vorhanden.',
+  warn1Badge:'Warnung 1 von 2',
+  warn1Title:'Achtung: Der Shop und alle Daten werden gelöscht',
+  warn1Body:'Sie sind dabei, den Shop „{name}“ (#store-{slug}) zu löschen. Dabei werden alle Produkte, Bestellungen, Verkäufe, Ausgaben, Bilder und das Design entfernt.',
+  warn1Next:'Weiter zum Löschen',
+  backBtn:'Zurück',
+  warn2Badge:'Letzte Warnung 2 von 2',
+  warn2Title:'Endgültige Warnung! Nicht rückgängig machbar',
+  warn2Body:'Nach der Bestätigung werden der Shop „{name}“ und alle zugehörigen Daten dauerhaft von Tajer Web gelöscht und können nicht wiederhergestellt werden.',
+  warn2Confirm:'Ja, Shop und alle Daten endgültig löschen',
+  cancelBtn:'Abbrechen',
+  deletedOk:'Der Shop „{name}“ und alle Daten wurden endgültig gelöscht.',
+  errDelete:'Der Shop konnte derzeit nicht gelöscht werden, bitte erneut versuchen.'
+}});
 Object.assign(T.fr,{ai:{
   kicker:'Architecte IA Cloud',headline:'Dites votre idée et créons-la ensemble',
   sub:'Un ingénieur IA cloud génère vos fichiers boutique et lance un audit de sécurité avant livraison.',
@@ -2135,6 +2207,30 @@ Object.assign(T.fr,{ai:{
   previewNotFound:'Aperçu introuvable ou accès refusé.',previewAuthReq:'Connectez-vous pour voir cet aperçu.',
   backToAiBtn:'Retour à l’Architecte IA',standaloneNote:'Aperçu interactif autonome — testez librement puis revenez modifier ou exporter en ZIP.',
   phases:{reading:'Analyse de votre demande...',planning:'Conception du design & architecture...',building:'Génération des fichiers & catalogue...',auditing:'Audit de sécurité & CSP strict...',ready:'Terminé — prêt à tester !'}
+}});
+Object.assign(T.fr,{delStore:{
+  btn:'Supprimer votre site',
+  zoneDesc:'Supprimez définitivement toute boutique vous appartenant et toutes ses données (disponible dans toutes les formules).',
+  modalTitle:'Supprimer votre site',
+  modalSub:'Choisissez la boutique à supprimer définitivement de votre compte :',
+  searchPh:'Rechercher par nom ou lien...',
+  searchBtn:'Rechercher',
+  clearBtn:'Effacer',
+  deleteBtn:'Supprimer',
+  noMatch:'Aucune boutique ne correspond à la recherche.',
+  noStores:'Vous n’avez actuellement aucune boutique dans votre compte.',
+  warn1Badge:'Avertissement 1 sur 2',
+  warn1Title:'Attention : la boutique et toutes ses données seront supprimées',
+  warn1Body:'Vous allez supprimer la boutique « {name} » (#store-{slug}). Tous les produits, commandes, ventes, dépenses, images et le design seront effacés.',
+  warn1Next:'Continuer la suppression',
+  backBtn:'Retour',
+  warn2Badge:'Dernier avertissement 2 sur 2',
+  warn2Title:'Avertissement final ! Action irréversible',
+  warn2Body:'Une fois confirmée, la boutique « {name} » et toutes ses données seront définitivement supprimées de Tajer Web et ne pourront jamais être récupérées.',
+  warn2Confirm:'Oui, supprimer définitivement la boutique et ses données',
+  cancelBtn:'Annuler',
+  deletedOk:'La boutique « {name} » et toutes ses données ont été supprimées.',
+  errDelete:'Impossible de supprimer la boutique pour le moment, réessayez.'
 }});
 
 // سياسة الخصوصية والشروط الكاملة

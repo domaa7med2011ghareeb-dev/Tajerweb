@@ -10,7 +10,9 @@
   let hasWs=!!CFG.hasWorkspace;
   let ordersExtra=[];
   const storeOverrides={};
+  const deletedStoreIds=new Set();
   const uid=D.uid;
+  const extraStores=Array.isArray(CFG.extraStores)?CFG.extraStores.map(x=>Object.assign({owner_id:uid,template_id:D.store.template_id,store_type:'store',city:'القاهرة',is_active:true,is_demo:false},x)):[];
   const isAdminSession=()=>CFG.initialSession==='admin'||(session&&session.user&&session.user.email==='admin@test.com');
   const mkUser=(anon,email)=>({id:uid,email:email||null,is_anonymous:!!anon,app_metadata:anon?{provider:'anonymous'}:{provider:'email'}});
   const mkSession=(anon,email)=>({access_token:'tok',refresh_token:'ref',expires_at:Math.floor(Date.now()/1000)+3600,user:mkUser(anon,email)});
@@ -90,6 +92,15 @@
     if(name==='delete_my_demo_workspace'){
       if(!session||!session.user||!session.user.is_anonymous) return {data:null,error:{message:'هذه العملية متاحة لحسابات التجربة فقط',status:403}};
       const had=hasWs;hasWs=false;return {data:had,error:null};
+    }
+    if(name==='delete_my_store'){
+      if(!session||!session.user||session.user.is_anonymous) return {data:null,error:{message:'auth_required',status:401}};
+      const sid=args&&args.p_store_id;
+      const exists=tableRows('stores').some(r=>String(r.id)===String(sid)&&String(r.owner_id)===String(uid));
+      if(!exists) return {data:null,error:{message:'store_not_found',status:404}};
+      deletedStoreIds.add(String(sid));
+      if(String(sid)===String(D.store.id)) hasWs=false;
+      return {data:true,error:null};
     }
     if(name==='store_stats'){
       const f=new Date(args.p_from),t=new Date(args.p_to);const days=Math.round((t-f)/86400000);
@@ -323,7 +334,8 @@
     if(t==='templates') return [];
     if(t==='export_orders') return isAdminSession()?adminExports.map(e=>Object.assign({},e)):userExports.map(e=>Object.assign({},e));
     const baseStore=Object.assign({owner_id:uid},D.store,storeOverrides[D.store.id]||{});
-    const s=hasWs?[baseStore]:[];
+    const rawList=hasWs?[baseStore,...extraStores]:[...extraStores];
+    const s=rawList.filter(r=>!deletedStoreIds.has(String(r.id)));
     if(t==='stores') return s;
     if(t==='public_stores') return s.map(({owner_id,is_demo,...r})=>r);
     if(!hasWs) return [];

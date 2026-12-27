@@ -437,8 +437,116 @@ function policyHtml(){
   return '<h3 class="pol-t">'+P.title+'</h3><p class="note">'+P.updated+'</p>'+P.sections.map(s=>'<h4>'+s.h+'</h4><p>'+s.p+'</p>').join('');
 }
 
+function trashIconSvg(){
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+}
+
+function searchIconSvg(){
+  return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+}
+
+function deleteStoreDangerSectionHtml(){
+  if(!state.session||isAnonymousSession(state.session)) return '';
+  const stores=Array.isArray(state.myStores)?state.myStores:[];
+  if(!stores.length) return '';
+  const L=T[state.lang];
+  const DS=L.delStore||{};
+  return `<div class="panel danger-zone-box" style="margin-top:16px">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:12px">
+      <div class="stack" style="gap:4px">
+        <strong>${esc(DS.btn||'حذف موقعك')}</strong>
+        <span class="note">${esc(DS.zoneDesc||'')}</span>
+      </div>
+      <button type="button" id="deleteStoreTrigger" class="btn btn-danger" data-act="openDeleteStoreModal">
+        ${trashIconSvg()}
+        <span>${esc(DS.btn||'حذف موقعك')}</span>
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderDeleteStoreListItemsHtml(query){
+  const L=T[state.lang];
+  const DS=L.delStore||{};
+  const allStores=Array.isArray(state.myStores)?state.myStores:[];
+  if(!allStores.length) return `<li class="note">${esc(DS.noStores||'')}</li>`;
+  const filtered=typeof getFilteredStoresForDelete==='function'?getFilteredStoresForDelete(query):allStores;
+  if(!filtered.length) return `<li class="note">${esc(DS.noMatch||'')}</li>`;
+  return filtered.map(s=>{
+    const cleanName=typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(s.name):s.name;
+    const typeTxt=(L.storeTypes&&L.storeTypes[s.store_type])?L.storeTypes[s.store_type]:(s.store_type||'');
+    return `<li class="del-store-row">
+      <div class="del-store-meta">
+        <strong>${esc(cleanName)}</strong>
+        <span class="note" dir="ltr">#store-${esc(s.slug)}</span>
+        ${typeTxt?`<span class="note">${esc(typeTxt)}</span>`:''}
+      </div>
+      <button type="button" class="btn btn-danger sm" data-act="delStorePick" data-id="${esc(s.id)}">
+        ${trashIconSvg()}
+        <span>${esc(DS.deleteBtn||'حذف')}</span>
+      </button>
+    </li>`;
+  }).join('');
+}
+
+function deleteStoreModalHtml(){
+  const m=state.delStoreModal;
+  if(!m||!m.open) return '';
+  const L=T[state.lang];
+  const DS=L.delStore||{};
+  const stores=Array.isArray(state.myStores)?state.myStores:[];
+  const target=stores.find(s=>String(s.id)===String(m.targetId));
+  const cleanName=target?(typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(target.name):target.name):'';
+
+  let inner='';
+  if(m.step==='warn1'&&target){
+    const bodyTxt=String(DS.warn1Body||'').replace('{name}',cleanName).replace('{slug}',target.slug||'');
+    inner=`<span class="del-warn-badge">${esc(DS.warn1Badge||'1 / 2')}</span>
+      <h2 id="delStoreTitle" style="margin:0">${esc(DS.warn1Title||'')}</h2>
+      <p class="err" style="line-height:1.7">${esc(bodyTxt)}</p>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn ghost" data-act="delStoreBackToList">${esc(DS.backBtn||'رجوع')}</button>
+        <button type="button" class="btn btn-danger" data-act="delStoreWarn1Confirm">
+          ${trashIconSvg()}
+          <span>${esc(DS.warn1Next||'متابعة للحذف')}</span>
+        </button>
+      </div>`;
+  }else if(m.step==='warn2'&&target){
+    const bodyTxt=String(DS.warn2Body||'').replace('{name}',cleanName).replace('{slug}',target.slug||'');
+    inner=`<span class="del-warn-badge">${esc(DS.warn2Badge||'2 / 2')}</span>
+      <h2 id="delStoreTitle" style="margin:0">${esc(DS.warn2Title||'')}</h2>
+      <p class="err" style="line-height:1.7">${esc(bodyTxt)}</p>
+      ${m.error?`<p class="err" role="alert">${esc(m.error)}</p>`:''}
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn ghost" data-act="closeDeleteStoreModal"${m.busy?' disabled':''}>${esc(DS.cancelBtn||'إلغاء')}</button>
+        <button type="button" class="btn btn-danger" data-act="delStoreFinalConfirm"${m.busy?' disabled':''}>
+          ${trashIconSvg()}
+          <span>${esc(DS.warn2Confirm||'تأكيد الحذف النهائي')}</span>
+        </button>
+      </div>`;
+  }else{
+    inner=`<div class="dhead">
+        <h2 id="delStoreTitle" style="margin:0">${esc(DS.modalTitle||'حذف موقعك')}</h2>
+        <button type="button" class="btn ghost sm" data-act="closeDeleteStoreModal" aria-label="${esc(DS.cancelBtn||'إغلاق')}">×</button>
+      </div>
+      <p class="note" style="margin:0">${esc(DS.modalSub||'')}</p>
+      <form data-form="del-store-search" class="del-store-search" novalidate>
+        <input type="search" name="q" data-del-store-q="1" value="${esc(m.query||'')}" placeholder="${esc(DS.searchPh||'')}" aria-label="${esc(DS.searchPh||'')}">
+        <button type="submit" class="btn sm">${searchIconSvg()}<span>${esc(DS.searchBtn||'بحث')}</span></button>
+        ${m.query?`<button type="button" class="btn ghost sm" data-act="delStoreClearSearch">${esc(DS.clearBtn||'مسح')}</button>`:''}
+      </form>
+      <ul id="delStoreList" class="del-store-list">${renderDeleteStoreListItemsHtml(m.query||'')}</ul>`;
+  }
+
+  return `<div id="deleteStoreModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delStoreTitle">
+    <div class="panel stack modal-box del-store-modal">${inner}</div>
+  </div>`;
+}
+
 function vSettings(){const L=T[state.lang];
+  const delBanner=state.storeDeletedMsg?`<p class="banner" aria-live="polite">${esc(state.storeDeletedMsg)}</p>`:'';
   return `<section class="narrow"><h1>${L.settingsTitle}</h1>
+  ${delBanner}
   <div class="panel"><h2 style="font-size:calc(20px * var(--fz))">${L.themeLbl}</h2>
     <div class="row">${['light','dark','sand','ink'].map(v=>`<button type="button" class="btn ${state.theme===v?'':'ghost'}" aria-pressed="${state.theme===v}" data-act="theme" data-v="${v}">${L.themes[v]}</button>`).join('')}</div>
   </div>
@@ -449,6 +557,7 @@ function vSettings(){const L=T[state.lang];
     <label class="chk"><input type="checkbox" data-set="sound" ${state.sound?'checked':''}> ${L.soundLbl}</label>
   </div>
   <details id="regPrivacyDetails" class="panel"${state.regPrivacyOpen?' open':''}><summary>${L.privacy}</summary><div class="policy" style="margin-top:12px">${policyHtml()}</div></details>
+  ${deleteStoreDangerSectionHtml()}
   </section>`}
 
 function eyeIcon(shown){
@@ -606,12 +715,14 @@ function vDashboard(){const L=T[state.lang];
     storeSection=`<div class="panel stack"><h2 style="font-size:calc(20px * var(--fz))">${L.demoSetupTitle}</h2><p class="note">${L.demoSetupBody}</p><div class="row"><button type="button" class="btn" data-act="startDemo" data-label="${esc(L.demoSetupTitle)}">${L.demoSetupTitle}</button></div><p class="note" id="demoProgress" aria-live="polite" hidden></p><p class="err" id="demoErr" aria-live="polite" hidden></p><button type="button" id="demoRetryBtn" class="btn ghost sm" data-act="retryDemo" data-label="${esc(L.demoSetupTitle)}" hidden>${esc(L.retryBtn)}</button></div>`;
   }else if(stores.length===0){
     const P=L.plansUi||{};
+    const delBanner=state.storeDeletedMsg?`<p class="banner" aria-live="polite">${esc(state.storeDeletedMsg)}</p>`:'';
     const onboardHtml=typeof renderOnboardingBar==='function'?renderOnboardingBar(stores):'';
     const createFormHtml=typeof renderCreateStoreFormHtml==='function'?renderCreateStoreFormHtml():'';
     const plansBlock=typeof renderPlansCardsHtml==='function'
       ?`<div class="panel stack" style="margin-top:14px"><h2 style="font-size:calc(20px * var(--fz));margin:0">${esc(P.title||'')}</h2><p class="note" style="margin:0">${esc(P.sub||'')}</p>${renderPlansCardsHtml({showCurrent:true,loggedIn:true,demo:false})}</div>`
       :'';
     return `<section class="dash-wrap"><h1>${L.dashTitle}</h1>
+    ${delBanner}
     <div class="panel">
       <h2 style="font-size:calc(22px * var(--fz))">${L.welcome} ${esc(name)}</h2>
       <p class="muted">${L.roleLabel}: <strong>${esc(roleText)}</strong></p>
@@ -849,7 +960,9 @@ function vAccount(){const L=T[state.lang];
     <div class="row"><a class="btn" href="#register">${L.demoBannerCta}</a><button type="button" class="btn ghost" data-act="endDemo" data-label="${esc(L.demoEnd)}">${L.demoEnd}</button></div></div></section>`;
   }
   const name=String((state.profile&&state.profile.full_name)||'').trim();
+  const delBanner=state.storeDeletedMsg?`<p class="banner" aria-live="polite">${esc(state.storeDeletedMsg)}</p>`:'';
   return `<section class="narrow"><h1>${L.accountTitle}</h1>
+  ${delBanner}
   <form data-form="account-name" class="stack panel" novalidate>
     <h2 style="font-size:calc(20px * var(--fz))">${L.changeNameTitle}</h2>
     <label><span class="lbl">${L.displayName} <span class="req">*</span></span><input name="full_name" value="${esc(name)}" autocomplete="name" minlength="2" maxlength="40" placeholder="${esc(L.displayNamePh)}" required></label>
@@ -866,6 +979,7 @@ function vAccount(){const L=T[state.lang];
     <button class="btn" type="submit">${L.savePasswordBtn}</button>
   </form>
   <div class="panel"><button type="button" class="btn ghost" data-act="logout">${L.logout}</button></div>
+  ${deleteStoreDangerSectionHtml()}
   </section>`}
 
 function vAuthWait(){const L=T[state.lang];

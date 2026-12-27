@@ -426,6 +426,7 @@ function renderDashWorkspace(stores){
   if(!store) return '';
   const createdBanner=state.storeCreatedOk?`<p class="banner">${L.storeCreated}</p>`:'';
   state.storeCreatedOk=false;
+  const deletedBanner=state.storeDeletedMsg?`<p class="banner" aria-live="polite">${esc(state.storeDeletedMsg)}</p>`:'';
   const slugOkBanner=state.dash.slugChangeOk?`<p class="banner" aria-live="polite">${esc(state.dash.slugChangeOk)}</p>`:'';
   state.dash.slugChangeOk='';
 
@@ -484,5 +485,6 @@ function renderDashWorkspace(stores){
   else if(tab==='profile'&&typeof renderDashProfileTab==='function') panelHtml=renderDashProfileTab(store);
   else if(tab==='plans'&&typeof renderDashPlansTab==='function') panelHtml=renderDashPlansTab(store);
 
-  return `${demoBanner}${createdBanner}${slugOkBanner}${onboardHtml}${switcher}${newStoreForm}${aiSpotlight}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>`;
+  const dangerZone=(!demoMode&&typeof deleteStoreDangerSectionHtml==='function')?deleteStoreDangerSectionHtml():'';
+  return `${demoBanner}${createdBanner}${deletedBanner}${slugOkBanner}${onboardHtml}${switcher}${newStoreForm}${aiSpotlight}${linkCard}${tabsHtml}<div role="tabpanel">${panelHtml}</div>${dangerZone}`;
 }

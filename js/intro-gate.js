@@ -2,7 +2,7 @@
   var THEME_COLORS={light:'#FFFFFF',dark:'#141312',sand:'#0B241E',ink:'#0A0A0A'};
   function syncRootMeta(theme,hc){
     var isDark=theme==='dark'||theme==='sand'||theme==='ink';
-    var cs=isDark?'only dark':'only light';
+    var cs=isDark?'dark':'only light';
     var tc=hc?(isDark?'#000000':'#FFFFFF'):(THEME_COLORS[theme]||'#FFFFFF');
     var mCs=document.querySelector('meta[name="color-scheme"]');
     if(mCs) mCs.setAttribute('content',cs);

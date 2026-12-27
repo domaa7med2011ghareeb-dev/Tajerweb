@@ -132,7 +132,7 @@ function syncThemeMetaTags(isStore){
   const hc=!!state.highContrast;
   const t=isStore?'light':(state.theme||'light');
   const isDark=!isStore&&(t==='dark'||t==='sand'||t==='ink');
-  const cs=isDark?'only dark':'only light';
+  const cs=isDark?'dark':'only light';
   const tc=hc?(isDark?'#000000':'#FFFFFF'):({light:'#FFFFFF',dark:'#141312',sand:'#0B241E',ink:'#0A0A0A'}[t]||'#FFFFFF');
   const mCs=document.querySelector('meta[name="color-scheme"]');
   if(mCs) mCs.setAttribute('content',cs);
@@ -156,7 +156,7 @@ function render(){
   if((h==='login'||h==='register'||h==='verify-email')&&state.authReady&&state.session&&!isAnonymousSession(state.session)){location.hash='dashboard';return}
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadTemplates==='function') loadTemplates(false);
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadPlans==='function') loadPlans(false);
-  if((h==='dashboard'||h==='ai')&&state.authReady&&state.session&&!state.profileError&&(isAnonymousSession(state.session)||String((state.profile&&state.profile.full_name)||'').trim())){
+  if((h==='dashboard'||h==='account'||h==='settings'||h==='ai')&&state.authReady&&state.session&&!state.profileError&&(isAnonymousSession(state.session)||String((state.profile&&state.profile.full_name)||'').trim())){
     if(typeof loadMyStores==='function') loadMyStores(false);
     if(typeof loadMyExports==='function'&&!isAnonymousSession(state.session)) loadMyExports(false);
     if(typeof loadAiStudioState==='function'&&!isAnonymousSession(state.session)) loadAiStudioState(false);
@@ -198,11 +198,12 @@ function render(){
   const wizardOverlay=(h==='dashboard'&&state.wizard&&state.wizard.active&&typeof renderWizardPreviewOverlay==='function')?renderWizardPreviewOverlay():'';
   const isDesignedLiveStore=isStoreRoute&&state.storeView&&!state.storeView.loading&&!state.storeView.error&&!state.storeView.notFound&&!state.storeView.suspended&&!(state.storeOrderLast&&state.storeOrderLast.store&&state.storeView.store&&state.storeOrderLast.store.id===state.storeView.store.id)&&typeof extractStoreDesignSpec==='function'&&Boolean(extractStoreDesignSpec(state.storeView.aiFiles));
   const logoutHtml=typeof logoutModalHtml==='function'?logoutModalHtml():'';
+  const delModalHtml=typeof deleteStoreModalHtml==='function'?deleteStoreModalHtml():'';
   document.getElementById('app').innerHTML=isDesignedLiveStore
-    ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${body}${logoutHtml}`
+    ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${body}${logoutHtml}${delModalHtml}`
     :(isStoreRoute
-      ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${state.storeView&&state.storeView.loading?body:`<main id="mainContent" class="wrap tw-store-only-main" tabindex="-1">${body}</main>`}${logoutHtml}`
-      :`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${header()}<main id="mainContent" class="wrap" tabindex="-1">${body}</main>${footer()}${wizardOverlay}${logoutHtml}<div class="wm" aria-hidden="true">TW</div>`);
+      ?`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${state.storeView&&state.storeView.loading?body:`<main id="mainContent" class="wrap tw-store-only-main" tabindex="-1">${body}</main>`}${logoutHtml}${delModalHtml}`
+      :`<a class="skip-link visually-hidden" href="#mainContent">${esc(L.skipToContent)}</a>${header()}<main id="mainContent" class="wrap" tabindex="-1">${body}</main>${footer()}${wizardOverlay}${logoutHtml}${delModalHtml}<div class="wm" aria-hidden="true">TW</div>`);
   if(h.startsWith('store-')&&state.storeView&&Array.isArray(state.storeView.aiFiles)&&state.storeView.aiFiles.length){
     const spec=typeof extractStoreDesignSpec==='function'?extractStoreDesignSpec(state.storeView.aiFiles):null;
     if(spec&&typeof scheduleStorefrontIntroHide==='function'){
@@ -238,6 +239,7 @@ function autoDismissSuccessBanners(){
       state.dash.profileOk='';state.dash.orderOk='';state.dash.slugChangeOk='';
     }
     state.storeCreatedOk=false;
+    state.storeDeletedMsg='';
     if(state.admin) state.admin.msg='';
     if(state.ai) state.ai.notice='';
   },3000);
@@ -383,6 +385,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(e.target&&e.target.id==='logoutModal'){closeLogoutModal(true);return}
+  if(e.target&&e.target.id==='deleteStoreModal'){closeDeleteStoreModal(true);return}
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
   if(a==='supportEmail'&&typeof supportEmailHref==='function'){
@@ -438,6 +441,13 @@ document.addEventListener('click',e=>{
   else if(a==='demoWarnNext') advanceDemoWarn();
   else if(a==='demoConfirmEnd') endDemoSession(el,state.logoutModal&&state.logoutModal.next);
   else if(a==='confirmRealLogout') handleLogout(el);
+  else if(a==='openDeleteStoreModal'&&typeof openDeleteStoreModal==='function') openDeleteStoreModal(el);
+  else if(a==='closeDeleteStoreModal'&&typeof closeDeleteStoreModal==='function') closeDeleteStoreModal(true);
+  else if(a==='delStoreClearSearch'&&state.delStoreModal){state.delStoreModal.query='';render();}
+  else if(a==='delStorePick'&&typeof pickStoreToDelete==='function') pickStoreToDelete(el.dataset.id);
+  else if(a==='delStoreBackToList'&&state.delStoreModal&&!state.delStoreModal.busy){state.delStoreModal.step='list';state.delStoreModal.targetId='';state.delStoreModal.error='';render();}
+  else if(a==='delStoreWarn1Confirm'&&state.delStoreModal&&!state.delStoreModal.busy){state.delStoreModal.step='warn2';state.delStoreModal.error='';render();}
+  else if(a==='delStoreFinalConfirm'&&typeof performDeleteMyStore==='function') performDeleteMyStore(el);
   else if(a==='googleAuth') handleGoogleAuth(el);
   else if(a==='retryProfile') retryProfile();
   else if(a==='retryStores'){loadMyStores(true);render()}
@@ -841,6 +851,18 @@ document.addEventListener('keydown',e=>{
       }
     }
   }
+  const dModal=document.getElementById('deleteStoreModal');
+  if(dModal){
+    if(e.key==='Escape'){e.preventDefault();closeDeleteStoreModal(true);return}
+    if(e.key==='Tab'){
+      const f=[...dModal.querySelectorAll('input,button,a[href]')].filter(x=>!x.disabled);
+      if(f.length){
+        const idx=f.indexOf(document.activeElement);
+        if(e.shiftKey&&idx<=0){e.preventDefault();f[f.length-1].focus();return}
+        if(!e.shiftKey&&(idx<0||idx>=f.length-1)){e.preventDefault();f[0].focus();return}
+      }
+    }
+  }
   const dlg=document.getElementById('changeSlugDialog');
   if(dlg&&typeof dlg.querySelectorAll==='function'){
     if(e.key==='Escape'){
@@ -938,6 +960,7 @@ document.addEventListener('submit',e=>{
   else if(k==='admin-store-search'&&typeof handleAdminStoreSearch==='function') handleAdminStoreSearch(f);
   else if(k==='admin-user-search'&&typeof handleAdminUserSearch==='function') handleAdminUserSearch(f);
   else if(k==='admin-suspend-account'&&typeof handleAdminSuspendAccount==='function') handleAdminSuspendAccount(f,true);
+  else if(k==='del-store-search'&&state.delStoreModal){state.delStoreModal.query=String(new FormData(f).get('q')||'');render();}
   else if(k==='change-slug') handleChangeStoreSlug(f);
   else if(k==='demo-items'){const v=String(new FormData(f).get('item')||'').trim();if(v){(state.demo[f.dataset.id]=state.demo[f.dataset.id]||[]).push(v);render()}}
   else if(k==='demo-contact'){document.getElementById('demoNote').hidden=false;f.reset()}
@@ -960,6 +983,11 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t&&t.dataset&&t.dataset.delStoreQ&&state.delStoreModal){
+    state.delStoreModal.query=t.value||'';
+    if(typeof renderDeleteStoreListDom==='function') renderDeleteStoreListDom();
+    return;
+  }
   if(t&&t.dataset&&t.dataset.calc){
     state.dash[t.dataset.calc]=typeof toLatinDigits==='function'?toLatinDigits(t.value):t.value;
     if(typeof updatePricingCalcOutput==='function') updatePricingCalcOutput();

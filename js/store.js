@@ -93,7 +93,8 @@ async function loadMyStores(force){
   }finally{
     if(seq===myStoresSeq){
       state.myStoresLoading=false;
-      if(changed&&(location.hash.slice(1)||'home')==='dashboard') render();
+      const curRoute=(location.hash.slice(1)||'home').split('?')[0];
+      if(changed&&(curRoute==='dashboard'||curRoute==='settings'||curRoute==='account')) render();
     }
   }
 }
@@ -758,5 +759,156 @@ async function handlePlaceStoreOrder(f){
   }finally{
     placeOrderBusy=false;
     setBtnLoading(btn,false,L.placeOrderBtn);
+  }
+}
+
+function getFilteredStoresForDelete(query){
+  const stores=Array.isArray(state.myStores)?state.myStores:[];
+  const q=String(query||'').trim().toLowerCase();
+  if(!q) return stores;
+  const L=T[state.lang];
+  const types=L.storeTypes||{};
+  return stores.filter(s=>{
+    const clean=typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(s.name):(s.name||'');
+    const typeLbl=types[s.store_type]||s.store_type||'';
+    return String(clean).toLowerCase().includes(q)
+      ||String(s.name||'').toLowerCase().includes(q)
+      ||String(s.slug||'').toLowerCase().includes(q)
+      ||String(typeLbl).toLowerCase().includes(q);
+  });
+}
+
+function renderDeleteStoreListDom(){
+  const ul=document.getElementById('delStoreList');
+  if(!ul||typeof renderDeleteStoreListItemsHtml!=='function') return;
+  const q=state.delStoreModal?state.delStoreModal.query:'';
+  ul.innerHTML=renderDeleteStoreListItemsHtml(q||'');
+}
+
+function openDeleteStoreModal(trigger){
+  if(!state.session||isAnonymousSession(state.session)) return;
+  if(state.myStores===null&&typeof loadMyStores==='function') loadMyStores(false);
+  state.storeDeletedMsg='';
+  state.delStoreModal={
+    open:true,
+    step:'list',
+    targetId:'',
+    query:'',
+    busy:false,
+    error:'',
+    triggerId:(trigger&&trigger.id)||''
+  };
+  render();
+  const inp=document.querySelector('#deleteStoreModal input[data-del-store-q]');
+  if(inp) inp.focus();
+}
+
+function closeDeleteStoreModal(restoreFocus){
+  const m=state.delStoreModal;
+  if(!m||m.busy) return;
+  const tid=m.triggerId||'';
+  state.delStoreModal=null;
+  render();
+  if(restoreFocus&&tid){
+    const btn=document.getElementById(tid);
+    if(btn) btn.focus();
+  }
+}
+
+function pickStoreToDelete(storeId){
+  const m=state.delStoreModal;
+  if(!m||m.busy) return;
+  const stores=Array.isArray(state.myStores)?state.myStores:[];
+  const target=stores.find(s=>String(s.id)===String(storeId));
+  if(!target) return;
+  m.targetId=String(target.id);
+  m.step='warn1';
+  m.error='';
+  render();
+}
+
+function extractStoragePathFromPublicUrl(url,bucket){
+  const s=String(url||'');
+  const marker=`/object/public/${bucket}/`;
+  const idx=s.indexOf(marker);
+  if(idx===-1) return '';
+  return s.slice(idx+marker.length).split('?')[0];
+}
+
+async function cleanupStoreStorageBestEffort(store){
+  if(!sb||!sb.storage||typeof sb.storage.from!=='function'||!store||!store.id) return;
+  try{
+    const prodPaths=[];
+    const logoP=extractStoragePathFromPublicUrl(store.logo_url,'product-images');
+    if(logoP) prodPaths.push(logoP);
+    const {data:prods}=await sb.from('products').select('image_url').eq('store_id',store.id);
+    if(Array.isArray(prods)){
+      prods.forEach(p=>{
+        const fp=extractStoragePathFromPublicUrl(p&&p.image_url,'product-images');
+        if(fp&&!prodPaths.includes(fp)) prodPaths.push(fp);
+      });
+    }
+    if(prodPaths.length) await sb.storage.from('product-images').remove(prodPaths);
+    const introP=extractStoragePathFromPublicUrl(store.intro_media_url,'store-intros');
+    if(introP) await sb.storage.from('store-intros').remove([introP]);
+  }catch(_){}
+}
+
+async function performDeleteMyStore(){
+  const m=state.delStoreModal;
+  if(!m||m.busy) return;
+  const stores=Array.isArray(state.myStores)?state.myStores:[];
+  const target=stores.find(s=>String(s.id)===String(m.targetId));
+  if(!target) return;
+  const L=T[state.lang];
+  const DS=L.delStore||{};
+  if(!sb){
+    m.error=DS.errDelete||L.errAuthGeneric||'';
+    render();
+    return;
+  }
+  m.busy=true;
+  m.error='';
+  render();
+  try{
+    await cleanupStoreStorageBestEffort(target);
+    const {error}=await sb.rpc('delete_my_store',{p_store_id:target.id});
+    if(error){
+      const msg=(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(error))
+        ?((L.dash&&L.dash.errSessionExpired)||L.errAuthGeneric)
+        :(DS.errDelete||'');
+      if(state.delStoreModal){
+        state.delStoreModal.busy=false;
+        state.delStoreModal.error=msg;
+      }
+      render();
+      return;
+    }
+    const cleanName=typeof sanitizeDisplayStoreName==='function'?sanitizeDisplayStoreName(target.name):target.name;
+    state.myStores=(Array.isArray(state.myStores)?state.myStores:[]).filter(s=>String(s.id)!==String(target.id));
+    if(typeof createEmptyDash==='function'){
+      const prevDashId=state.dash&&state.dash.storeId;
+      if(!state.myStores.length||String(prevDashId)===String(target.id)){
+        state.dash=createEmptyDash();
+        if(state.myStores.length) state.dash.storeId=state.myStores[0].id;
+      }
+    }
+    if(typeof createEmptyAiState==='function'&&(!state.myStores.length||(state.ai&&String(state.ai.storeId)===String(target.id)))){
+      state.ai=createEmptyAiState();
+    }
+    if(state.storeView&&((state.storeView.store&&String(state.storeView.store.id)===String(target.id))||state.storeView.slug===target.slug)){
+      state.storeView=null;
+    }
+    state.storeDeletedMsg=String(DS.deletedOk||'').replace('{name}',cleanName);
+    state.delStoreModal=null;
+    render();
+    const curRoute=(location.hash.slice(1)||'home').split('?')[0];
+    if(state.myStores.length&&curRoute==='dashboard'&&typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(true);
+  }catch(_){
+    if(state.delStoreModal){
+      state.delStoreModal.busy=false;
+      state.delStoreModal.error=DS.errDelete||'';
+    }
+    render();
   }
 }
