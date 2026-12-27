@@ -90,14 +90,17 @@ function authErrMsg(err){
 
 function setBtnLoading(btn,busy,idleText){
   if(!btn) return;
-  const L=T[state.lang];
   btn.disabled=busy;
   if(busy){
+    if(btn.dataset.idleLabel===undefined) btn.dataset.idleLabel=btn.textContent||'';
     btn.setAttribute('aria-busy','true');
-    btn.textContent=L.loading;
+    btn.classList.add('tw-btn-busy');
   }else{
     btn.removeAttribute('aria-busy');
-    if(idleText!==undefined) btn.textContent=idleText;
+    btn.classList.remove('tw-btn-busy');
+    const restore=idleText!==undefined?idleText:btn.dataset.idleLabel;
+    if(restore!==undefined) btn.textContent=restore;
+    delete btn.dataset.idleLabel;
   }
 }
 

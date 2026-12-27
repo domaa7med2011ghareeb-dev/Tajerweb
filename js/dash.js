@@ -230,9 +230,9 @@ function renderDashSummaryTab(store){
   ).join('');
 
   let body='';
-  if(state.dash.statsError){
+  if(state.dash.statsError&&!state.dash.stats){
     body=`<div class="panel stack"><p class="err">${esc(state.dash.statsError)}</p><button type="button" class="btn ghost sm" data-act="dashReloadStats">${L.retryBtn}</button></div>`;
-  }else if(state.dash.statsLoading||!state.dash.stats){
+  }else if(!state.dash.stats){
     body=`<div class="panel"><p class="muted">${L.loading}</p></div>`;
   }else{
     const st=state.dash.stats;

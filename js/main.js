@@ -657,28 +657,29 @@ document.addEventListener('click',e=>{
   else if(a==='wizShortEdit'&&typeof applyWizardShortEdit==='function') applyWizardShortEdit();
   else if(a==='wizSkipIntro'||a==='sfSkipIntro'){if(typeof skipStorefrontIntroNow==='function')skipStorefrontIntroNow()}
   else if(a==='sfScrollShop'){const g=document.getElementById('twSfProducts');if(g&&typeof g.scrollIntoView==='function')g.scrollIntoView({behavior:state.reduceMotion?'auto':'smooth'})}
-  else if(a==='wizSelectCat'&&typeof getWizardState==='function'){getWizardState().sfActiveCat=String(el.dataset.cat||'الكل');render()}
-  else if(a==='sfSelectCat'){if(state.storeView){state.storeView.sfActiveCat=String(el.dataset.cat||'الكل');render()}}
-  else if(a==='wizToggleCart'&&typeof getWizardState==='function'){const w=getWizardState();w.sfCartOpen=!w.sfCartOpen;render()}
-  else if(a==='wizCloseCart'&&typeof getWizardState==='function'){getWizardState().sfCartOpen=false;render()}
-  else if(a==='sfToggleCart'){if(state.storeView){state.storeView.sfCartOpen=!state.storeView.sfCartOpen;render()}}
-  else if(a==='sfCloseCart'){if(state.storeView){state.storeView.sfCartOpen=false;render()}}
+  else if(a==='wizSelectCat'&&typeof updateDesignedCategoryUi==='function') updateDesignedCategoryUi(true,el.dataset.cat);
+  else if(a==='sfSelectCat'&&typeof updateDesignedCategoryUi==='function') updateDesignedCategoryUi(false,el.dataset.cat);
+  else if(a==='wizToggleCart'&&typeof getWizardState==='function'){const w=getWizardState();w.sfCartOpen=!w.sfCartOpen;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}
+  else if(a==='wizCloseCart'&&typeof getWizardState==='function'){getWizardState().sfCartOpen=false;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}
+  else if(a==='sfToggleCart'){if(state.storeView){state.storeView.sfCartOpen=!state.storeView.sfCartOpen;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false);else render()}}
+  else if(a==='sfCloseCart'){if(state.storeView){state.storeView.sfCartOpen=false;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false);else render()}}
   else if(a==='wizAddCart'&&typeof getWizardState==='function'){
     const w=getWizardState();const id=String(el.dataset.id||'');
     const name=String(el.dataset.name||'');const price=Number(el.dataset.price)||0;
     const found=w.sfCart.find(x=>x.id===id);
     if(found) found.qty++;
     else w.sfCart.push({id,name,sell_price:price,qty:1});
-    w.sfOrderDone=null;w.sfCartOpen=true;render();
+    if(w.sfOrderDone){w.sfOrderDone=null;w.sfCartOpen=true;render();return}
+    w.sfCartOpen=true;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render();
   }
-  else if(a==='wizCartInc'&&typeof getWizardState==='function'){const it=getWizardState().sfCart.find(x=>x.id===el.dataset.id);if(it){it.qty++;render()}}
-  else if(a==='wizCartDec'&&typeof getWizardState==='function'){const arr=getWizardState().sfCart;const i=arr.findIndex(x=>x.id===el.dataset.id);if(i>=0){if(arr[i].qty>1)arr[i].qty--;else arr.splice(i,1);render()}}
-  else if(a==='wizCartDel'&&typeof getWizardState==='function'){const w=getWizardState();w.sfCart=w.sfCart.filter(x=>x.id!==el.dataset.id);render()}
+  else if(a==='wizCartInc'&&typeof getWizardState==='function'){const it=getWizardState().sfCart.find(x=>x.id===el.dataset.id);if(it){it.qty++;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}}
+  else if(a==='wizCartDec'&&typeof getWizardState==='function'){const arr=getWizardState().sfCart;const i=arr.findIndex(x=>x.id===el.dataset.id);if(i>=0){if(arr[i].qty>1)arr[i].qty--;else arr.splice(i,1);if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}}
+  else if(a==='wizCartDel'&&typeof getWizardState==='function'){const w=getWizardState();w.sfCart=w.sfCart.filter(x=>x.id!==el.dataset.id);if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true);else render()}
   else if(a==='wizResetPreviewOrder'&&typeof getWizardState==='function'){const w=getWizardState();w.sfOrderDone=null;w.sfCartOpen=false;render()}
-  else if(a==='sfLiveAddCart'){if(typeof cartAdd==='function')cartAdd(el.dataset.id);if(state.storeView)state.storeView.sfCartOpen=true;render()}
-  else if(a==='sfCartInc'){if(typeof cartInc==='function')cartInc(el.dataset.id);render()}
-  else if(a==='sfCartDec'){if(typeof cartDec==='function')cartDec(el.dataset.id);render()}
-  else if(a==='sfCartDel'){if(typeof cartDel==='function')cartDel(el.dataset.id);render()}
+  else if(a==='sfLiveAddCart'){if(typeof cartAdd==='function')cartAdd(el.dataset.id);if(state.storeView)state.storeView.sfCartOpen=true;if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false);else render()}
+  else if(a==='sfCartInc'){if(typeof cartInc==='function')cartInc(el.dataset.id);if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false)}
+  else if(a==='sfCartDec'){if(typeof cartDec==='function')cartDec(el.dataset.id);if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false)}
+  else if(a==='sfCartDel'){if(typeof cartDel==='function')cartDel(el.dataset.id);if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(false)}
 });
 document.addEventListener('keydown',e=>{
   const lModal=document.getElementById('logoutModal');
@@ -950,6 +951,16 @@ window.addEventListener('hashchange',()=>{
   resetSmartHeader();
   trackRoute();
 });
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  const triggerBgStoreSync=()=>{
+    if(document.visibilityState==='hidden') return;
+    const h=location.hash.slice(1)||'';
+    if(h.startsWith('store-')&&typeof loadPublicStore==='function') loadPublicStore(h.slice(6),false);
+  };
+  document.addEventListener('visibilitychange',triggerBgStoreSync);
+  if(typeof window!=='undefined') window.addEventListener('focus',triggerBgStoreSync);
+  setInterval(triggerBgStoreSync,18000);
+}
 function shouldShowIntro(){
   try{
     if(typeof navigator!=='undefined'&&navigator.webdriver) return false;

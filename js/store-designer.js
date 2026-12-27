@@ -431,6 +431,158 @@ function skipStorefrontIntroNow(){
   if(state.storeView) state.storeView.sfIntroDone=true;
 }
 
+function getDesignedStoreItems(isPreview,dbProducts,spec){
+  const w=getWizardState();
+  const th=TW_DESIGN_THEMES[spec.theme_id]||TW_DESIGN_THEMES['modern-retail'];
+  const cats=Array.isArray(spec.categories)&&spec.categories.length?spec.categories:th.defaultCats;
+  if(isPreview){
+    const userProds=(w.form.products||[])
+      .map((p,idx)=>({
+        id:'wp-'+idx,
+        name:cleanPlainDesignerText(p.name,60),
+        price:Math.max(0,Number(p.price)||0),
+        category:cleanPlainDesignerText(p.category,32)||cats[idx%cats.length],
+        image:p.previewUrl||'',
+        is_example:false,
+        stock:25
+      }))
+      .filter(p=>p.name);
+    if(userProds.length) return userProds;
+    return (spec.sample_products||th.samples).map((sp,idx)=>({
+      id:'sample-'+idx,
+      name:cleanPlainDesignerText(sp.name,60),
+      price:Number(sp.price)||150,
+      category:cleanPlainDesignerText(sp.category,32)||cats[0],
+      image:'',
+      is_example:true,
+      stock:25
+    }));
+  }
+  const realProds=Array.isArray(dbProducts)?dbProducts:[];
+  if(realProds.length){
+    return realProds.map((p,idx)=>({
+      id:String(p.id),
+      name:cleanPlainDesignerText(p.name,80),
+      price:Number(p.sell_price)||0,
+      description:cleanPlainDesignerText(p.description,120),
+      category:cleanPlainDesignerText(p.category,32)||cats[idx%cats.length],
+      image:p.image_url&&safeUrl(p.image_url)!=='#'?safeUrl(p.image_url):'',
+      is_example:false,
+      stock:Number(p.stock)||0
+    }));
+  }
+  return (spec.sample_products||th.samples).map((sp,idx)=>({
+    id:'sample-'+idx,
+    name:cleanPlainDesignerText(sp.name,60),
+    price:Number(sp.price)||150,
+    category:cleanPlainDesignerText(sp.category,32)||cats[0],
+    image:'',
+    is_example:true,
+    stock:0
+  }));
+}
+
+function renderDesignedGridHtml(isPreview,items,activeCat,themeId){
+  const shownItems=activeCat==='الكل'?items:items.filter(it=>it.category===activeCat);
+  return `<div class="tw-sf-grid">
+      ${shownItems.length?shownItems.map(it=>{
+        const imgBox=it.image
+          ?`<img class="tw-sf-card-img" src="${esc(it.image)}" alt="${esc(it.name)}" loading="lazy" decoding="async">`
+          :`<div class="tw-sf-card-art">${sfVectorArtworkSvg(themeId)}</div>`;
+        const exampleBadge=it.is_example?`<span class="tw-sf-example-badge">مثال</span>`:'';
+        const canAdd=isPreview||(!it.is_example&&it.stock>0);
+        const btnTxt=it.is_example&&!isPreview?'منتج مثال':(canAdd?'أضف للسلة':'غير متاح');
+        return `<article class="tw-sf-card">
+          <div class="tw-sf-media">
+            ${imgBox}
+            ${exampleBadge}
+          </div>
+          <div class="tw-sf-card-body">
+            <span class="tw-sf-card-cat">${esc(it.category)}</span>
+            <h3>${esc(it.name)}</h3>
+            ${it.description?`<p class="tw-sf-card-desc">${esc(it.description)}</p>`:''}
+            <div class="tw-sf-card-foot">
+              <strong class="tw-sf-price">${fmt(it.price)}</strong>
+              <button type="button" class="tw-sf-add-btn" data-act="${isPreview?'wizAddCart':'sfLiveAddCart'}" data-id="${esc(it.id)}" data-name="${esc(it.name)}" data-price="${Number(it.price)}" ${canAdd?'':'disabled'}>${esc(btnTxt)}</button>
+            </div>
+          </div>
+        </article>`;
+      }).join(''):`<p class="tw-sf-empty-cat">لا توجد منتجات في هذا القسم حاليًا.</p>`}
+    </div>`;
+}
+
+function renderDesignedCartListHtml(isPreview,cartItems,cartSum){
+  return (cartItems&&cartItems.length)
+    ?`<ul class="tw-sf-cart-list">${cartItems.map(it=>`<li class="tw-sf-cart-item">
+        <div class="tw-sf-cart-info">
+          <strong>${esc(it.name)}</strong>
+          <span>${fmt(Number(it.sell_price)*Number(it.qty))}</span>
+        </div>
+        <div class="tw-sf-qty">
+          <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartDec':'sfCartDec'}" data-id="${esc(it.id)}">-</button>
+          <strong>${Number(it.qty)}</strong>
+          <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartInc':'sfCartInc'}" data-id="${esc(it.id)}">+</button>
+          <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartDel':'sfCartDel'}" data-id="${esc(it.id)}">×</button>
+        </div>
+      </li>`).join('')}</ul>
+      <div class="tw-sf-cart-total"><span>الإجمالي</span><strong>${fmt(cartSum)}</strong></div>`
+    :`<p class="tw-sf-cart-empty">السلة فارغة — أضف منتجات لبدء الطلب.</p>`;
+}
+
+function updateDesignedCategoryUi(isPreview,nextCat){
+  const w=getWizardState();
+  const cleanCat=String(nextCat||'الكل');
+  if(isPreview){
+    w.sfActiveCat=cleanCat;
+  }else if(state.storeView){
+    state.storeView.sfActiveCat=cleanCat;
+  }
+  const nav=document.querySelector('.tw-sf-cats');
+  if(nav){
+    nav.querySelectorAll('.tw-sf-cat').forEach(btn=>{
+      btn.classList.toggle('is-active',String(btn.dataset.cat||'')===cleanCat);
+    });
+  }
+  const gridSec=document.getElementById('twSfProducts');
+  const spec=isPreview?w.spec:(state.storeView&&typeof extractStoreDesignSpec==='function'?extractStoreDesignSpec(state.storeView.aiFiles):null);
+  if(gridSec&&spec){
+    const dbProds=isPreview?[]:(state.storeView&&Array.isArray(state.storeView.products)?state.storeView.products:[]);
+    const items=getDesignedStoreItems(isPreview,dbProds,spec);
+    gridSec.innerHTML=renderDesignedGridHtml(isPreview,items,cleanCat,spec.theme_id);
+  }
+}
+
+function updateDesignedCartUi(isPreview){
+  const w=getWizardState();
+  const cartOpen=isPreview?Boolean(w.sfCartOpen):Boolean(state.storeView&&state.storeView.sfCartOpen);
+  const cartItems=isPreview?w.sfCart:state.cart;
+  const cartCount=(cartItems||[]).reduce((sum,it)=>sum+Number(it.qty||0),0);
+  const cartSum=cartTotal(cartItems||[]);
+
+  const countEl=document.querySelector('.tw-sf-cart-count');
+  if(countEl) countEl.textContent=String(cartCount);
+  const cartBtn=document.querySelector('.tw-sf-cart-btn');
+  if(cartBtn) cartBtn.setAttribute('aria-expanded',cartOpen?'true':'false');
+
+  const backdrop=document.querySelector('.tw-sf-backdrop');
+  if(backdrop){
+    backdrop.classList.toggle('is-open',cartOpen);
+    backdrop.hidden=!cartOpen;
+  }
+  const drawer=document.querySelector('.tw-sf-drawer');
+  if(drawer){
+    drawer.classList.toggle('is-open',cartOpen);
+    if(cartOpen) drawer.removeAttribute('aria-hidden');
+    else drawer.setAttribute('aria-hidden','true');
+  }
+  const wrap=document.querySelector('.tw-sf-cart-wrap');
+  if(wrap){
+    wrap.innerHTML=renderDesignedCartListHtml(isPreview,cartItems,cartSum);
+  }
+  const submitBtn=document.querySelector('.tw-sf-checkout button[type="submit"]');
+  if(submitBtn) submitBtn.disabled=!(cartItems&&cartItems.length);
+}
+
 function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const o=opts||{};
   const isPreview=o.mode==='preview';
@@ -446,59 +598,7 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const cartOpen=isPreview?Boolean(w.sfCartOpen):Boolean(state.storeView&&state.storeView.sfCartOpen);
 
   // تحديد المنتجات: منتجات العميل أولاً بدون وسم "مثال"، وفي غيابها أمثلة موسومة بـ "مثال"
-  let items=[];
-  if(isPreview){
-    const userProds=(w.form.products||[])
-      .map((p,idx)=>({
-        id:'wp-'+idx,
-        name:cleanPlainDesignerText(p.name,60),
-        price:Math.max(0,Number(p.price)||0),
-        category:cleanPlainDesignerText(p.category,32)||cats[idx%cats.length],
-        image:p.previewUrl||'',
-        is_example:false,
-        stock:25
-      }))
-      .filter(p=>p.name);
-    if(userProds.length){
-      items=userProds;
-    }else{
-      items=(spec.sample_products||th.samples).map((sp,idx)=>({
-        id:'sample-'+idx,
-        name:cleanPlainDesignerText(sp.name,60),
-        price:Number(sp.price)||150,
-        category:cleanPlainDesignerText(sp.category,32)||cats[0],
-        image:'',
-        is_example:true,
-        stock:25
-      }));
-    }
-  }else{
-    const realProds=Array.isArray(dbProducts)?dbProducts:[];
-    if(realProds.length){
-      items=realProds.map((p,idx)=>({
-        id:String(p.id),
-        name:cleanPlainDesignerText(p.name,80),
-        price:Number(p.sell_price)||0,
-        description:cleanPlainDesignerText(p.description,120),
-        category:cleanPlainDesignerText(p.category,32)||cats[idx%cats.length],
-        image:p.image_url&&safeUrl(p.image_url)!=='#'?safeUrl(p.image_url):'',
-        is_example:false,
-        stock:Number(p.stock)||0
-      }));
-    }else{
-      items=(spec.sample_products||th.samples).map((sp,idx)=>({
-        id:'sample-'+idx,
-        name:cleanPlainDesignerText(sp.name,60),
-        price:Number(sp.price)||150,
-        category:cleanPlainDesignerText(sp.category,32)||cats[0],
-        image:'',
-        is_example:true,
-        stock:0
-      }));
-    }
-  }
-
-  const shownItems=activeCat==='الكل'?items:items.filter(it=>it.category===activeCat);
+  const items=getDesignedStoreItems(isPreview,dbProducts,spec);
   const cartItems=isPreview?w.sfCart:state.cart;
   const cartCount=(cartItems||[]).reduce((sum,it)=>sum+Number(it.qty||0),0);
   const cartSum=cartTotal(cartItems||[]);
@@ -569,33 +669,7 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   </nav>`;
 
   // 5) كروت منتجات بصور 4:5 (عمودان على الموبايل و4 على اللاب)
-  const gridHtml=`<section id="twSfProducts" class="tw-sf-products">
-    <div class="tw-sf-grid">
-      ${shownItems.length?shownItems.map(it=>{
-        const imgBox=it.image
-          ?`<img class="tw-sf-card-img" src="${esc(it.image)}" alt="${esc(it.name)}" loading="lazy" decoding="async">`
-          :`<div class="tw-sf-card-art">${sfVectorArtworkSvg(th.id)}</div>`;
-        const exampleBadge=it.is_example?`<span class="tw-sf-example-badge">مثال</span>`:'';
-        const canAdd=isPreview||(!it.is_example&&it.stock>0);
-        const btnTxt=it.is_example&&!isPreview?'منتج مثال':(canAdd?'أضف للسلة':'غير متاح');
-        return `<article class="tw-sf-card">
-          <div class="tw-sf-media">
-            ${imgBox}
-            ${exampleBadge}
-          </div>
-          <div class="tw-sf-card-body">
-            <span class="tw-sf-card-cat">${esc(it.category)}</span>
-            <h3>${esc(it.name)}</h3>
-            ${it.description?`<p class="tw-sf-card-desc">${esc(it.description)}</p>`:''}
-            <div class="tw-sf-card-foot">
-              <strong class="tw-sf-price">${fmt(it.price)}</strong>
-              <button type="button" class="tw-sf-add-btn" data-act="${isPreview?'wizAddCart':'sfLiveAddCart'}" data-id="${esc(it.id)}" data-name="${esc(it.name)}" data-price="${Number(it.price)}" ${canAdd?'':'disabled'}>${esc(btnTxt)}</button>
-            </div>
-          </div>
-        </article>`;
-      }).join(''):`<p class="tw-sf-empty-cat">لا توجد منتجات في هذا القسم حاليًا.</p>`}
-    </div>
-  </section>`;
+  const gridHtml=`<section id="twSfProducts" class="tw-sf-products">${renderDesignedGridHtml(isPreview,items,activeCat,th.id)}</section>`;
 
   // 6) سلة جانبية + الطلب
   let drawerBodyHtml='';
@@ -614,21 +688,7 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
       </div>
     </div>`;
   }else{
-    const listHtml=(cartItems&&cartItems.length)
-      ?`<ul class="tw-sf-cart-list">${cartItems.map(it=>`<li class="tw-sf-cart-item">
-          <div class="tw-sf-cart-info">
-            <strong>${esc(it.name)}</strong>
-            <span>${fmt(Number(it.sell_price)*Number(it.qty))}</span>
-          </div>
-          <div class="tw-sf-qty">
-            <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartDec':'sfCartDec'}" data-id="${esc(it.id)}">-</button>
-            <strong>${Number(it.qty)}</strong>
-            <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartInc':'sfCartInc'}" data-id="${esc(it.id)}">+</button>
-            <button type="button" class="btn ghost sm" data-act="${isPreview?'wizCartDel':'sfCartDel'}" data-id="${esc(it.id)}">×</button>
-          </div>
-        </li>`).join('')}</ul>
-        <div class="tw-sf-cart-total"><span>الإجمالي</span><strong>${fmt(cartSum)}</strong></div>`
-      :`<p class="tw-sf-cart-empty">السلة فارغة — أضف منتجات لبدء الطلب.</p>`;
+    const listHtml=renderDesignedCartListHtml(isPreview,cartItems,cartSum);
 
     const L=T[state.lang];
     const formName=isPreview?'wiz-preview-order':'place-store-order';
@@ -641,7 +701,7 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
       <p class="err" id="${errId}" aria-live="polite" hidden></p>
       <button type="submit" class="tw-sf-cta" ${cartItems&&cartItems.length?'':'disabled'}>${esc(L.placeOrderBtn)}</button>
     </form>`;
-    drawerBodyHtml=`${listHtml}${checkoutForm}`;
+    drawerBodyHtml=`<div class="tw-sf-cart-wrap">${listHtml}</div>${checkoutForm}`;
   }
 
   const drawerHtml=`<div class="tw-sf-backdrop${cartOpen?' is-open':''}" data-act="${isPreview?'wizCloseCart':'sfCloseCart'}"${cartOpen?'':' hidden'}></div>
@@ -1354,7 +1414,7 @@ function renderWizardPreviewOverlay(){
     <span>أدخل رقم الواتساب (والرابط) لحفظ المتجر واعتماده:</span>
     <input type="tel" dir="ltr" data-wiz-contact="whatsapp" value="${esc(w.form.whatsapp||w.form.phone)}" placeholder="01001234567">
     <input type="text" dir="ltr" data-wiz-contact="slug" value="${esc(w.form.slug)}" placeholder="my-store">
-    <button type="button" class="btn sm" data-act="wizApprove"${w.approving?' disabled':''}>تأكيد الاعتماد</button>
+    <button type="button" class="btn sm${w.approving?' tw-btn-busy':''}" data-act="wizApprove"${w.approving?' disabled aria-busy="true"':''}>تأكيد الاعتماد</button>
   </div>`:'';
 
   const activeStore=w.targetStoreId?(Array.isArray(state.myStores)?state.myStores.find(x=>x.id===w.targetStoreId):null):null;
@@ -1376,7 +1436,7 @@ function renderWizardPreviewOverlay(){
   return `<section class="tw-wiz-overlay" aria-label="معاينة وتعديل المتجر">
     <div class="tw-wiz-topbar">
       <div class="row">
-        <button type="button" class="btn" data-act="wizApprove"${w.loading||w.approving?' disabled':''}>${w.approving?'جارٍ الحفظ...':'اعتمد'}</button>
+        <button type="button" class="btn${w.approving?' tw-btn-busy':''}" data-act="wizApprove"${w.loading||w.approving?' disabled':''}${w.approving?' aria-busy="true"':''}>${w.approving?'جارٍ الحفظ...':'اعتمد'}</button>
         <button type="button" class="btn ghost" data-act="wizRedesign"${w.loading||w.approving?' disabled':''}>صمّم غيره</button>
         <button type="button" class="btn ghost" data-act="wizToggleEdit" aria-expanded="${w.editOpen?'true':'false'}">عدّل</button>
         <button type="button" class="btn ghost" data-act="wizUndo"${w.undoStack.length&&!w.loading?'':' disabled'}>تراجع</button>

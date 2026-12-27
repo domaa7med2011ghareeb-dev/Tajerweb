@@ -58,6 +58,8 @@ main.wrap{padding-top:24px;padding-bottom:40px;position:relative;z-index:2}
 .btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
 .btn.sm{padding:8px 14px;font-size:calc(14px * var(--fz))}
 .btn.full{width:100%}
+.btn.tw-btn-busy,.tw-sf-cta.tw-btn-busy,button.tw-btn-busy{position:relative;opacity:.82;cursor:progress;gap:8px}
+.btn.tw-btn-busy::before,.tw-sf-cta.tw-btn-busy::before,button.tw-btn-busy::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:twSpin .7s linear infinite;flex:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* hero (تاجر [اللوجو] ويب + فولدرات تفاعلية بأسلوب الفيديو) */

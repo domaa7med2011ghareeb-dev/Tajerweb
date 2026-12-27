@@ -54,6 +54,9 @@ async function loadMyStores(force){
   const uid=state.session.user.id;
   if(!force&&state.myStoresUid===uid&&state.myStores!==null&&!state.myStoresLoading) return;
   const seq=++myStoresSeq;
+  const hadNull=state.myStores===null;
+  const prevErr=Boolean(state.myStoresError);
+  const prevSig=Array.isArray(state.myStores)?JSON.stringify(state.myStores):'';
   if(!sb||!sb.from){
     state.myStoresLoading=false;
     state.myStoresError=true;
@@ -62,6 +65,7 @@ async function loadMyStores(force){
   state.myStoresLoading=true;
   state.myStoresError=false;
   state.myStoresUid=uid;
+  let changed=hadNull;
   try{
     const {data,error}=await sb.from('stores')
       .select('id,name,slug,template_id,store_type,phone,whatsapp,logo_url,description,working_hours,city,instagram,facebook,tiktok,is_active,created_at')
@@ -72,8 +76,11 @@ async function loadMyStores(force){
     if(error){
       state.myStoresError=true;
       if(state.myStores===null) state.myStores=[];
+      changed=true;
     }else{
-      state.myStores=Array.isArray(data)?data:[];
+      const nextList=Array.isArray(data)?data:[];
+      changed=hadNull||prevErr||JSON.stringify(nextList)!==prevSig;
+      state.myStores=nextList;
       state.myStoresError=false;
       if(state.myStores.length&&typeof ensureDashTabLoaded==='function') ensureDashTabLoaded(false);
     }
@@ -81,11 +88,12 @@ async function loadMyStores(force){
     if(seq===myStoresSeq){
       state.myStoresError=true;
       if(state.myStores===null) state.myStores=[];
+      changed=true;
     }
   }finally{
     if(seq===myStoresSeq){
       state.myStoresLoading=false;
-      if((location.hash.slice(1)||'home')==='dashboard') render();
+      if(changed&&(location.hash.slice(1)||'home')==='dashboard') render();
     }
   }
 }
@@ -382,6 +390,47 @@ function syncCartStore(storeId){
   if(state.storeOrderLast&&state.storeOrderLast.store&&state.storeOrderLast.store.id!==storeId) state.storeOrderLast=null;
 }
 
+function captureStoreFormUiState(){
+  const snap={scrollY:typeof window!=='undefined'?window.scrollY:0,fields:{},focusName:'',selStart:null,selEnd:null};
+  const active=document.activeElement;
+  const forms=document.querySelectorAll('form[data-form="place-store-order"], form.tw-sf-checkout');
+  forms.forEach(form=>{
+    ['customer_name','customer_phone','address'].forEach(name=>{
+      const el=form.elements&&form.elements[name];
+      if(!el) return;
+      if(el.value) snap.fields[name]=el.value;
+      if(active===el){
+        snap.focusName=name;
+        try{snap.selStart=el.selectionStart;snap.selEnd=el.selectionEnd;}catch(_){}
+      }
+    });
+  });
+  return snap;
+}
+
+function restoreStoreFormUiState(snap){
+  if(!snap) return;
+  const forms=document.querySelectorAll('form[data-form="place-store-order"], form.tw-sf-checkout');
+  forms.forEach(form=>{
+    Object.keys(snap.fields).forEach(name=>{
+      const el=form.elements&&form.elements[name];
+      if(el&&snap.fields[name]!==undefined) el.value=snap.fields[name];
+    });
+    if(snap.focusName&&form.elements&&form.elements[snap.focusName]){
+      const fEl=form.elements[snap.focusName];
+      try{
+        fEl.focus({preventScroll:true});
+        if(snap.selStart!==null&&snap.selEnd!==null&&typeof fEl.setSelectionRange==='function'){
+          fEl.setSelectionRange(snap.selStart,snap.selEnd);
+        }
+      }catch(_){}
+    }
+  });
+  if(typeof window!=='undefined'&&typeof window.scrollTo==='function'&&snap.scrollY>0){
+    try{window.scrollTo({top:snap.scrollY,behavior:'auto'});}catch(_){window.scrollTo(0,snap.scrollY);}
+  }
+}
+
 async function loadPublicStore(slug,force){
   const clean=String(slug||'').trim();
   if(!STORE_SLUG_RE.test(clean)){
@@ -391,20 +440,23 @@ async function loadPublicStore(slug,force){
   }
   const prev=(state.storeView&&state.storeView.slug===clean)?state.storeView:null;
   const expiredCache=prev&&(
-    (Date.now()-(Number(prev.fetchedAt)||0)>2000)||
+    (Date.now()-(Number(prev.fetchedAt)||0)>15000)||
     (state.ai&&Number(state.ai.publishedAt||0)>(Number(prev.fetchedAt)||0))
   );
-  if(!force&&prev&&(prev.loading||(!expiredCache&&(prev.store||prev.notFound||prev.suspended)))) return;
+  if(!force&&prev&&(prev.loading||prev.bgRefreshing||(!expiredCache&&(prev.store||prev.notFound||prev.suspended)))) return;
   const seq=++storeViewSeq;
   if(!sb||!sb.from){
-    state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
+    if(!prev||!prev.store){
+      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
+    }
     return;
   }
-  const hasExisting=Boolean(prev&&prev.store&&!force);
+  const hasExisting=Boolean(prev&&prev.store);
   if(!hasExisting){
-    state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:0,loading:true,notFound:false,error:false};
+    state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',dataSig:'',fetchedAt:0,loading:true,bgRefreshing:false,notFound:false,error:false};
   }else{
-    prev.loading=true;
+    prev.bgRefreshing=true;
+    prev.loading=false;
   }
   try{
     const {data:storeData,error:storeErr}=await sb.from('public_stores')
@@ -413,8 +465,13 @@ async function loadPublicStore(slug,force){
       .maybeSingle();
     if(seq!==storeViewSeq) return;
     if(storeErr){
-      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
-      renderStoreIfHere(clean);
+      if(hasExisting&&state.storeView&&state.storeView.slug===clean){
+        state.storeView.bgRefreshing=false;
+        state.storeView.loading=false;
+      }else{
+        state.storeView={slug:clean,store:null,products:[],loading:false,bgRefreshing:false,notFound:false,error:true};
+        renderStoreIfHere(clean);
+      }
       return;
     }
     if(!storeData){
@@ -423,7 +480,7 @@ async function loadPublicStore(slug,force){
         const stRes=await sb.rpc('check_store_public_status',{p_slug:clean});
         if(stRes&&!stRes.error&&stRes.data&&stRes.data.exists&&!stRes.data.is_active) isSuspended=true;
       }catch(_){}
-      state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',fetchedAt:Date.now(),loading:false,notFound:!isSuspended,suspended:isSuspended,error:false};
+      state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',dataSig:'',fetchedAt:Date.now(),loading:false,bgRefreshing:false,notFound:!isSuspended,suspended:isSuspended,error:false};
       state.storeOrderLast=null;
       renderStoreIfHere(clean);
       return;
@@ -437,24 +494,40 @@ async function loadPublicStore(slug,force){
     ]);
     if(seq!==storeViewSeq) return;
     if(prodErr){
-      state.storeView={slug:clean,store:storeData,products:[],aiFiles:null,loading:false,notFound:false,error:true};
-      renderStoreIfHere(clean);
+      if(hasExisting&&state.storeView&&state.storeView.slug===clean){
+        state.storeView.bgRefreshing=false;
+        state.storeView.loading=false;
+      }else{
+        state.storeView={slug:clean,store:storeData,products:[],aiFiles:null,loading:false,bgRefreshing:false,notFound:false,error:true};
+        renderStoreIfHere(clean);
+      }
       return;
     }
     const rawAiFiles=aiRes&&!aiRes.error&&aiRes.data&&Array.isArray(aiRes.data.files)&&aiRes.data.files.length?aiRes.data.files:null;
     const aiUpdatedAt=aiRes&&!aiRes.error&&aiRes.data&&aiRes.data.updated_at?String(aiRes.data.updated_at):'';
     const prodsList=Array.isArray(prodData)?prodData:[];
     const aiFiles=(rawAiFiles&&typeof syncStoreDataIntoAiFiles==='function')?syncStoreDataIntoAiFiles(rawAiFiles,storeData,prodsList):rawAiFiles;
+    const dataSig=JSON.stringify([storeData,prodsList,aiUpdatedAt,rawAiFiles]);
     syncCartStore(storeData.id);
-    const keepUi=(state.storeView&&state.storeView.slug===clean&&!force)?state.storeView:null;
+    const keepUi=(state.storeView&&state.storeView.slug===clean)?state.storeView:null;
+    const unchanged=Boolean(hasExisting&&keepUi&&keepUi.dataSig&&keepUi.dataSig===dataSig);
+    if(unchanged){
+      keepUi.fetchedAt=Date.now();
+      keepUi.loading=false;
+      keepUi.bgRefreshing=false;
+      return;
+    }
+    const uiSnap=hasExisting?captureStoreFormUiState():null;
     state.storeView={
       slug:clean,
       store:storeData,
       products:prodsList,
       aiFiles,
       aiUpdatedAt,
+      dataSig,
       fetchedAt:Date.now(),
       loading:false,
+      bgRefreshing:false,
       notFound:false,
       error:false,
       sfIntroDone:keepUi?Boolean(keepUi.sfIntroDone):false,
@@ -462,17 +535,31 @@ async function loadPublicStore(slug,force){
       sfActiveCat:keepUi?(keepUi.sfActiveCat||'الكل'):'الكل'
     };
     renderStoreIfHere(clean);
+    if(uiSnap) restoreStoreFormUiState(uiSnap);
   }catch(e){
     if(seq===storeViewSeq){
-      state.storeView={slug:clean,store:null,products:[],loading:false,notFound:false,error:true};
-      renderStoreIfHere(clean);
+      if(hasExisting&&state.storeView&&state.storeView.slug===clean){
+        state.storeView.bgRefreshing=false;
+        state.storeView.loading=false;
+      }else{
+        state.storeView={slug:clean,store:null,products:[],loading:false,bgRefreshing:false,notFound:false,error:true};
+        renderStoreIfHere(clean);
+      }
     }
   }
 }
 
 function updateStoreCartDom(focusId,focusAct){
   const box=document.getElementById('storeCartPanel');
-  if(!box||typeof renderStoreCartInnerHtml!=='function'){render();return;}
+  if(!box){
+    if(typeof updateDesignedCartUi==='function'&&document.querySelector('.tw-sf-root:not(.is-preview)')){
+      updateDesignedCartUi(false);
+      return;
+    }
+    render();
+    return;
+  }
+  if(typeof renderStoreCartInnerHtml!=='function'){render();return;}
   if(focusId&&(focusAct==='cartInc'||focusAct==='cartDec')&&state.cart.length){
     const item=state.cart.find(x=>String(x.id)===String(focusId));
     const selId=CSS&&CSS.escape?CSS.escape(String(focusId)):String(focusId);
@@ -574,7 +661,10 @@ function storeWaUrl(store,order){
   return safeUrl('https://wa.me/'+digits+'?text='+encodeURIComponent(lines));
 }
 
+let placeOrderBusy=false;
+
 async function handlePlaceStoreOrder(f){
+  if(placeOrderBusy) return;
   const L=T[state.lang];
   const sv=state.storeView;
   const store=sv&&sv.store;
@@ -594,6 +684,7 @@ async function handlePlaceStoreOrder(f){
 
   const snapshot=state.cart.map(it=>({...it}));
   const p_items=snapshot.map(it=>({product_id:it.id,quantity:it.qty}));
+  placeOrderBusy=true;
   setBtnLoading(btn,true);
   try{
     const {data,error}=await sb.rpc('place_order',{
@@ -622,6 +713,7 @@ async function handlePlaceStoreOrder(f){
   }catch(e){
     showMsg('storeOrderErr',placeOrderErrMsg(e));
   }finally{
+    placeOrderBusy=false;
     setBtnLoading(btn,false,L.placeOrderBtn);
   }
 }

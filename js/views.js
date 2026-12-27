@@ -675,7 +675,7 @@ function renderStoreCartInnerHtml(){
 function vStore(slug){const L=T[state.lang];
   const D=L.dash||{};
   const sv=state.storeView;
-  if(!sv||sv.slug!==slug||sv.loading){
+  if(!sv||sv.slug!==slug||(sv.loading&&!sv.store)){
     return `<div id="mainContent" class="tw-store-loading" role="status" aria-live="polite" tabindex="-1"><div class="tw-store-loading-box"><div class="tw-store-spinner" aria-hidden="true"></div><p>${esc(L.loading)}</p></div></div>`;
   }
   if(sv.notFound){
