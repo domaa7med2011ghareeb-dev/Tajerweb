@@ -12,6 +12,8 @@
   --warn: #F59E0B;
   --err: #EF4444;
   --radius: 10px;
+  color-scheme: dark;
+  color-scheme: only dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

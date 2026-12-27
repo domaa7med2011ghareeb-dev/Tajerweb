@@ -1,13 +1,14 @@
 :root{
   /* Layout: single-page site, hash routing, 5-col template grid on desktop */
-  --bg:#F5F1EA; --surface:#FFFDF8; --fg:#2B2B2B; --muted:#6B6258; --accent:#B8A27A; --accent-fg:#2B2B2B;
-  --line:#E2D9C6; --footer-bg:#2B2B2B; --footer-fg:#F5F1EA; --err:#B3412E; --link:#0B57D0; --radius:14px; --btn-r:999px;
+  --bg:#FFFFFF; --surface:#FFFFFF; --fg:#1C1B19; --muted:#57534E; --accent:#B8A27A; --accent-fg:#1C1B19;
+  --line:#E4E4E7; --footer-bg:#1F1F1F; --footer-fg:#FFFFFF; --err:#B3412E; --link:#0B57D0; --radius:14px; --btn-r:999px;
   --font-head:'Playfair Display','Cairo',Georgia,serif; --font-body:'Inter','Cairo',system-ui,sans-serif; --head-case:none; --fz:1;
   color-scheme:light;
+  color-scheme:only light;
 }
-:root[data-theme="dark"]{--bg:#1C1B19;--surface:#26241F;--fg:#EDE7DA;--muted:#A59C8A;--accent:#C9B48A;--accent-fg:#1C1B19;--line:#3A362E;--footer-bg:#0F0E0C;--footer-fg:#EDE7DA;--err:#FF8A7A;--link:#7AB4FF;color-scheme:dark}
-:root[data-theme="sand"]{--bg:#0F2A24;--surface:#163A32;--fg:#E8F0EA;--muted:#9FBFB3;--accent:#E0B65A;--accent-fg:#0F2A24;--line:#245046;--footer-bg:#081814;--footer-fg:#E8F0EA;--err:#FF9E8E;--link:#82CFFF;--radius:4px;--btn-r:4px;--font-head:'Cairo','Inter',sans-serif;--head-case:uppercase;color-scheme:dark}
-:root[data-theme="ink"]{--bg:#111111;--surface:#1B1B1B;--fg:#FFFFFF;--muted:#B5B5B5;--accent:#E8C547;--accent-fg:#111111;--line:#333333;--footer-bg:#000000;--footer-fg:#FFFFFF;--err:#FF8A7A;--link:#7AB4FF;--radius:0px;--btn-r:0px;--font-head:'Playfair Display',Georgia,serif;--head-case:none;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#141312;--surface:#1F1D1A;--fg:#F5F2EB;--muted:#B8B0A0;--accent:#D2BA8C;--accent-fg:#141312;--line:#38342C;--footer-bg:#0A0908;--footer-fg:#F5F2EB;--err:#FF8A7A;--link:#7AB4FF;color-scheme:dark;color-scheme:only dark}
+:root[data-theme="sand"]{--bg:#0B241E;--surface:#12342C;--fg:#F0F6F2;--muted:#AED0C3;--accent:#E5BC5B;--accent-fg:#0B241E;--line:#235449;--footer-bg:#061410;--footer-fg:#F0F6F2;--err:#FF9E8E;--link:#82CFFF;--radius:4px;--btn-r:4px;--font-head:'Cairo','Inter',sans-serif;--head-case:uppercase;color-scheme:dark;color-scheme:only dark}
+:root[data-theme="ink"]{--bg:#0A0A0A;--surface:#161616;--fg:#FFFFFF;--muted:#C2C2C2;--accent:#ECC747;--accent-fg:#0A0A0A;--line:#363636;--footer-bg:#000000;--footer-fg:#FFFFFF;--err:#FF8A7A;--link:#7AB4FF;--radius:0px;--btn-r:0px;--font-head:'Playfair Display',Georgia,serif;--head-case:none;color-scheme:dark;color-scheme:only dark}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -206,8 +207,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 @media (hover:none),(pointer:coarse){
   .rv,.rv.in,.band,.band-caps,.band-manifesto,.band-hook,.band-orbit,.band-closing,.pillar-card,.cap-row,.mac-folder,.fan-sheet{transform:none!important;transition:border-color .2s ease,background-color .2s ease!important;-webkit-transform:none!important}
   .bg3d{perspective:none}
-  .bg3d-floor{animation:none!important;transform:none!important;opacity:.22;will-change:auto}
-  .bg3d-frame{animation:none!important;will-change:auto;opacity:.16;transform:translate(-50%,-50%) rotate(var(--r))!important}
+  .bg3d::after{background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--bg) 88%,transparent) 0%,color-mix(in srgb,var(--bg) 96%,transparent) 76%)}
+  .bg3d-floor{animation:none!important;transform:none!important;opacity:.10;will-change:auto}
+  .bg3d-frame{animation:none!important;will-change:auto;opacity:.09;transform:translate(-50%,-50%) rotate(var(--r))!important}
   .glossy-tile,.glossy-mini{opacity:1!important;visibility:visible!important;transform:none!important;-webkit-backface-visibility:visible}
   .folder-fan{height:auto;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
   .fan-sheet{position:static;height:auto;padding:4px 9px;box-shadow:none;transform:none!important}
@@ -508,7 +510,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 :root[dir="ltr"] .split-start{--sx:-18px}
 :root[dir="ltr"] .split-end{--sx:18px}
 .crest-wrap{position:relative;flex:none;width:clamp(92px,14vw,146px);height:clamp(92px,14vw,146px);border-radius:50%;padding:5px;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 35%,var(--line)));box-shadow:0 20px 44px rgba(0,0,0,.16)}
-.brand-crest{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#F5F1EA}
+.brand-crest{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#FFFFFF}
 
 /* الفولدرات الأربعة أسفل الهيرو */
 .folders-dock{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding-top:26px;text-align:start}

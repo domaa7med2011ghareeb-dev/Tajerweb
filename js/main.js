@@ -127,16 +127,31 @@ function setupReveal(){
   });
 }
 
+function syncThemeMetaTags(isStore){
+  if(typeof document==='undefined') return;
+  const hc=!!state.highContrast;
+  const t=isStore?'light':(state.theme||'light');
+  const isDark=!isStore&&(t==='dark'||t==='sand'||t==='ink');
+  const cs=isDark?'only dark':'only light';
+  const tc=hc?(isDark?'#000000':'#FFFFFF'):({light:'#FFFFFF',dark:'#141312',sand:'#0B241E',ink:'#0A0A0A'}[t]||'#FFFFFF');
+  const mCs=document.querySelector('meta[name="color-scheme"]');
+  if(mCs) mCs.setAttribute('content',cs);
+  const mTc=document.querySelector('meta[name="theme-color"]');
+  if(mTc) mTc.setAttribute('content',tc);
+}
+
 function render(){
   const L=T[state.lang];
+  const h=location.hash.slice(1)||'home';
+  const isStoreEarly=h.startsWith('store-');
   document.documentElement.lang=state.lang;
   document.documentElement.dir=DIR[state.lang];
   document.documentElement.dataset.theme=state.theme;
   document.documentElement.dataset.font=state.fontScale||'normal';
   document.documentElement.dataset.contrast=state.highContrast?'high':'normal';
   document.documentElement.dataset.motion=state.reduceMotion?'reduce':'normal';
+  syncThemeMetaTags(isStoreEarly);
   if(L.pageTitle) document.title=L.pageTitle;
-  const h=location.hash.slice(1)||'home';
   if((h==='dashboard'||h==='account'||h==='admin'||h.startsWith('preview-'))&&state.authReady&&!state.session){location.hash='login';return}
   if((h==='login'||h==='register'||h==='verify-email')&&state.authReady&&state.session&&!isAnonymousSession(state.session)){location.hash='dashboard';return}
   if((h==='home'||h==='templates'||h==='how'||h==='plans'||h==='dashboard')&&typeof loadTemplates==='function') loadTemplates(false);
