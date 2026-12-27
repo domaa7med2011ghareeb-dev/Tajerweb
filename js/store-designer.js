@@ -212,6 +212,101 @@ function ensureManualEditsObj(spec){
   };
 }
 
+const TW_INTRO_MEDIA_MAX=50*1024*1024;
+const TW_INTRO_MEDIA_MIME={'video/mp4':'mp4','video/webm':'webm','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+
+function safeIntroMediaUrl(u,allowBlob){
+  const s=String(u||'').trim();
+  if(!s) return '';
+  if(allowBlob&&/^blob:https?:\/\//i.test(s)) return s;
+  const su=safeUrl(s);
+  return /^https:\/\//i.test(su)?su:'';
+}
+
+function cleanIntroMediaSpec(m,allowBlob){
+  if(!m||typeof m!=='object') return null;
+  const url=safeIntroMediaUrl(m.previewUrl||m.url,allowBlob);
+  if(!url) return null;
+  const type=m.type==='video'?'video':'image';
+  return {type,url};
+}
+
+function renderIntroMediaPickerHtml(mediaObj){
+  const m=mediaObj&&typeof mediaObj==='object'?mediaObj:{};
+  const err=m.error?`<p class="err" style="margin:0">${esc(m.error)}</p>`:'';
+  const hasMedia=Boolean(m.previewUrl||m.url);
+  const labelTxt=hasMedia?(m.type==='video'?'✓ فيديو الدخلة جاهز (تغيير)':'✓ صورة الدخلة جاهزة (تغيير)'):'🎬 دخلة بمزاجك (رفع فيديو MP4/WebM أو صورة)';
+  return `<div class="tw-wiz-intro-media stack">
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn ghost sm tw-wiz-file-lbl">
+        <span>${esc(labelTxt)}</span>
+        <input type="file" accept="video/mp4,video/webm,image/jpeg,image/png,image/webp" data-wiz-intro-media="1" hidden>
+      </label>
+      ${hasMedia?`<button type="button" class="btn ghost sm" data-act="wizClearIntroMedia">× إزالة الوسائط</button>`:''}
+    </div>
+    <span class="note">فيديو (MP4/WebM) أو صورة — الحد الأقصى 50MB (حد خطة الاستضافة الحالي).</span>
+    ${err}
+  </div>`;
+}
+
+async function handleWizIntroMediaSelect(input){
+  const w=getWizardState();
+  const file=input&&input.files&&input.files[0];
+  if(!file) return;
+  const type=String(file.type||'').toLowerCase();
+  const fname=String(file.name||'').toLowerCase();
+  let ext=TW_INTRO_MEDIA_MIME[type]||'';
+  if(!ext){
+    if(/\.mp4$/i.test(fname)) ext='mp4';
+    else if(/\.webm$/i.test(fname)) ext='webm';
+    else if(/\.jpe?g$/i.test(fname)) ext='jpg';
+    else if(/\.png$/i.test(fname)) ext='png';
+    else if(/\.webp$/i.test(fname)) ext='webp';
+  }
+  if(!ext){
+    w.form.intro_media={error:'الصيغ المدعومة فقط: فيديو MP4/WebM أو صورة JPG/PNG/WebP.'};
+    if(input) input.value='';
+    render();
+    return;
+  }
+  if(file.size>TW_INTRO_MEDIA_MAX){
+    w.form.intro_media={error:'حجم الملف يتجاوز حد 50 ميجابايت المتاح في خطة الاستضافة الحالي.'};
+    if(input) input.value='';
+    render();
+    return;
+  }
+  const isVideo=ext==='mp4'||ext==='webm';
+  const prevUrl=(typeof URL!=='undefined'&&typeof URL.createObjectURL==='function')?URL.createObjectURL(file):'';
+  const nextMedia={type:isVideo?'video':'image',ext,file,mime:type||(isVideo?`video/${ext}`:`image/${ext==='jpg'?'jpeg':ext}`),previewUrl:prevUrl,url:'',error:''};
+  w.form.intro_media=nextMedia;
+  w.form.intro_enabled=true;
+  if(w.spec){
+    pushWizardUndo();
+    w.spec.intro_enabled=true;
+    w.spec.intro_media={type:nextMedia.type,url:prevUrl};
+    w.sfIntroDone=false;
+  }
+  render();
+  if(w.active&&w.spec&&w.spec.intro_enabled) scheduleStorefrontIntroHide();
+}
+
+async function uploadWizardIntroMedia(storeId,mediaObj){
+  if(!mediaObj) return null;
+  if(mediaObj.file){
+    if(!sb||!sb.storage||typeof sb.storage.from!=='function') throw new Error('تعذر الاتصال بخدمة تخزين الوسائط.');
+    const ext=mediaObj.ext||(mediaObj.type==='video'?'mp4':'jpg');
+    const rnd=typeof randomImgName==='function'?randomImgName(ext):`${Date.now().toString(36)}.${ext}`;
+    const path=`${storeId}/intro-${rnd}`;
+    const up=await sb.storage.from('store-intros').upload(path,mediaObj.file,{contentType:mediaObj.mime||mediaObj.file.type,upsert:false});
+    if(up&&up.error) throw up.error;
+    const pub=sb.storage.from('store-intros').getPublicUrl(path);
+    const pubUrl=safeIntroMediaUrl(pub&&pub.data&&pub.data.publicUrl,false);
+    if(!pubUrl) throw new Error('تعذر الحصول على رابط الوسائط.');
+    return {type:mediaObj.type,url:pubUrl};
+  }
+  return cleanIntroMediaSpec(mediaObj,false);
+}
+
 const TW_HEX_RE=/^#[0-9a-fA-F]{6}$/;
 
 function cleanGradientColors(arr){
@@ -283,6 +378,7 @@ function createEmptyWizardState(){
       intro_enabled:false,
       intro_color:'#000000',
       intro_gradient:[],
+      intro_media:null,
       slug:'',
       store_type:'shop',
       phone:'',
@@ -357,6 +453,7 @@ function buildBuiltinDesignSpec(opts){
     intro_enabled:introEnabled,
     intro_color:introColor,
     intro_gradient:introGrad,
+    intro_media:cleanIntroMediaSpec(o.introMedia,true),
     brand_name:brand,
     activity,
     texts:{
@@ -420,6 +517,7 @@ function validateClientDesignSpec(raw,opts){
     intro_enabled:introEnabled,
     intro_color:introColor,
     intro_gradient:introGrad,
+    intro_media:cleanIntroMediaSpec((opts&&opts.introMedia!==undefined)?opts.introMedia:raw.intro_media,true),
     brand_name:fb.brand_name,
     activity:fb.activity,
     texts:{hero_title:title,hero_subtitle:sub,hero_cta:cta},
@@ -495,13 +593,19 @@ function scheduleStorefrontIntroHide(){
   if(twSfIntroTimer) clearTimeout(twSfIntroTimer);
   const introEl=document.getElementById('twSfIntro');
   if(!introEl||introEl.classList.contains('is-done')) return;
-  twSfIntroTimer=setTimeout(()=>{
+  const vid=introEl.querySelector('video.tw-sf-intro-media');
+  const hideNow=()=>{
     const el=document.getElementById('twSfIntro');
     if(el) el.classList.add('is-done');
     const w=getWizardState();
     w.sfIntroDone=true;
     if(state.storeView) state.storeView.sfIntroDone=true;
-  },2500);
+  };
+  if(vid){
+    vid.addEventListener('ended',hideNow,{once:true});
+    try{const p=vid.play();if(p&&typeof p.catch==='function')p.catch(()=>{});}catch(_){}
+  }
+  twSfIntroTimer=setTimeout(hideNow,vid?6500:2500);
 }
 
 function skipStorefrontIntroNow(){
@@ -735,15 +839,21 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   ].join(';');
 
   const introEnabled=Boolean(spec.intro_enabled);
-  const introClass=`tw-sf-intro${isPreview?' is-preview':''}${introDone?' is-done':''}`;
+  const introMedia=cleanIntroMediaSpec(isPreview?(w.form&&w.form.intro_media?w.form.intro_media:spec.intro_media):spec.intro_media,isPreview);
+  const introClass=`tw-sf-intro${isPreview?' is-preview':''}${introDone?' is-done':''}${introMedia?' has-media':''}`;
 
-  // 1) افتتاحية 2.5 ثانية على اللون المختار عند تفعيل "دخلة للموقع" فقط، ودون تفعيلها لا دخلة
-  const introHtml=introEnabled
-    ?`<div id="twSfIntro" class="${introClass}" role="dialog" aria-modal="true" aria-label="${esc(brandName)}"${introDone?' hidden':''}>
-      <div class="tw-sf-intro-inner">
+  // 1) افتتاحية 2.5 ثانية على اللون المختار عند تفعيل "دخلة للموقع"، أو فيديو/صورة "دخلة بمزاجك" عند رفعهما
+  const introContentHtml=introMedia
+    ?(introMedia.type==='video'
+      ?`<video class="tw-sf-intro-media" src="${esc(introMedia.url)}" autoplay muted playsinline></video>`
+      :`<img class="tw-sf-intro-media" src="${esc(introMedia.url)}" alt="${esc(brandName)}">`)
+    :`<div class="tw-sf-intro-inner">
         <div class="tw-sf-handwriting">${esc(brandName)}</div>
         <div class="tw-sf-intro-line" aria-hidden="true"></div>
-      </div>
+      </div>`;
+  const introHtml=introEnabled
+    ?`<div id="twSfIntro" class="${introClass}" role="dialog" aria-modal="true" aria-label="${esc(brandName)}"${introDone?' hidden':''}>
+      ${introContentHtml}
       <button type="button" class="tw-sf-skip" data-act="${isPreview?'wizSkipIntro':'sfSkipIntro'}">تخطي</button>
     </div>`
     :'';
@@ -1039,6 +1149,7 @@ async function runWizardDesign(redesign){
     introEnabled:Boolean(w.form.intro_enabled),
     introColor:w.form.intro_color||'#000000',
     introGradient:w.form.intro_gradient,
+    introMedia:w.form.intro_media||null,
     products:cleanProds,
     excludeThemes:w.excludeThemes
   };
@@ -1207,11 +1318,17 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
   }
 
   if(spec&&sb.rpc){
+    let savedMedia=null;
+    const rawMedia=(w&&w.form&&w.form.intro_media)?w.form.intro_media:spec.intro_media;
+    if(spec.intro_enabled&&rawMedia&&(rawMedia.file||rawMedia.url)){
+      savedMedia=await uploadWizardIntroMedia(storeRow.id,rawMedia);
+    }
     const meOut=ensureManualEditsObj(spec);
     const savedSpec=Object.assign({},spec,{
       brand_name:cleanName,
       intro_enabled:Boolean(spec.intro_enabled),
-      intro_color:/^#[0-9a-fA-F]{6}$/.test(String(spec.intro_color||''))?spec.intro_color:'#000000',
+      intro_color:TW_HEX_RE.test(String(spec.intro_color||''))?spec.intro_color:'#000000',
+      intro_media:savedMedia,
       sample_products:userProds.length?[]:(Array.isArray(spec.sample_products)?spec.sample_products:[]),
       manual_edits:canUseProManualEditor()?meOut:undefined
     });
@@ -1313,6 +1430,7 @@ async function openWizardForExistingStore(){
     w.form.preferred_color=spec.accent_color||'';
     w.form.intro_enabled=Boolean(spec.intro_enabled);
     w.form.intro_color=spec.intro_color||'#000000';
+    w.form.intro_media=spec.intro_media?{...spec.intro_media,previewUrl:spec.intro_media.url||''}:null;
     w.sfIntroDone=!w.form.intro_enabled;
     w.dirty=false;
     w.loading=false;
@@ -1596,7 +1714,8 @@ function renderWizardPreviewOverlay(){
           ${TW_INTRO_SWATCHES.map(col=>`<button type="button" class="tw-wiz-swatch${String(spec.intro_color||'#000000').toUpperCase()===col&&!(spec.intro_gradient&&spec.intro_gradient.length>=2)?' is-active':''}" data-act="wizSetIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
           <button type="button" class="btn ghost sm${(w.customColorOpen&&w.customColorOpen.edit_intro)?' is-active':''}" data-act="wizToggleCustomColor" data-target="edit_intro">🎨 تخصيص</button>
         </div>
-        ${(w.customColorOpen&&w.customColorOpen.edit_intro)?renderCustomColorPopover('edit_intro',spec.intro_color,spec.intro_gradient):''}`:''}
+        ${(w.customColorOpen&&w.customColorOpen.edit_intro)?renderCustomColorPopover('edit_intro',spec.intro_color,spec.intro_gradient):''}
+        ${renderIntroMediaPickerHtml(w.form.intro_media||spec.intro_media)}`:''}
       </div>
     </div>
 

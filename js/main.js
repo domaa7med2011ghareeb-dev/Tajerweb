@@ -718,6 +718,15 @@ document.addEventListener('click',e=>{
       w.sfIntroDone=false;render();scheduleStorefrontIntroHide();
     }
   }
+  else if(a==='wizClearIntroMedia'&&typeof getWizardState==='function'){
+    const w=getWizardState();
+    pushWizardUndo();
+    w.form.intro_media=null;
+    if(w.spec) w.spec.intro_media=null;
+    w.sfIntroDone=false;
+    render();
+    if(w.spec&&w.spec.intro_enabled) scheduleStorefrontIntroHide();
+  }
   else if(a==='wizToggleCustomColor'&&typeof getWizardState==='function'){
     const w=getWizardState();
     const k=String(el.dataset.target||'');
@@ -1101,6 +1110,10 @@ document.addEventListener('change',e=>{
     return;
   }
   if(e.target.dataset&&e.target.dataset.wizProd){if(typeof getWizardState==='function')getWizardState().dirty=true;render();return}
+  if(e.target.dataset&&e.target.dataset.wizIntroMedia&&typeof handleWizIntroMediaSelect==='function'){
+    handleWizIntroMediaSelect(e.target);
+    return;
+  }
   if(e.target.dataset&&e.target.dataset.wizFile&&typeof getWizardState==='function'){
     const w=getWizardState();
     const idx=Number(e.target.dataset.i);

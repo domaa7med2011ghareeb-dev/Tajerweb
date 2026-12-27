@@ -384,7 +384,8 @@ function renderCreateStoreFormHtml(opts){
           ${introSwatches.map(col=>`<button type="button" class="tw-wiz-swatch${introColor.toUpperCase()===col&&!(wf.intro_gradient&&wf.intro_gradient.length>=2)?' is-active':''}" data-act="wizFormPickIntroColor" data-color="${col}" style="background:${col}" aria-label="لون الدخلة ${col}"></button>`).join('')}
           <button type="button" class="btn ghost sm${(w&&w.customColorOpen&&w.customColorOpen.form_intro)?' is-active':''}" data-act="wizToggleCustomColor" data-target="form_intro">🎨 تخصيص</button>
         </div>
-        ${(w&&w.customColorOpen&&w.customColorOpen.form_intro&&typeof renderCustomColorPopover==='function')?renderCustomColorPopover('form_intro',introColor,wf.intro_gradient):''}`:''}
+        ${(w&&w.customColorOpen&&w.customColorOpen.form_intro&&typeof renderCustomColorPopover==='function')?renderCustomColorPopover('form_intro',introColor,wf.intro_gradient):''}
+        ${typeof renderIntroMediaPickerHtml==='function'?renderIntroMediaPickerHtml(wf.intro_media):''}`:''}
       </div>
     </div>
     <div class="stack" style="gap:8px">
