@@ -679,7 +679,7 @@ function scheduleStorefrontIntroHide(){
   if(vid){
     return;
   }
-  twSfIntroTimer=setTimeout(hideNow,isImg?10000:2500);
+  twSfIntroTimer=setTimeout(hideNow,isImg?3000:2500);
 }
 
 function startStorefrontVideoIntro(){
@@ -1435,12 +1435,13 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
     const p=userProds[i];
     let imgUrl=(p.previewUrl&&!/^data:/i.test(p.previewUrl)&&safeUrl(p.previewUrl)!=='#')?safeUrl(p.previewUrl):null;
     if(p.file&&typeof uploadStoreImage==='function'){
-      if(uploadedFileCache.has(p.file)){
-        imgUrl=uploadedFileCache.get(p.file)||imgUrl;
+      const fKey=`${p.file.name||''}:${p.file.size||0}`;
+      if(uploadedFileCache.has(fKey)){
+        imgUrl=uploadedFileCache.get(fKey)||imgUrl;
       }else{
         try{
           const upUrl=await uploadStoreImage(storeRow.id,p.file,'',T[state.lang].dash);
-          if(upUrl){imgUrl=upUrl;uploadedFileCache.set(p.file,upUrl);}
+          if(upUrl){imgUrl=upUrl;uploadedFileCache.set(fKey,upUrl);}
         }catch(_){}
       }
     }
@@ -1480,7 +1481,7 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
     let savedMedia=null;
     const rawMedia=(w&&w.form&&w.form.intro_media)?w.form.intro_media:spec.intro_media;
     if(spec.intro_enabled&&rawMedia&&(rawMedia.file||rawMedia.url)){
-      savedMedia=await uploadWizardIntroMedia(storeRow.id,rawMedia);
+      try{savedMedia=await uploadWizardIntroMedia(storeRow.id,rawMedia);}catch(_){savedMedia=cleanIntroMediaSpec(rawMedia,false);}
     }
     const meOut=ensureManualEditsObj(spec);
     const savedSpec=Object.assign({},spec,{
