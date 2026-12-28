@@ -17,7 +17,7 @@ function normalizeHeaderKey(raw){
   if(['التكلفه','سعرالتكلفه','تكلفه','cost','costprice'].includes(s)) return 'cost_price';
   if(['الكميه','المخزون','كميه','مخزون','stock','qty','quantity'].includes(s)) return 'stock';
   if(['القسم','الفئه','التصنيف','قسم','فئه','category','cat'].includes(s)) return 'category';
-  if(['رابطالصوره','الصوره','صوره','الرابط','image','imageurl','img','photo','url'].includes(s)) return 'image_url';
+  if(['رابطالصوره','الصوره','الصورهاختياري','اسمالصوره','صوره','الرابط','image','imageurl','img','photo','url'].includes(s)) return 'image_url';
   return '';
 }
 
@@ -94,7 +94,8 @@ async function readZipEntries(buf){
   const cdOff=dv.getUint32(eocd+16,true);
   const cdCount=dv.getUint16(eocd+10,true);
   const dec=new TextDecoder('utf-8');
-  const entries={};
+  const texts={};
+  const bins={};
   let pos=cdOff;
   for(let n=0;n<cdCount&&pos+46<=u8.length;n++){
     if(dv.getUint32(pos,true)!==0x02014b50) break;
@@ -111,17 +112,110 @@ async function readZipEntries(buf){
     const lExtraLen=dv.getUint16(locOff+28,true);
     const dataStart=locOff+30+lNameLen+lExtraLen;
     const raw=u8.subarray(dataStart,dataStart+compSz);
-    if(comp===0) entries[name]=dec.decode(raw);
-    else if(comp===8) entries[name]=dec.decode(await inflateRawBytes(raw));
+    let dataBytes=null;
+    if(comp===0) dataBytes=raw;
+    else if(comp===8) dataBytes=await inflateRawBytes(raw);
+    if(!dataBytes) continue;
+    if(/^xl\/media\//i.test(name)) bins[name]=dataBytes;
+    else texts[name]=dec.decode(dataBytes);
   }
-  return entries;
+  return {texts,bins};
+}
+
+function detectImageBytesMime(b){
+  if(!b||b.length<4) return '';
+  if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return 'image/jpeg';
+  if(b.length>=8&&b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47&&b[4]===0x0D&&b[5]===0x0A&&b[6]===0x1A&&b[7]===0x0A) return 'image/png';
+  if(b.length>=12&&b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50) return 'image/webp';
+  return '';
+}
+
+function resolveZipRelPath(baseDir,target){
+  const t=String(target||'').replace(/\\/g,'/');
+  if(!t) return '';
+  if(t.startsWith('/')) return t.slice(1);
+  const parts=(baseDir?baseDir.split('/'):[]).concat(t.split('/'));
+  const stack=[];
+  for(const p of parts){
+    if(!p||p==='.') continue;
+    if(p==='..') stack.pop();
+    else stack.push(p);
+  }
+  return stack.join('/');
+}
+
+function extractEmbeddedSheetImages(texts,bins,sheetKey,parser){
+  const map={};
+  const sheetBase=sheetKey.split('/').pop();
+  const sheetRelsPath=`xl/worksheets/_rels/${sheetBase}.rels`;
+  const sheetRelsXml=texts[sheetRelsPath];
+  const drawingPaths=[];
+  if(sheetRelsXml){
+    const rDoc=parser.parseFromString(sheetRelsXml,'text/xml');
+    const rels=rDoc.getElementsByTagName('Relationship');
+    for(let i=0;i<rels.length;i++){
+      const tp=rels[i].getAttribute('Type')||'';
+      const tg=rels[i].getAttribute('Target')||'';
+      if(/\/drawing$/i.test(tp)||/drawings\/drawing\d+\.xml/i.test(tg)){
+        const full=resolveZipRelPath('xl/worksheets',tg);
+        if(texts[full]) drawingPaths.push(full);
+      }
+    }
+  }
+  if(!drawingPaths.length&&texts['xl/drawings/drawing1.xml']) drawingPaths.push('xl/drawings/drawing1.xml');
+
+  for(const dPath of drawingPaths){
+    const dBase=dPath.split('/').pop();
+    const dRelsPath=`xl/drawings/_rels/${dBase}.rels`;
+    const dRelsXml=texts[dRelsPath];
+    const rIdMap={};
+    if(dRelsXml){
+      const drDoc=parser.parseFromString(dRelsXml,'text/xml');
+      const rels=drDoc.getElementsByTagName('Relationship');
+      for(let i=0;i<rels.length;i++){
+        const id=rels[i].getAttribute('Id')||'';
+        const tg=rels[i].getAttribute('Target')||'';
+        if(id&&tg) rIdMap[id]=resolveZipRelPath('xl/drawings',tg);
+      }
+    }
+    const dDoc=parser.parseFromString(texts[dPath],'text/xml');
+    const anchors=[
+      ...Array.from(dDoc.getElementsByTagNameNS('*','twoCellAnchor')),
+      ...Array.from(dDoc.getElementsByTagNameNS('*','oneCellAnchor'))
+    ];
+    for(const anc of anchors){
+      const fromEl=anc.getElementsByTagNameNS('*','from')[0];
+      const rowEl=fromEl?fromEl.getElementsByTagNameNS('*','row')[0]:null;
+      const blipEl=anc.getElementsByTagNameNS('*','blip')[0];
+      if(!rowEl||!blipEl) continue;
+      const rowIdx=Number(rowEl.textContent);
+      if(!Number.isInteger(rowIdx)||rowIdx<0) continue;
+      let rId='';
+      for(const attr of Array.from(blipEl.attributes||[])){
+        if(attr.localName==='embed'||attr.name==='r:embed'){rId=attr.value;break}
+      }
+      const mediaPath=rIdMap[rId];
+      const bytes=mediaPath?bins[mediaPath]:null;
+      if(!bytes) continue;
+      const mime=detectImageBytesMime(bytes);
+      if(!mime) continue;
+      const ext=mime==='image/png'?'png':(mime==='image/webp'?'webp':'jpg');
+      const fname=mediaPath.split('/').pop()||`excel-row-${rowIdx+1}.${ext}`;
+      if(!map[rowIdx+1]){
+        const file=(typeof File==='function')?new File([bytes],fname,{type:mime}):null;
+        const previewUrl=(typeof URL!=='undefined'&&typeof URL.createObjectURL==='function'&&file)?URL.createObjectURL(file):'';
+        map[rowIdx+1]={name:fname,file,previewUrl};
+      }
+    }
+  }
+  return map;
 }
 
 async function parseXlsxRows(buf){
-  const entries=await readZipEntries(buf);
+  const {texts,bins}=await readZipEntries(buf);
   const parser=new DOMParser();
   const shared=[];
-  const ssXml=entries['xl/sharedStrings.xml'];
+  const ssXml=texts['xl/sharedStrings.xml'];
   if(ssXml){
     const doc=parser.parseFromString(ssXml,'text/xml');
     const sis=doc.getElementsByTagName('si');
@@ -132,12 +226,16 @@ async function parseXlsxRows(buf){
       shared.push(txt);
     }
   }
-  const sheetKey=Object.keys(entries).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort()[0];
+  const sheetKey=Object.keys(texts).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort()[0];
   if(!sheetKey) throw new Error('BAD_XLSX');
-  const sDoc=parser.parseFromString(entries[sheetKey],'text/xml');
+  const embeddedMap=extractEmbeddedSheetImages(texts,bins,sheetKey,parser);
+  const sDoc=parser.parseFromString(texts[sheetKey],'text/xml');
   const rowEls=sDoc.getElementsByTagName('row');
   const rows=[];
+  const rowNums=[];
   for(let r=0;r<rowEls.length;r++){
+    const rAttr=Number(rowEls[r].getAttribute('r'));
+    const excelRowNum=Number.isInteger(rAttr)&&rAttr>0?rAttr:(r+1);
     const cells=rowEls[r].getElementsByTagName('c');
     const out=[];
     for(let c=0;c<cells.length;c++){
@@ -157,12 +255,15 @@ async function parseXlsxRows(buf){
       if(idx>=0) out[idx]=String(val);
       else out.push(String(val));
     }
-    if(out.some(x=>String(x||'').trim()!=='')) rows.push(out);
+    if(out.some(x=>String(x||'').trim()!=='')||embeddedMap[excelRowNum]){
+      rows.push(out);
+      rowNums.push(excelRowNum);
+    }
   }
-  return rows;
+  return {rows,rowNums,embeddedMap};
 }
 
-function validateBulkImportRows(rawRows,L_BI){
+function validateBulkImportRows(rawRows,L_BI,extra){
   if(!Array.isArray(rawRows)||rawRows.length<2) return {error:L_BI.errEmpty||'الملف فارغ أو لا يحتوي على صفوف منتجات.',rows:[]};
   const hdr=rawRows[0].map(normalizeHeaderKey);
   const colMap={};
@@ -170,11 +271,15 @@ function validateBulkImportRows(rawRows,L_BI){
   if(colMap.name===undefined||colMap.sell_price===undefined){
     return {error:L_BI.errBadCols||'الأعمدة المطلوبة غير موجودة (الاسم، السعر). حمّل القالب للتأكد من الترتيب.',rows:[]};
   }
+  const rowNums=(extra&&Array.isArray(extra.rowNums))?extra.rowNums:null;
+  const embeddedMap=(extra&&extra.embeddedMap)?extra.embeddedMap:{};
 
   const out=[];
   for(let r=1;r<rawRows.length;r++){
-    const arr=rawRows[r];
-    if(!arr||!arr.some(x=>String(x||'').trim()!=='')) continue;
+    const arr=rawRows[r]||[];
+    const excelRow=rowNums&&rowNums[r]?rowNums[r]:(r+1);
+    const emb=embeddedMap[excelRow]||null;
+    if(!emb&&!arr.some(x=>String(x||'').trim()!=='')) continue;
     const getCol=(k)=>colMap[k]!==undefined?String(arr[colMap[k]]==null?'':arr[colMap[k]]).trim():'';
     const rawName=getCol('name');
     const rawSell=getCol('sell_price');
@@ -206,30 +311,34 @@ function validateBulkImportRows(rawRows,L_BI){
     let imageUrl='';
     let pendingImgName='';
     let needImgReason='';
-    if(rawImg){
+    let matchedFile=emb?emb.file:null;
+    let matchedPrev=emb?emb.previewUrl:'';
+    let shownImg=rawImg||(emb?emb.name:'');
+    if(rawImg&&!emb){
       const cleanImg=rawImg.replace(/[\u0000-\u001F\u007F]/g,'').trim();
       if(/^https:\/\/[^\s<>"'`]+$/i.test(cleanImg)&&cleanImg.length<=1000){
         imageUrl=cleanImg;
+        matchedPrev=cleanImg;
       }else{
         const baseName=cleanImg.split(/[\\/]/).pop().trim();
         if(/^[a-zA-Z0-9._\-\u0600-\u06FF ]+\.(jpe?g|png|webp)$/i.test(baseName)&&!isDangerousFormulaOrCode(baseName)){
           pendingImgName=baseName;
-          needImgReason=String(L_BI.errNeedImg||'ارفع صورة "{file}" أو أدخل رابط https://').replace('{file}',baseName);
+          needImgReason=String(L_BI.errNeedImg||'ارفع صورة "{file}" أو اختر الصور مع الملف').replace('{file}',baseName);
           reasons.push(needImgReason);
         }else{
-          reasons.push(L_BI.errImg||'رابط الصورة يجب أن يبدأ بـ https://');
+          reasons.push(L_BI.errImg||'رابط الصورة يجب أن يبدأ بـ https:// أو يكون اسم صورة صحيحًا');
         }
       }
     }
 
     out.push({
-      rowNum:r+1,
+      rowNum:excelRow,
       valid:reasons.length===0,
       reasons,
       pendingImgName,
       needImgReason,
-      file:null,
-      previewUrl:'',
+      file:matchedFile,
+      previewUrl:matchedPrev,
       item:{
         name:rawName,
         sell_price:Number.isNaN(sellPrice)?0:sellPrice,
@@ -238,7 +347,7 @@ function validateBulkImportRows(rawRows,L_BI){
         category:category||null,
         image_url:imageUrl||null
       },
-      display:{name:rawName,sell:rawSell,cost:rawCost||'0',stock:rawStock||'0',category:rawCat,image_url:rawImg}
+      display:{name:rawName,sell:rawSell,cost:rawCost||'0',stock:rawStock||'0',category:rawCat,image_url:shownImg}
     });
   }
   if(!out.length) return {error:L_BI.errEmpty||'الملف فارغ أو لا يحتوي على صفوف منتجات.',rows:[]};
@@ -287,9 +396,12 @@ async function parseBulkImportFile(file,L_BI){
     return {error:L_BI.errOldXls||'صيغة .xls القديمة غير مدعومة، احفظ الملف بصيغة .xlsx أو .csv.',rows:[]};
   }
   let rawRows=[];
+  let extra=null;
   if(fname.endsWith('.xlsx')||(u8.length>=2&&u8[0]===0x50&&u8[1]===0x4B)){
     try{
-      rawRows=await parseXlsxRows(buf);
+      const parsedX=await parseXlsxRows(buf);
+      rawRows=parsedX.rows;
+      extra={rowNums:parsedX.rowNums,embeddedMap:parsedX.embeddedMap};
     }catch(_){
       return {error:L_BI.errRead||'تعذر قراءة ملف Excel (.xlsx). تأكد أن الملف غير محمي بكلمة مرور.',rows:[]};
     }
@@ -299,5 +411,5 @@ async function parseBulkImportFile(file,L_BI){
   }else{
     return {error:L_BI.errType||'يرجى رفع ملف Excel (.xlsx) أو CSV (.csv) فقط.',rows:[]};
   }
-  return validateBulkImportRows(rawRows,L_BI);
+  return validateBulkImportRows(rawRows,L_BI,extra);
 }

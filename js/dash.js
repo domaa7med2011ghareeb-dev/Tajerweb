@@ -376,10 +376,18 @@ function renderCreateStoreFormHtml(opts){
       </div>
     </div>
     ${wbi.limitErr?`<p class="err" role="alert">${esc(wbi.limitErr)}</p>`:''}
-    ${wErrCnt>0?`<div class="table-wrap"><table class="bulk-import-table">
-      <thead><tr><th>${esc(BI.colRow||'#')}</th><th>${esc(BI.colName||'الاسم')}</th><th>${esc(BI.colImg||'رابط الصورة')}</th><th>${esc(BI.colStatus||'الحالة')}</th></tr></thead>
-      <tbody>${wBulkRows.filter(r=>!r.valid).slice(0,15).map(r=>`<tr class="bulk-row-err"><td dir="ltr">${r.rowNum}</td><td>${esc(r.display.name)}</td><td class="bulk-url-cell" dir="ltr">${esc(r.display.image_url||'—')}</td><td><span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span> <span class="err">${esc(r.reasons.join(' • '))}</span></td></tr>`).join('')}</tbody>
-    </table></div>`:''}
+    ${wValidCnt>0?`<div class="table-wrap"><table class="bulk-import-table">
+      <thead><tr><th>${esc(BI.colRow||'#')}</th><th>${esc(BI.colName||'الاسم')}</th><th>${esc(BI.colSell||'السعر')}</th><th>${esc(BI.colImg||'الصورة')}</th><th>${esc(BI.colStatus||'الحالة')}</th></tr></thead>
+      <tbody>${wBulkRows.slice(0,12).map(r=>{
+        const thImg=r.previewUrl||r.item.image_url||'';
+        const imgHtml=thImg?`<div class="bulk-img-cell"><img class="bulk-thumb" src="${esc(thImg)}" alt="" width="34" height="34"><span>${esc(r.display.image_url||'')}</span></div>`:esc(r.display.image_url||'—');
+        const stHtml=r.valid?`<span class="bulk-badge is-ok">${esc(BI.statusOk||'صالح')}</span>`:`<span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span> <span class="err">${esc(r.reasons.join(' • '))}</span>`;
+        return `<tr class="${r.valid?'':'bulk-row-err'}"><td dir="ltr">${r.rowNum}</td><td>${esc(r.display.name)}</td><td dir="ltr">${esc(r.display.sell)}</td><td class="bulk-url-cell">${imgHtml}</td><td>${stHtml}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>`:(wErrCnt>0?`<div class="table-wrap"><table class="bulk-import-table">
+      <thead><tr><th>${esc(BI.colRow||'#')}</th><th>${esc(BI.colName||'الاسم')}</th><th>${esc(BI.colImg||'الصورة')}</th><th>${esc(BI.colStatus||'الحالة')}</th></tr></thead>
+      <tbody>${wBulkRows.filter(r=>!r.valid).slice(0,15).map(r=>`<tr class="bulk-row-err"><td dir="ltr">${r.rowNum}</td><td>${esc(r.display.name)}</td><td class="bulk-url-cell">${esc(r.display.image_url||'—')}</td><td><span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span> <span class="err">${esc(r.reasons.join(' • '))}</span></td></tr>`).join('')}</tbody>
+    </table></div>`:'')}
     <div class="row"><button type="button" class="btn ghost sm" data-act="wizClearBulk">${esc(BI.cancelBtn||'إلغاء')}</button></div>
   </div>`:'';
 
@@ -429,8 +437,8 @@ function renderCreateStoreFormHtml(opts){
         <button type="button" class="btn ghost sm" data-act="downloadImportTpl">${esc(BI.tplBtn||'تحميل القالب')}</button>
         <label for="wizBulkImgsInput" class="btn ghost sm bulk-import-file-lbl">${esc(BI.imgPickBtn||'رفع صور تلقائي (تحويل لروابط)')}</label>
         <input type="file" id="wizBulkImgsInput" multiple accept="image/jpeg,image/png,image/webp" data-wiz-bulk-file="imgs" hidden>
-        <label for="wizBulkCsvInput" class="btn sm bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel أو CSV')}</label>
-        <input type="file" id="wizBulkCsvInput" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-wiz-bulk-file="csv" hidden>
+        <label for="wizBulkCsvInput" class="btn sm bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel/CSV (أو مع الصور)')}</label>
+        <input type="file" id="wizBulkCsvInput" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/webp" data-wiz-bulk-file="csv" hidden>
       </div>
       ${w&&w.bulkErr?`<p class="err" role="alert" style="margin:0">${esc(w.bulkErr)}</p>`:''}
       ${w&&w.bulkOk?`<p class="banner" aria-live="polite" style="margin:0">${esc(w.bulkOk)}</p>`:''}

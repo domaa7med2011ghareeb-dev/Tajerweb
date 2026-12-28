@@ -270,7 +270,7 @@ async function handleWizIntroMediaSelect(input){
     return;
   }
   if(file.size>TW_INTRO_MEDIA_MAX){
-    w.form.intro_media={error:'حجم الملف يتجاوز حد 50 ميجابايت المتاح في خطة الاستضافة الحالي.'};
+    w.form.intro_media={error:'الحجم أكبر من المسموح (الحد الأقصى 50 ميجابايت).'};
     if(input) input.value='';
     render();
     return;
@@ -417,10 +417,75 @@ function cleanPlainDesignerText(val,maxLen){
     .slice(0,maxLen||80);
 }
 
+function buildCustomActivityCopy(activity){
+  const clean=cleanPlainDesignerText(activity,60);
+  const a=clean.toLowerCase();
+  if(/إلكترون|موبايل|هاتف|لابتوب|كمبيوتر|أجهزة|سماعات|electronic|phone|tech|mobile/.test(a)){
+    return {
+      title:'أحدث الأجهزة والإكسسوارات بضمان حقيقي',
+      sub:'تشكيلة مختارة من الإلكترونيات الأصلية وملحقاتها مع طلب سريع عبر واتساب.',
+      cats:['هواتف وملحقات','سماعات وشواحن','أجهزة ذكية','عروض وباقات']
+    };
+  }
+  if(/مكتب|كتب|أدوات مدرس|قرطاس|رسم|ورق|book|stationery|school/.test(a)){
+    return {
+      title:'كل مستلزمات القراءة والدراسة في مكان واحد',
+      sub:'كتب وأدوات مكتبية ومدرسية بجودة عالية وأسعار مناسبة للجميع.',
+      cats:['كتب وروايات','أدوات مدرسية','مستلزمات مكتبية','هدايا وأطقم']
+    };
+  }
+  if(/سوبر|بقال|عطارة|توابل|عسل|تمور|سمن|مأكولات|grocery|honey|spice/.test(a)){
+    return {
+      title:`منتجات ${clean} طازجة ومختارة بعناية`,
+      sub:`تشكيلة يومية من ${clean} بجودة مضمونة وتوصيل سريع لباب البيت.`,
+      cats:['الأكثر طلبًا',`${clean} مميز`,'عروض التوفير','عبوات عائلية']
+    };
+  }
+  if(/أثاث|ديكور|مفروش|ستائر|سجاد|منزل|مطبخ|decor|furniture|home/.test(a)){
+    return {
+      title:'لمسة دافئة وأنيقة لكل ركن في بيتك',
+      sub:`تصميمات عملية من ${clean} تجمع بين المتانة والذوق الرفيع.`,
+      cats:['غرف ومعيشة','ديكور وإضاءة','مفروشات','قطع مميزة']
+    };
+  }
+  if(/هدايا|إكسسوار|ساعات|فضة|ذهب|مجوهرات|ورد|gift|watch|accessor|flower/.test(a)){
+    return {
+      title:'هدايا وإكسسوارات تصنع لحظات لا تُنسى',
+      sub:`تغليف أنيق وقطع مختارة من ${clean} تناسب كل المناسبات.`,
+      cats:['هدايا ومناسبات','إكسسوارات','أطقم فاخرة','وصل حديثًا']
+    };
+  }
+  if(/رياض|جيم|لياقة|كورة|سباح|sport|gym|fitness/.test(a)){
+    return {
+      title:'تجهيزات رياضية لأداء أقوى كل يوم',
+      sub:`ملابس ومستلزمات ${clean} بخامات مريحة وعملية.`,
+      cats:['ملابس رياضية','معدات تمرين','مكملات وإكسسوار','عروض الباقات']
+    };
+  }
+  if(/حيوان|قطط|كلاب|طيور|أليف|pet|vet/.test(a)){
+    return {
+      title:'رعاية متكاملة لصديقك الأليف',
+      sub:`مستلزمات وطعام ${clean} المختارة بعناية وصحة مضمونة.`,
+      cats:['طعام وتغذية','إكسسوارات وألعاب','عناية ونظافة','عروض شهرية']
+    };
+  }
+  if(clean&&!/^تجارة عامة$/.test(clean)){
+    return {
+      title:`${clean} — جودة مختارة وتجربة طلب سهلة`,
+      sub:`اكتشف أحدث منتجات ${clean} بأسعار واضحة وتواصل مباشر عبر واتساب.`,
+      cats:['الأكثر طلبًا',`${clean} مميز`,'عروض وباقات','وصل حديثًا']
+    };
+  }
+  return null;
+}
+
+const TW_LAYOUT_CYCLE=['hero-bold','hero-centered','hero-editorial','hero-framed','hero-split','hero-minimal'];
+const TW_PALETTE_CYCLE=['#C2410C','#1D4ED8','#9A7B2C','#0F766E','#881337','#7C3AED','#2F6F4E','#B45309'];
+
 function inferThemeFromActivityClient(activity,excludeThemes){
   const a=String(activity||'').toLowerCase();
   let best='modern-retail';
-  if(/بيتزا|مطعم|أكل|برجر|شاورما|كافيه|كشري|pizza|burger|food|restaurant/.test(a)) best='pizza-dining';
+  if(/بيتزا|مطعم|أكل|برجر|شاورما|كافيه|كشري|مشويات|مأكولات|pizza|burger|food|restaurant/.test(a)) best='pizza-dining';
   else if(/عطر|عطور|عود|مسك|بخور|برفان|perfume|oud|fragrance/.test(a)) best='perfume-luxury';
   else if(/ملابس|فاشون|هدوم|أزياء|عبايات|طرح|أحذية|fashion|clothes|wear/.test(a)) best='fashion-editorial';
   else if(/حلويات|كيك|تورت|مخبز|كعك|بسكوت|sweet|cake|bakery/.test(a)) best='sweets-bakery';
@@ -441,6 +506,7 @@ function buildBuiltinDesignSpec(opts){
   const excl=Array.isArray(o.excludeThemes)?o.excludeThemes:[];
   const themeId=TW_DESIGN_THEMES[o.forceTheme]?o.forceTheme:inferThemeFromActivityClient(activity,excl);
   const th=TW_DESIGN_THEMES[themeId]||TW_DESIGN_THEMES['modern-retail'];
+  const customCopy=(themeId==='modern-retail')?buildCustomActivityCopy(activity):null;
   const prefColor=TW_HEX_RE.test(String(o.preferredColor||'').trim())?String(o.preferredColor).trim():th.accent;
   const prefGrad=cleanGradientColors(o.preferredGradient);
   const introEnabled=Boolean(o.introEnabled);
@@ -450,9 +516,9 @@ function buildBuiltinDesignSpec(opts){
   return {
     design_version:5,
     theme_id:th.id,
-    layout_id:th.defaultLayout,
-    font_id:th.defaultFont,
-    accent_color:prefColor,
+    layout_id:o.forceLayout||th.defaultLayout,
+    font_id:o.forceFont||th.defaultFont,
+    accent_color:o.forceAccent||prefColor,
     accent_gradient:prefGrad,
     intro_enabled:introEnabled,
     intro_color:introColor,
@@ -461,11 +527,11 @@ function buildBuiltinDesignSpec(opts){
     brand_name:brand,
     activity,
     texts:{
-      hero_title:th.defaultTitle,
-      hero_subtitle:th.defaultSub,
+      hero_title:(customCopy&&customCopy.title)||th.defaultTitle,
+      hero_subtitle:(customCopy&&customCopy.sub)||th.defaultSub,
       hero_cta:'تسوق الآن'
     },
-    categories:th.defaultCats.slice(),
+    categories:(customCopy&&customCopy.cats)||th.defaultCats.slice(),
     sample_products:userProducts.length?[]:th.samples.map(s=>({...s,is_example:true}))
   };
 }
@@ -598,6 +664,32 @@ function scheduleStorefrontIntroHide(){
   const introEl=document.getElementById('twSfIntro');
   if(!introEl||introEl.classList.contains('is-done')) return;
   const vid=introEl.querySelector('video.tw-sf-intro-media');
+  const isImg=Boolean(introEl.querySelector('img.tw-sf-intro-media'));
+  const hideNow=()=>{
+    const el=document.getElementById('twSfIntro');
+    if(el){
+      const v=el.querySelector('video.tw-sf-intro-media');
+      if(v){try{v.pause();}catch(_){}}
+      el.classList.add('is-done');
+    }
+    const w=getWizardState();
+    w.sfIntroDone=true;
+    if(state.storeView) state.storeView.sfIntroDone=true;
+  };
+  if(vid){
+    return;
+  }
+  twSfIntroTimer=setTimeout(hideNow,isImg?10000:2500);
+}
+
+function startStorefrontVideoIntro(){
+  const introEl=document.getElementById('twSfIntro');
+  if(!introEl) return;
+  const gate=introEl.querySelector('.tw-sf-intro-gate');
+  if(gate) gate.hidden=true;
+  const vid=introEl.querySelector('video.tw-sf-intro-media');
+  const blurVid=introEl.querySelector('video.tw-sf-intro-blur');
+  if(!vid) return;
   const hideNow=()=>{
     const el=document.getElementById('twSfIntro');
     if(el) el.classList.add('is-done');
@@ -605,17 +697,30 @@ function scheduleStorefrontIntroHide(){
     w.sfIntroDone=true;
     if(state.storeView) state.storeView.sfIntroDone=true;
   };
-  if(vid){
-    vid.addEventListener('ended',hideNow,{once:true});
-    try{const p=vid.play();if(p&&typeof p.catch==='function')p.catch(()=>{});}catch(_){}
+  vid.addEventListener('ended',hideNow,{once:true});
+  vid.addEventListener('error',hideNow,{once:true});
+  try{
+    vid.muted=false;
+    vid.volume=1;
+    vid.currentTime=0;
+    const p=vid.play();
+    if(p&&typeof p.catch==='function') p.catch(()=>{});
+  }catch(_){}
+  if(blurVid){
+    try{blurVid.currentTime=0;const bp=blurVid.play();if(bp&&typeof bp.catch==='function')bp.catch(()=>{});}catch(_){}
   }
-  twSfIntroTimer=setTimeout(hideNow,vid?6500:2500);
 }
 
 function skipStorefrontIntroNow(){
   if(twSfIntroTimer) clearTimeout(twSfIntroTimer);
   const el=document.getElementById('twSfIntro');
-  if(el) el.classList.add('is-done');
+  if(el){
+    const vid=el.querySelector('video.tw-sf-intro-media');
+    const blurVid=el.querySelector('video.tw-sf-intro-blur');
+    if(vid){try{vid.pause();}catch(_){}}
+    if(blurVid){try{blurVid.pause();}catch(_){}}
+    el.classList.add('is-done');
+  }
   const w=getWizardState();
   w.sfIntroDone=true;
   if(state.storeView) state.storeView.sfIntroDone=true;
@@ -846,11 +951,20 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const introMedia=cleanIntroMediaSpec(isPreview?(w.form&&w.form.intro_media?w.form.intro_media:spec.intro_media):spec.intro_media,isPreview);
   const introClass=`tw-sf-intro${isPreview?' is-preview':''}${introDone?' is-done':''}${introMedia?' has-media':''}`;
 
-  // 1) افتتاحية 2.5 ثانية على اللون المختار عند تفعيل "دخلة للموقع"، أو فيديو/صورة "دخلة بمزاجك" عند رفعهما
+  // 1) افتتاحية 2.5 ثانية على اللون المختار، أو 10 ثوانٍ للصورة، أو شاشة "ادخل المتجر" للفيديو بصوته الأصلي
+  const isVideoIntro=Boolean(introMedia&&introMedia.type==='video');
   const introContentHtml=introMedia
-    ?(introMedia.type==='video'
-      ?`<video class="tw-sf-intro-media" src="${esc(introMedia.url)}" autoplay muted playsinline></video>`
-      :`<img class="tw-sf-intro-media" src="${esc(introMedia.url)}" alt="${esc(brandName)}">`)
+    ?(isVideoIntro
+      ?`<video class="tw-sf-intro-blur" src="${esc(introMedia.url)}" muted loop playsinline aria-hidden="true"></video>
+        <video class="tw-sf-intro-media" src="${esc(introMedia.url)}" playsinline preload="auto"></video>
+        <div class="tw-sf-intro-gate">
+          <button type="button" class="tw-sf-enter-btn" data-act="${isPreview?'wizEnterStoreVideo':'sfEnterStoreVideo'}">ادخل المتجر</button>
+        </div>`
+      :`<img class="tw-sf-intro-blur" src="${esc(introMedia.url)}" alt="" aria-hidden="true">
+        <div class="tw-sf-intro-img-stage">
+          <img class="tw-sf-intro-media is-img-float" src="${esc(introMedia.url)}" alt="${esc(brandName)}">
+          <div class="tw-sf-intro-shadow" aria-hidden="true"></div>
+        </div>`)
     :`<div class="tw-sf-intro-inner">
         <div class="tw-sf-handwriting">${esc(brandName)}</div>
         <div class="tw-sf-intro-line" aria-hidden="true"></div>
@@ -858,7 +972,7 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const introHtml=introEnabled
     ?`<div id="twSfIntro" class="${introClass}" role="dialog" aria-modal="true" aria-label="${esc(brandName)}"${introDone?' hidden':''}>
       ${introContentHtml}
-      <button type="button" class="tw-sf-skip" data-act="${isPreview?'wizSkipIntro':'sfSkipIntro'}">تخطي</button>
+      <button type="button" class="tw-sf-skip" data-act="${isPreview?'wizSkipIntro':'sfSkipIntro'}">${isVideoIntro?'تخطي المقدمة':'تخطي'}</button>
     </div>`
     :'';
 
@@ -1118,15 +1232,21 @@ async function runWizardDesign(redesign){
     else w.form.slug='store-'+Math.random().toString(36).slice(2,7);
   }
 
+  let prevLayout='';
+  let prevFont='';
+  let prevAccent='';
+  let redesignStep=0;
   if(redesign&&w.spec){
     pushWizardUndo();
-    if(!w.excludeThemes.includes(w.spec.theme_id)) w.excludeThemes.push(w.spec.theme_id);
-    if(w.excludeThemes.length>=Object.keys(TW_DESIGN_THEMES).length){
-      w.excludeThemes=[w.spec.theme_id];
-    }
+    prevLayout=String(w.spec.layout_id||'');
+    prevFont=String(w.spec.font_id||'');
+    prevAccent=String(w.spec.accent_color||'');
+    redesignStep=(Number(w.redesignStep)||0)+1;
+    w.redesignStep=redesignStep;
   }else{
-    w.excludeThemes=[];
+    w.redesignStep=0;
   }
+  w.excludeThemes=[];
 
   w.loading=true;
   w.error='';
@@ -1176,6 +1296,17 @@ async function runWizardDesign(redesign){
   }
   if(!spec){
     spec=buildBuiltinDesignSpec(opts);
+  }
+  if(redesign){
+    const layIdx=TW_LAYOUT_CYCLE.indexOf(prevLayout);
+    const nextLayout=TW_LAYOUT_CYCLE[(layIdx>=0?layIdx+1:redesignStep)%TW_LAYOUT_CYCLE.length];
+    const fontIdx=TW_FONT_OPTIONS.findIndex(f=>f.id===prevFont);
+    const nextFont=TW_FONT_OPTIONS[(fontIdx>=0?fontIdx+1:redesignStep)%TW_FONT_OPTIONS.length].id;
+    const palPool=TW_PALETTE_CYCLE.filter(c=>c.toUpperCase()!==prevAccent.toUpperCase());
+    const nextAccent=palPool[redesignStep%palPool.length]||TW_PALETTE_CYCLE[0];
+    spec.layout_id=nextLayout;
+    spec.font_id=nextFont;
+    if(!w.form.preferred_color) spec.accent_color=nextAccent;
   }
 
   w.spec=spec;
@@ -1833,14 +1964,21 @@ function applyWizardBulkToProducts(w){
 async function handleWizardBulkFileSelect(input){
   const w=getWizardState();
   const L=T[state.lang];
-  const BI=(L.dash&&L.dash.bulkImport)||{};
-  const file=input&&input.files&&input.files[0];
+  const D=L.dash||{};
+  const BI=D.bulkImport||{};
+  const files=input&&input.files?Array.from(input.files):[];
   if(input) input.value='';
-  if(!file) return;
+  if(!files.length) return;
   w.bulkErr='';
   w.bulkOk='';
-  if(typeof parseBulkImportFile!=='function'){w.bulkErr=BI.errRead||'';render();return;}
-  const parsed=await parseBulkImportFile(file,BI);
+  const imgFiles=files.filter(f=>(typeof PROD_IMG_MIME!=='undefined'&&PROD_IMG_MIME[String(f.type||'').toLowerCase()])||/\.(jpe?g|png|webp)$/i.test(String(f.name||'')));
+  const sheetFile=files.find(f=>/\.(xlsx|csv)$/i.test(String(f.name||''))||/csv|spreadsheet|excel|text\/plain/i.test(String(f.type||'')))||files.find(f=>!imgFiles.includes(f));
+  if(imgFiles.length){
+    await handleWizardBulkImgsSelect({files:imgFiles});
+    if(!sheetFile) return;
+  }
+  if(!sheetFile||typeof parseBulkImportFile!=='function'){w.bulkErr=BI.errRead||'';render();return;}
+  const parsed=await parseBulkImportFile(sheetFile,BI);
   if(parsed.error){w.bulkImport=null;w.bulkErr=parsed.error;render();return;}
   const rows=parsed.rows||[];
   if(Array.isArray(w.bulkImgs)&&w.bulkImgs.length&&typeof reconcileBulkImportImages==='function'){
@@ -1852,7 +1990,7 @@ async function handleWizardBulkFileSelect(input){
   if((isAnonymousSession(state.session)||plan==='merchant')&&rows.length>cap){
     limitErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(cap));
   }
-  w.bulkImport={fileName:String(file.name||''),rows,limitErr};
+  w.bulkImport={fileName:String(sheetFile.name||''),rows,limitErr};
   applyWizardBulkToProducts(w);
   render();
 }

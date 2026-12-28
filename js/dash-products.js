@@ -449,8 +449,8 @@ function downloadBulkImportTemplate(){
   const L=T[state.lang];
   const BI=(L.dash&&L.dash.bulkImport)||{};
   const safe=(typeof csvSafeCell==='function')?csvSafeCell:(v=>String(v==null?'':v));
-  const hdr=['الاسم','السعر','التكلفة','الكمية','القسم','رابط الصورة'];
-  const sample1=['قميص قطن كلاسيك','350','200','15','ملابس',''];
+  const hdr=['الاسم','السعر','التكلفة','الكمية','القسم','الصورة (اختياري)'];
+  const sample1=['قميص قطن كلاسيك','350','200','15','ملابس','shirt01.jpg'];
   const sample2=['عطر عود فاخر','590','320','8','عطور',''];
   const csv='\uFEFF'+[hdr,sample1,sample2].map(r=>r.map(safe).join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
@@ -476,18 +476,25 @@ function isFreePlanLimitedStore(store){
 
 async function handleBulkImportFileSelect(input){
   const L=T[state.lang];
-  const BI=(L.dash&&L.dash.bulkImport)||{};
-  const file=input&&input.files&&input.files[0];
+  const D=L.dash||{};
+  const BI=D.bulkImport||{};
+  const files=input&&input.files?Array.from(input.files):[];
+  if(input) input.value='';
   state.dash.bulkImportErr='';
   state.dash.bulkImportOk='';
-  if(!file) return;
-  if(typeof parseBulkImportFile!=='function'){
+  if(!files.length) return;
+  const imgFiles=files.filter(f=>PROD_IMG_MIME[String(f.type||'').toLowerCase()]||/\.(jpe?g|png|webp)$/i.test(String(f.name||'')));
+  const sheetFile=files.find(f=>/\.(xlsx|csv)$/i.test(String(f.name||''))||/csv|spreadsheet|excel|text\/plain/i.test(String(f.type||'')))||files.find(f=>!imgFiles.includes(f));
+  if(imgFiles.length){
+    await handleBulkImagesUpload({files:imgFiles});
+    if(!sheetFile) return;
+  }
+  if(!sheetFile||typeof parseBulkImportFile!=='function'){
     state.dash.bulkImportErr=BI.errRead||'';
     render();
     return;
   }
-  const parsed=await parseBulkImportFile(file,BI);
-  if(input) input.value='';
+  const parsed=await parseBulkImportFile(sheetFile,BI);
   if(parsed.error){
     state.dash.bulkImport=null;
     state.dash.bulkImportErr=parsed.error;
@@ -508,7 +515,7 @@ async function handleBulkImportFileSelect(input){
       limitErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(avail));
     }
   }
-  state.dash.bulkImport={fileName:String(file.name||''),rows,limitErr};
+  state.dash.bulkImport={fileName:String(sheetFile.name||''),rows,limitErr};
   render();
 }
 
@@ -599,8 +606,22 @@ async function confirmBulkImport(btn){
   state.dash.bulkImportErr='';
   state.dash.bulkImportOk='';
   setBtnLoading(btn,true,BI.savingBtn);
-  const itemsPayload=validRows.map(r=>r.item);
   try{
+    const D=L.dash||{};
+    const fileUrlCache=new Map();
+    const itemsPayload=[];
+    for(const r of validRows){
+      const nextItem=Object.assign({},r.item);
+      if(!nextItem.image_url&&r.file&&!isAnonymousSession(state.session)){
+        if(fileUrlCache.has(r.file)){
+          nextItem.image_url=fileUrlCache.get(r.file)||null;
+        }else{
+          const upUrl=await uploadStoreImage(store.id,r.file,'bulkImportErr',D);
+          if(upUrl){fileUrlCache.set(r.file,upUrl);nextItem.image_url=upUrl;}
+        }
+      }
+      itemsPayload.push(nextItem);
+    }
     let doneCount=0;
     const {data:rpcData,error:rpcErr}=await sb.rpc('bulk_import_products',{p_store_id:store.id,p_items:itemsPayload});
     if(!rpcErr){
@@ -676,6 +697,10 @@ function renderBulkImportCardHtml(store){
       const statusBadge=r.valid
         ?`<span class="bulk-badge is-ok">${esc(BI.statusOk||'صالح')}</span>`
         :`<span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span><div class="err" style="font-size:calc(12px * var(--fz));margin-top:3px">${esc(r.reasons.join(' • '))}</div>`;
+      const thumb=r.previewUrl||r.item.image_url||'';
+      const imgCell=thumb
+        ?`<div class="bulk-img-cell"><img class="bulk-thumb" src="${esc(thumb)}" alt="" width="34" height="34" loading="lazy"><span class="note">${esc(r.display.image_url||'')}</span></div>`
+        :esc(r.display.image_url||'—');
       return `<tr class="${r.valid?'':'bulk-row-err'}">
         <td dir="ltr">${r.rowNum}</td>
         <td>${esc(r.display.name)}</td>
@@ -683,7 +708,7 @@ function renderBulkImportCardHtml(store){
         <td dir="ltr">${esc(r.display.cost)}</td>
         <td dir="ltr">${esc(r.display.stock)}</td>
         <td>${esc(r.display.category||'—')}</td>
-        <td class="bulk-url-cell" dir="ltr" title="${esc(r.display.image_url||'')}">${esc(r.display.image_url||'—')}</td>
+        <td class="bulk-url-cell" title="${esc(r.display.image_url||'')}">${imgCell}</td>
         <td>${statusBadge}</td>
       </tr>`;
     }).join('');
@@ -730,7 +755,7 @@ function renderBulkImportCardHtml(store){
       <label for="bulkImportImgsInput" class="btn ghost bulk-import-file-lbl">${esc(state.dash.bulkImgBusy?(BI.imgUploading||'جارٍ رفع الصور...'):(BI.imgPickBtn||'رفع صور تلقائي (تحويل لروابط)'))}</label>
       <input type="file" id="bulkImportImgsInput" multiple accept="image/jpeg,image/png,image/webp" data-dash-file="bulkImgs" hidden${busy||state.dash.bulkImgBusy?' disabled':''}>
       <label for="bulkImportFileInput" class="btn bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel أو CSV')}</label>
-      <input type="file" id="bulkImportFileInput" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-dash-file="bulkImport" hidden${busy?' disabled':''}>
+      <input type="file" id="bulkImportFileInput" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/webp" data-dash-file="bulkImport" hidden${busy?' disabled':''}>
     </div>
     ${Array.isArray(state.dash.bulkUploadedImgs)&&state.dash.bulkUploadedImgs.length?`<div class="bulk-img-pills">${state.dash.bulkUploadedImgs.slice(0,8).map(u=>`<span class="bulk-img-pill" title="${esc(u.url)}"><img src="${esc(u.url)}" alt="" width="20" height="20"><span>${esc(u.name)}</span></span>`).join('')}${state.dash.bulkUploadedImgs.length>8?`<span class="note">+${state.dash.bulkUploadedImgs.length-8}</span>`:''}</div>`:''}
     ${state.dash.bulkImportErr?`<p id="bulkImportErr" class="err" role="alert">${esc(state.dash.bulkImportErr)}</p>`:''}
