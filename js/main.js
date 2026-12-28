@@ -235,7 +235,7 @@ function autoDismissSuccessBanners(){
   successBannerTimer=setTimeout(()=>{
     banners.forEach((b)=>{ try{ b.remove(); }catch(_){} });
     if(state.dash){
-      state.dash.prodFormOk='';state.dash.expOk='';state.dash.saleOk='';
+      state.dash.prodFormOk='';state.dash.bulkImportOk='';state.dash.expOk='';state.dash.saleOk='';
       state.dash.profileOk='';state.dash.orderOk='';state.dash.slugChangeOk='';
     }
     state.storeCreatedOk=false;
@@ -594,6 +594,9 @@ document.addEventListener('click',e=>{
   else if(a==='askDelProd') askDelProd(el.dataset.id);
   else if(a==='cancelDelProd') cancelDelProd();
   else if(a==='confirmDelProd') confirmDelProd(el.dataset.id,el);
+  else if(a==='downloadImportTpl'&&typeof downloadBulkImportTemplate==='function') downloadBulkImportTemplate();
+  else if(a==='confirmBulkImport'&&typeof confirmBulkImport==='function') confirmBulkImport(el);
+  else if(a==='cancelBulkImport'&&typeof cancelBulkImport==='function') cancelBulkImport();
   else if(a==='dashReloadProds'){loadDashProducts(true);render()}
   else if(a==='clearOrderSearch') clearDashOrderSearch();
   else if(a==='dashReloadOrders'){loadDashOrders(true);render()}
@@ -1185,6 +1188,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(e.target.dataset&&e.target.dataset.dashFile==='prodImg'){handleProdImageSelect(e.target);return}
+  if(e.target.dataset&&e.target.dataset.dashFile==='bulkImport'&&typeof handleBulkImportFileSelect==='function'){handleBulkImportFileSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.dashFile==='storeLogo'&&typeof handleStoreLogoSelect==='function'){handleStoreLogoSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.dashSelect==='saleProd'){handleSaleProductSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.act==='dashStoreSelect'){selectDashStore(e.target.value);return}

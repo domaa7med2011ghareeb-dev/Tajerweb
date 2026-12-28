@@ -972,3 +972,21 @@ html.tw-store-route .bg3d,html.tw-store-route .wm,html.tw-store-route header.top
   .tw-sf-card-foot{flex-direction:column;align-items:stretch}
   .tw-sf-add-btn{width:100%}
 }
+
+.bulk-import-card{gap:12px;min-width:0;max-width:100%}
+.bulk-import-card .table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.bulk-import-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bulk-import-file-lbl{cursor:pointer}
+.bulk-import-stats{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bulk-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:calc(12.5px * var(--fz));font-weight:700;border:1px solid var(--line);background:var(--bg)}
+.bulk-badge.is-ok{border-color:#16A34A;color:#15803D;background:color-mix(in srgb,#16A34A 10%,var(--surface))}
+.bulk-badge.is-err{border-color:#DC2626;color:#DC2626;background:color-mix(in srgb,#DC2626 10%,var(--surface))}
+.bulk-import-table{width:100%;border-collapse:collapse;font-size:calc(13px * var(--fz))}
+.bulk-import-table th,.bulk-import-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+.bulk-import-table th{background:var(--bg);font-weight:700;white-space:nowrap}
+.bulk-row-err{background:color-mix(in srgb,#DC2626 7%,var(--surface))}
+.bulk-url-cell{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){
+  .bulk-import-actions{flex-direction:column;align-items:stretch}
+  .bulk-import-actions .btn{width:100%;justify-content:center}
+}

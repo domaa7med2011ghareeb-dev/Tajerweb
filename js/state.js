@@ -5,6 +5,7 @@ function createEmptyDash(){
     lowStock:[],lowStockLoading:false,
     products:null,productsLoading:false,productsError:'',productsLoadedFor:'',
     editingProdId:'',pendingImgFile:null,pendingImgPreview:'',prodConfirmDelId:'',prodFormErr:'',prodFormOk:'',
+    bulkImport:null,bulkImportBusy:false,bulkImportErr:'',bulkImportOk:'',
     orders:null,ordersTotal:0,ordersPage:0,ordersStatus:'all',ordersQuery:'',ordersLoading:false,ordersError:'',ordersLoadedKey:'',
     orderConfirmCancelId:'',orderErr:'',orderOk:'',
     expenses:null,expensesPeriod:'month',expensesLoading:false,expensesError:'',expensesLoadedKey:'',expErr:'',expOk:'',

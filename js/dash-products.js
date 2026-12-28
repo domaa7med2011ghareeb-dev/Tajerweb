@@ -441,5 +441,243 @@ function renderDashProductsTab(store){
     <button class="btn" type="submit">${editProd?D.saveProdBtn:D.addProdBtn}</button>
   </form>`;
 
-  return `<div class="stack">${formHtml}<div id="dashProdsList">${renderDashProductsListHtml()}</div></div>`;
+  const importHtml=renderBulkImportCardHtml(store);
+  return `<div class="stack">${formHtml}${importHtml}<div id="dashProdsList">${renderDashProductsListHtml()}</div></div>`;
+}
+
+function downloadBulkImportTemplate(){
+  const L=T[state.lang];
+  const BI=(L.dash&&L.dash.bulkImport)||{};
+  const safe=(typeof csvSafeCell==='function')?csvSafeCell:(v=>String(v==null?'':v));
+  const hdr=['الاسم','السعر','التكلفة','الكمية','القسم','رابط الصورة'];
+  const sample1=['قميص قطن كلاسيك','350','200','15','ملابس',''];
+  const sample2=['عطر عود فاخر','590','320','8','عطور',''];
+  const csv='\uFEFF'+[hdr,sample1,sample2].map(r=>r.map(safe).join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='tajerweb-products-template.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{try{document.body.removeChild(a);URL.revokeObjectURL(url)}catch(_){}},250);
+  if(BI.tplBtn){/* clean download */}
+}
+
+function isFreePlanLimitedStore(store){
+  if(!store) return true;
+  if(store.is_demo) return true;
+  const plan=String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  if(plan==='plus'||plan==='pro') return false;
+  const exps=Array.isArray(state.dash.exports)?state.dash.exports:[];
+  const hasPaidZip=exps.some(e=>e&&e.store_id===store.id&&e.status==='paid'&&!e.is_free);
+  return !hasPaidZip;
+}
+
+async function handleBulkImportFileSelect(input){
+  const L=T[state.lang];
+  const BI=(L.dash&&L.dash.bulkImport)||{};
+  const file=input&&input.files&&input.files[0];
+  state.dash.bulkImportErr='';
+  state.dash.bulkImportOk='';
+  if(!file) return;
+  if(typeof parseBulkImportFile!=='function'){
+    state.dash.bulkImportErr=BI.errRead||'';
+    render();
+    return;
+  }
+  const parsed=await parseBulkImportFile(file,BI);
+  if(input) input.value='';
+  if(parsed.error){
+    state.dash.bulkImport=null;
+    state.dash.bulkImportErr=parsed.error;
+    render();
+    return;
+  }
+  const rows=parsed.rows||[];
+  const store=getDashStore();
+  let limitErr='';
+  if(store&&isFreePlanLimitedStore(store)){
+    const existingCount=Array.isArray(state.dash.products)?state.dash.products.length:0;
+    const cap=(typeof PLAN_LIMITS!=='undefined'&&PLAN_LIMITS.FREE_PRODUCT_LIMIT)||200;
+    const avail=Math.max(0,cap-existingCount);
+    if(rows.length>avail){
+      limitErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(avail));
+    }
+  }
+  state.dash.bulkImport={fileName:String(file.name||''),rows,limitErr};
+  render();
+}
+
+function cancelBulkImport(){
+  if(state.dash.bulkImportBusy) return;
+  state.dash.bulkImport=null;
+  state.dash.bulkImportErr='';
+  render();
+}
+
+async function confirmBulkImport(btn){
+  if(state.dash.bulkImportBusy) return;
+  const L=T[state.lang];
+  const BI=(L.dash&&L.dash.bulkImport)||{};
+  const store=getDashStore();
+  const bi=state.dash.bulkImport;
+  if(!store||!bi||!Array.isArray(bi.rows)) return;
+  const validRows=bi.rows.filter(r=>r.valid);
+  const invalidRows=bi.rows.filter(r=>!r.valid);
+  if(bi.limitErr){
+    state.dash.bulkImportErr=bi.limitErr;
+    render();
+    return;
+  }
+  if(invalidRows.length||!validRows.length){
+    state.dash.bulkImportErr=validRows.length?(BI.errFixFirst||''):(BI.errNoValid||'');
+    render();
+    return;
+  }
+  if(!sb){
+    state.dash.bulkImportErr=BI.errSave||'';
+    render();
+    return;
+  }
+
+  state.dash.bulkImportBusy=true;
+  state.dash.bulkImportErr='';
+  state.dash.bulkImportOk='';
+  setBtnLoading(btn,true,BI.savingBtn);
+  const itemsPayload=validRows.map(r=>r.item);
+  try{
+    let doneCount=0;
+    const {data:rpcData,error:rpcErr}=await sb.rpc('bulk_import_products',{p_store_id:store.id,p_items:itemsPayload});
+    if(!rpcErr){
+      doneCount=(rpcData&&Number(rpcData.inserted))||itemsPayload.length;
+    }else{
+      const msg=String(rpcErr.message||'');
+      const mLimit=msg.match(/limit_exceeded:(\d+)/);
+      if(mLimit){
+        state.dash.bulkImportErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',mLimit[1]);
+        return;
+      }
+      const isMissingRpc=/PGRST202|could not find the function|404/i.test(msg+String(rpcErr.code||''));
+      if(!isMissingRpc){
+        if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(rpcErr)){handleExpiredSession();return}
+        state.dash.bulkImportErr=msg.includes('200 منتج')
+          ?String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}','0')
+          :(BI.errSave||'');
+        return;
+      }
+      if(isFreePlanLimitedStore(store)){
+        const {count,error:cntErr}=await sb.from('products').select('id',{count:'exact',head:true}).eq('store_id',store.id);
+        if(!cntErr&&typeof count==='number'){
+          const cap=(typeof PLAN_LIMITS!=='undefined'&&PLAN_LIMITS.FREE_PRODUCT_LIMIT)||200;
+          const avail=Math.max(0,cap-count);
+          if(itemsPayload.length>avail){
+            state.dash.bulkImportErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(avail));
+            return;
+          }
+        }
+      }
+      const rowsToIns=itemsPayload.map(x=>Object.assign({store_id:store.id,is_active:true},x));
+      const {error:insErr}=await sb.from('products').insert(rowsToIns);
+      if(insErr){
+        const im=String(insErr.message||'');
+        if(im.includes('200 منتج')||im.includes('200')){
+          const existingCount=Array.isArray(state.dash.products)?state.dash.products.length:0;
+          const avail=Math.max(0,200-existingCount);
+          state.dash.bulkImportErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(avail));
+        }else{
+          state.dash.bulkImportErr=BI.errSave||'';
+        }
+        return;
+      }
+      doneCount=rowsToIns.length;
+    }
+
+    state.dash.bulkImport=null;
+    state.dash.bulkImportOk=String(BI.doneMsg||'').replace('{n}',String(doneCount));
+    if(state.storeView&&state.storeView.store&&state.storeView.store.id===store.id) state.storeView=null;
+    await loadDashProducts(true);
+  }catch(_){
+    state.dash.bulkImportErr=BI.errSave||'';
+  }finally{
+    state.dash.bulkImportBusy=false;
+    setBtnLoading(btn,false);
+    renderDashIfHere();
+  }
+}
+
+function renderBulkImportCardHtml(store){
+  const L=T[state.lang];
+  const BI=(L.dash&&L.dash.bulkImport)||{};
+  const bi=state.dash.bulkImport;
+  const busy=!!state.dash.bulkImportBusy;
+
+  let previewHtml='';
+  if(bi&&Array.isArray(bi.rows)){
+    const total=bi.rows.length;
+    const validCnt=bi.rows.filter(r=>r.valid).length;
+    const errCnt=total-validCnt;
+    const canSave=!bi.limitErr&&errCnt===0&&validCnt>0&&!busy;
+    const rowsHtml=bi.rows.map(r=>{
+      const statusBadge=r.valid
+        ?`<span class="bulk-badge is-ok">${esc(BI.statusOk||'صالح')}</span>`
+        :`<span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span><div class="err" style="font-size:calc(12px * var(--fz));margin-top:3px">${esc(r.reasons.join(' • '))}</div>`;
+      return `<tr class="${r.valid?'':'bulk-row-err'}">
+        <td dir="ltr">${r.rowNum}</td>
+        <td>${esc(r.display.name)}</td>
+        <td dir="ltr">${esc(r.display.sell)}</td>
+        <td dir="ltr">${esc(r.display.cost)}</td>
+        <td dir="ltr">${esc(r.display.stock)}</td>
+        <td>${esc(r.display.category||'—')}</td>
+        <td class="bulk-url-cell" dir="ltr" title="${esc(r.display.image_url||'')}">${esc(r.display.image_url||'—')}</td>
+        <td>${statusBadge}</td>
+      </tr>`;
+    }).join('');
+
+    previewHtml=`<div id="bulkImportPreview" class="stack" style="margin-top:8px">
+      <div class="dhead">
+        <strong>${esc(BI.previewTitle||'معاينة قبل الحفظ')} (${esc(bi.fileName||'')})</strong>
+        <div class="bulk-import-stats">
+          <span class="bulk-badge">${esc(String(BI.totalLbl||'').replace('{n}',String(total)))}</span>
+          <span class="bulk-badge is-ok">${esc(String(BI.validLbl||'').replace('{n}',String(validCnt)))}</span>
+          <span class="bulk-badge is-err">${esc(String(BI.invalidLbl||'').replace('{n}',String(errCnt)))}</span>
+        </div>
+      </div>
+      ${bi.limitErr?`<p class="err" role="alert">${esc(bi.limitErr)}</p>`:''}
+      <div class="table-wrap">
+        <table class="bulk-import-table">
+          <thead><tr>
+            <th>${esc(BI.colRow||'#')}</th>
+            <th>${esc(BI.colName||'الاسم')}</th>
+            <th>${esc(BI.colSell||'السعر')}</th>
+            <th>${esc(BI.colCost||'التكلفة')}</th>
+            <th>${esc(BI.colStock||'الكمية')}</th>
+            <th>${esc(BI.colCat||'القسم')}</th>
+            <th>${esc(BI.colImg||'رابط الصورة')}</th>
+            <th>${esc(BI.colStatus||'الحالة')}</th>
+          </tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button type="button" id="bulkImportSaveBtn" class="btn" data-act="confirmBulkImport"${canSave?'':' disabled'}>${esc(String(BI.saveBtn||'حفظ').replace('{n}',String(validCnt)))}</button>
+        <button type="button" class="btn ghost" data-act="cancelBulkImport"${busy?' disabled':''}>${esc(BI.cancelBtn||'إلغاء')}</button>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="panel stack bulk-import-card">
+    <div class="stack" style="gap:4px">
+      <h3 style="font-size:calc(18px * var(--fz));margin:0">${esc(BI.title||'استيراد منتجات مرة واحدة')}</h3>
+      <p class="note" style="margin:0">${esc(BI.sub||'')}</p>
+    </div>
+    <div class="bulk-import-actions">
+      <button type="button" id="bulkImportTplBtn" class="btn ghost" data-act="downloadImportTpl"${busy?' disabled':''}>${esc(BI.tplBtn||'تحميل القالب')}</button>
+      <label for="bulkImportFileInput" class="btn bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel أو CSV')}</label>
+      <input type="file" id="bulkImportFileInput" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-dash-file="bulkImport" hidden${busy?' disabled':''}>
+    </div>
+    ${state.dash.bulkImportErr?`<p id="bulkImportErr" class="err" role="alert">${esc(state.dash.bulkImportErr)}</p>`:''}
+    ${state.dash.bulkImportOk?`<p id="bulkImportOk" class="banner" aria-live="polite">${esc(state.dash.bulkImportOk)}</p>`:''}
+    ${previewHtml}
+  </div>`;
 }

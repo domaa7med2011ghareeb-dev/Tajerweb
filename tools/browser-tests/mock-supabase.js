@@ -102,6 +102,27 @@
       if(String(sid)===String(D.store.id)) hasWs=false;
       return {data:true,error:null};
     }
+    if(name==='bulk_import_products'){
+      const sid=args&&args.p_store_id;
+      const items=Array.isArray(args&&args.p_items)?args.p_items:[];
+      const st=tableRows('stores').find(r=>String(r.id)===String(sid)&&String(r.owner_id)===String(uid));
+      if(!st) return {data:null,error:{message:'store_forbidden',status:403}};
+      const plan=(adminUsers[0]&&adminUsers[0].plan)||CFG.userPlan||'merchant';
+      const hasPaidZip=userExports.some(e=>e&&e.store_id===sid&&e.status==='paid'&&!e.is_free);
+      if(st.is_demo||(plan==='merchant'&&!hasPaidZip)){
+        const existing=prodRows.filter(p=>String(p.store_id)===String(sid)).length;
+        const avail=Math.max(0,200-existing);
+        if(items.length>avail) return {data:null,error:{message:`limit_exceeded:${avail}`,status:400}};
+      }
+      for(const it of items){
+        const nm=String((it&&it.name)||'').trim();
+        if(!nm||/^[=+\-@\t\r]/.test(nm)||/<script|javascript:|onerror=|onload=/i.test(nm)) return {data:null,error:{message:'unsafe_text',status:400}};
+      }
+      items.forEach(it=>{
+        prodRows.unshift(Object.assign({id:'new-'+Math.random().toString(36).slice(2),store_id:sid,is_active:true,created_at:new Date().toISOString()},it));
+      });
+      return {data:{inserted:items.length},error:null};
+    }
     if(name==='store_stats'){
       const f=new Date(args.p_from),t=new Date(args.p_to);const days=Math.round((t-f)/86400000);
       const key=days===0?'today':(days<=6?'week':'month');return {data:computeLiveStats(key),error:null};
