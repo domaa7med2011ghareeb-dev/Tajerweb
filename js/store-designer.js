@@ -928,6 +928,11 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
   const introSolid=TW_HEX_RE.test(String(spec.intro_color||''))?spec.intro_color:'#000000';
   const introGrad=cleanGradientColors(spec.intro_gradient);
   const introBgCss=buildColorCssBg(introSolid,introGrad,introSolid);
+  const baseIntroHex=introGrad[0]||introSolid;
+  const introIsLight=introContrastFg(baseIntroHex)==='#111111';
+  const enterBg=introIsLight?'#0F172A':'#FFFFFF';
+  const enterFg=introIsLight?'#FFFFFF':'#0F172A';
+  const enterBorder=TW_HEX_RE.test(String(accent||''))?accent:(introIsLight?'#FFFFFF':'#0F172A');
 
   const rootStyle=[
     `--sf-bg:${th.bg}`,
@@ -944,7 +949,10 @@ function renderDesignedStorefrontView(store,dbProducts,spec,opts){
     `--sf-card-r:${th.cardRadius}`,
     `--sf-btn-r:${th.btnRadius}`,
     `--sf-intro-bg:${introBgCss}`,
-    `--sf-intro-fg:${introContrastFg(introGrad[0]||introSolid)}`
+    `--sf-intro-fg:${introContrastFg(baseIntroHex)}`,
+    `--sf-enter-bg:${enterBg}`,
+    `--sf-enter-fg:${enterFg}`,
+    `--sf-enter-border:${enterBorder}`
   ].join(';');
 
   const introEnabled=Boolean(spec.intro_enabled);

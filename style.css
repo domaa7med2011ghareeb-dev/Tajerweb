@@ -812,6 +812,7 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 .tw-wiz-manual-details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
 .tw-wiz-manual-details summary{cursor:pointer;font-weight:600;color:var(--muted)}
 
+html.tw-wiz-open,html.tw-wiz-open body{overflow:hidden!important;height:100%}
 .tw-wiz-overlay{position:fixed;inset:0;z-index:110;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 .tw-wiz-topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
 .tw-wiz-topbar .row{gap:8px;flex-wrap:wrap}
@@ -827,8 +828,9 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 .tw-wiz-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:calc(12px * var(--fz))}
 .tw-wiz-tag button{border:0;background:none;cursor:pointer;color:var(--err);font-weight:700}
 .tw-wiz-stage{position:relative;overflow-y:auto;overflow-x:clip;min-width:0;background:#fff}
-.tw-wiz-loading{display:grid;place-items:center;gap:14px;min-height:360px;padding:40px;text-align:center}
-.tw-wiz-spinner{width:42px;height:42px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:twSpin .8s linear infinite}
+.tw-wiz-loading{display:grid;place-items:center;align-content:center;gap:14px;min-height:360px;padding:40px;text-align:center;background:#fff;color:#111827}
+.tw-wiz-loading p{margin:0;color:#111827;font-size:calc(17px * var(--fz));font-weight:700}
+.tw-wiz-spinner{width:42px;height:42px;border-radius:50%;border:3px solid #E5E7EB;border-top-color:#111827;animation:twSpin .8s linear infinite}
 @keyframes twSpin{to{transform:rotate(360deg)}}
 
 /* الواجهة السباعية للمتجر */
@@ -850,7 +852,7 @@ html.tw-intro-pending #app,html.tw-intro-pending .bg3d{visibility:hidden!importa
 @media (prefers-reduced-motion:reduce){.tw-sf-intro-media.is-img-float,.tw-sf-intro-shadow{animation:none!important}}
 html[data-motion="reduce"] .tw-sf-intro-media.is-img-float,html[data-motion="reduce"] .tw-sf-intro-shadow{animation:none!important}
 .tw-sf-intro-gate{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:rgba(0,0,0,.42)}
-.tw-sf-enter-btn{padding:16px 34px;border-radius:999px;border:2px solid rgba(255,255,255,.7);background:var(--sf-accent,#111);color:var(--sf-accent-fg,#fff);font:inherit;font-size:18px;font-weight:800;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.45);transition:transform .2s ease}
+.tw-sf-enter-btn{padding:16px 34px;border-radius:999px;border:3px solid var(--sf-enter-border,var(--sf-accent,#fff));background:var(--sf-enter-bg,#fff);color:var(--sf-enter-fg,#0F172A);font:inherit;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 16px 38px rgba(0,0,0,.52);transition:transform .2s ease}
 .tw-sf-enter-btn:hover{transform:scale(1.04)}
 .tw-sf-skip{position:absolute;top:16px;inset-inline-end:16px;z-index:5;background:rgba(0,0,0,.58);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .3s ease}
 .tw-wiz-intro-media{padding-top:4px;border-top:1px dashed var(--line)}
