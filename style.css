@@ -481,6 +481,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-col
 .tbl-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
 .data-tbl{width:100%;border-collapse:collapse;font-size:calc(14px * var(--fz));min-width:460px}
 .data-tbl th,.data-tbl td{padding:10px 8px;text-align:start;border-bottom:1px solid var(--line);vertical-align:middle}
+html[dir="rtl"] .data-tbl th,html[dir="rtl"] .data-tbl td,
+html[dir="rtl"] .bulk-import-table th,html[dir="rtl"] .bulk-import-table td{text-align:right}
+html[dir="ltr"] .data-tbl th,html[dir="ltr"] .data-tbl td,
+html[dir="ltr"] .bulk-import-table th,html[dir="ltr"] .bulk-import-table td{text-align:left}
 .data-tbl th{font-weight:700;color:var(--muted);font-size:calc(13px * var(--fz));white-space:nowrap}
 
 /* ---- أزرار جوجل ونوافذ التأكيد ---- */
@@ -986,6 +990,9 @@ html.tw-store-route .bg3d,html.tw-store-route .wm,html.tw-store-route header.top
 .bulk-import-table th{background:var(--bg);font-weight:700;white-space:nowrap}
 .bulk-row-err{background:color-mix(in srgb,#DC2626 7%,var(--surface))}
 .bulk-url-cell{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bulk-img-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bulk-img-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:calc(12px * var(--fz))}
+.bulk-img-pill img{width:20px;height:20px;border-radius:4px;object-fit:cover;flex:none}
 @media (max-width:640px){
   .bulk-import-actions{flex-direction:column;align-items:stretch}
   .bulk-import-actions .btn{width:100%;justify-content:center}

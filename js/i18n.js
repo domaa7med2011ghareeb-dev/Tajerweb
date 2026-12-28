@@ -2310,7 +2310,13 @@ Object.assign(T.ar.dash,{bulkImport:{
   errRead:'تعذر قراءة الملف. تأكد أنه بصيغة .xlsx أو .csv غير محمي.',
   errSize:'حجم الملف يتجاوز 5 ميجابايت.',
   errOldXls:'صيغة .xls القديمة غير مدعومة، احفظ الملف بصيغة .xlsx أو .csv.',
-  errType:'يرجى رفع ملف Excel (.xlsx) أو CSV (.csv) فقط.'
+  errType:'يرجى رفع ملف Excel (.xlsx) أو CSV (.csv) فقط.',
+  imgPickBtn:'رفع صور تلقائي (تحويل لروابط)',
+  imgUploading:'جارٍ رفع الصور وتحويلها لروابط...',
+  imgMatchedMsg:'تم تجهيز {n} صورة وربط {m} صف تلقائيًا.',
+  errNeedImg:'ارفع صورة "{file}" أو أدخل رابط https://',
+  wizSub:'ارفع شيت Excel أو CSV وصور المنتجات ليتم تجهيزها فورًا قبل الضغط على «صمّملي متجري».',
+  wizAppliedMsg:'تم تحميل {n} منتج في قائمة التصميم! اضغط «صمّملي متجري» الآن.'
 }});
 Object.assign(T.en.dash,{bulkImport:{
   title:'Bulk import products (Excel / CSV)',
@@ -2350,7 +2356,13 @@ Object.assign(T.en.dash,{bulkImport:{
   errRead:'Could not read file. Ensure it is an unprotected .xlsx or .csv file.',
   errSize:'File size exceeds 5 MB.',
   errOldXls:'Legacy .xls format is not supported; save as .xlsx or .csv.',
-  errType:'Please upload an Excel (.xlsx) or CSV (.csv) file only.'
+  errType:'Please upload an Excel (.xlsx) or CSV (.csv) file only.',
+  imgPickBtn:'Auto-upload images (to links)',
+  imgUploading:'Uploading images and creating links...',
+  imgMatchedMsg:'Prepared {n} images and auto-linked {m} rows.',
+  errNeedImg:'Upload image "{file}" or enter an https:// URL',
+  wizSub:'Upload an Excel/CSV sheet and product images to load them before clicking "Design my store".',
+  wizAppliedMsg:'Loaded {n} products into your store setup! Click "Design my store" now.'
 }});
 Object.assign(T.de.dash,{bulkImport:{
   title:'Produkte auf einmal importieren (Excel / CSV)',
@@ -2390,7 +2402,13 @@ Object.assign(T.de.dash,{bulkImport:{
   errRead:'Datei konnte nicht gelesen werden (.xlsx oder .csv erforderlich).',
   errSize:'Dateigröße überschreitet 5 MB.',
   errOldXls:'Altes .xls-Format wird nicht unterstützt, bitte als .xlsx oder .csv speichern.',
-  errType:'Bitte nur Excel (.xlsx) oder CSV (.csv) hochladen.'
+  errType:'Bitte nur Excel (.xlsx) oder CSV (.csv) hochladen.',
+  imgPickBtn:'Bilder automatisch verlinken',
+  imgUploading:'Bilder werden hochgeladen...',
+  imgMatchedMsg:'{n} Bilder bereit, {m} Zeilen automatisch verknüpft.',
+  errNeedImg:'Bild "{file}" hochladen oder https://-URL eingeben',
+  wizSub:'Excel-/CSV-Datei und Produktbilder vor "Shop gestalten" hochladen.',
+  wizAppliedMsg:'{n} Produkte geladen! Jetzt auf "Shop gestalten" klicken.'
 }});
 Object.assign(T.fr.dash,{bulkImport:{
   title:'Importer des produits en masse (Excel / CSV)',
@@ -2430,5 +2448,11 @@ Object.assign(T.fr.dash,{bulkImport:{
   errRead:'Impossible de lire le fichier (.xlsx ou .csv requis).',
   errSize:'La taille dépasse 5 Mo.',
   errOldXls:'L’ancien format .xls n’est pas pris en charge, enregistrez en .xlsx ou .csv.',
-  errType:'Veuillez importer uniquement un fichier Excel (.xlsx) ou CSV (.csv).'
+  errType:'Veuillez importer uniquement un fichier Excel (.xlsx) ou CSV (.csv).',
+  imgPickBtn:'Convertir des images en liens',
+  imgUploading:'Téléversement des images en cours...',
+  imgMatchedMsg:'{n} images prêtes et {m} lignes liées automatiquement.',
+  errNeedImg:'Importez l’image "{file}" ou saisissez un lien https://',
+  wizSub:'Importez un fichier Excel/CSV et vos images avant de cliquer sur « Créer ma boutique ».',
+  wizAppliedMsg:'{n} produits chargés ! Cliquez sur « Créer ma boutique ».'
 }});

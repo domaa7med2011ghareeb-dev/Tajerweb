@@ -597,6 +597,7 @@ document.addEventListener('click',e=>{
   else if(a==='downloadImportTpl'&&typeof downloadBulkImportTemplate==='function') downloadBulkImportTemplate();
   else if(a==='confirmBulkImport'&&typeof confirmBulkImport==='function') confirmBulkImport(el);
   else if(a==='cancelBulkImport'&&typeof cancelBulkImport==='function') cancelBulkImport();
+  else if(a==='wizClearBulk'&&typeof getWizardState==='function'){const w=getWizardState();w.bulkImport=null;w.bulkErr='';w.bulkOk='';render();}
   else if(a==='dashReloadProds'){loadDashProducts(true);render()}
   else if(a==='clearOrderSearch') clearDashOrderSearch();
   else if(a==='dashReloadOrders'){loadDashOrders(true);render()}
@@ -1189,6 +1190,9 @@ document.addEventListener('change',e=>{
   }
   if(e.target.dataset&&e.target.dataset.dashFile==='prodImg'){handleProdImageSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.dashFile==='bulkImport'&&typeof handleBulkImportFileSelect==='function'){handleBulkImportFileSelect(e.target);return}
+  if(e.target.dataset&&e.target.dataset.dashFile==='bulkImgs'&&typeof handleBulkImagesUpload==='function'){handleBulkImagesUpload(e.target);return}
+  if(e.target.dataset&&e.target.dataset.wizBulkFile==='csv'&&typeof handleWizardBulkFileSelect==='function'){handleWizardBulkFileSelect(e.target);return}
+  if(e.target.dataset&&e.target.dataset.wizBulkFile==='imgs'&&typeof handleWizardBulkImgsSelect==='function'){handleWizardBulkImgsSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.dashFile==='storeLogo'&&typeof handleStoreLogoSelect==='function'){handleStoreLogoSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.dashSelect==='saleProd'){handleSaleProductSelect(e.target);return}
   if(e.target.dataset&&e.target.dataset.act==='dashStoreSelect'){selectDashStore(e.target.value);return}

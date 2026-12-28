@@ -204,12 +204,21 @@ function validateBulkImportRows(rawRows,L_BI){
     }
     const category=rawCat.slice(0,40);
     let imageUrl='';
+    let pendingImgName='';
+    let needImgReason='';
     if(rawImg){
       const cleanImg=rawImg.replace(/[\u0000-\u001F\u007F]/g,'').trim();
-      if(!/^https:\/\/[^\s<>"'`]+$/i.test(cleanImg)||cleanImg.length>1000){
-        reasons.push(L_BI.errImg||'رابط الصورة يجب أن يبدأ بـ https://');
-      }else{
+      if(/^https:\/\/[^\s<>"'`]+$/i.test(cleanImg)&&cleanImg.length<=1000){
         imageUrl=cleanImg;
+      }else{
+        const baseName=cleanImg.split(/[\\/]/).pop().trim();
+        if(/^[a-zA-Z0-9._\-\u0600-\u06FF ]+\.(jpe?g|png|webp)$/i.test(baseName)&&!isDangerousFormulaOrCode(baseName)){
+          pendingImgName=baseName;
+          needImgReason=String(L_BI.errNeedImg||'ارفع صورة "{file}" أو أدخل رابط https://').replace('{file}',baseName);
+          reasons.push(needImgReason);
+        }else{
+          reasons.push(L_BI.errImg||'رابط الصورة يجب أن يبدأ بـ https://');
+        }
       }
     }
 
@@ -217,6 +226,10 @@ function validateBulkImportRows(rawRows,L_BI){
       rowNum:r+1,
       valid:reasons.length===0,
       reasons,
+      pendingImgName,
+      needImgReason,
+      file:null,
+      previewUrl:'',
       item:{
         name:rawName,
         sell_price:Number.isNaN(sellPrice)?0:sellPrice,
@@ -230,6 +243,38 @@ function validateBulkImportRows(rawRows,L_BI){
   }
   if(!out.length) return {error:L_BI.errEmpty||'الملف فارغ أو لا يحتوي على صفوف منتجات.',rows:[]};
   return {error:'',rows:out};
+}
+
+function findUploadedImageMatch(pendingName,uploadedList){
+  const target=String(pendingName||'').trim().toLowerCase();
+  if(!target||!Array.isArray(uploadedList)||!uploadedList.length) return null;
+  const targetStem=target.replace(/\.[^.]+$/,'');
+  return uploadedList.find(u=>{
+    const un=String((u&&u.name)||'').trim().toLowerCase();
+    return un===target||un.replace(/\.[^.]+$/,'')===targetStem;
+  })||null;
+}
+
+function reconcileBulkImportImages(rows,uploadedList){
+  if(!Array.isArray(rows)||!Array.isArray(uploadedList)||!uploadedList.length) return 0;
+  let matched=0;
+  rows.forEach(r=>{
+    if(!r||!r.pendingImgName) return;
+    const hit=findUploadedImageMatch(r.pendingImgName,uploadedList);
+    if(!hit) return;
+    if(hit.url){
+      r.item.image_url=hit.url;
+      r.display.image_url=hit.url;
+    }
+    if(hit.file) r.file=hit.file;
+    if(hit.previewUrl) r.previewUrl=hit.previewUrl;
+    if(r.needImgReason){
+      r.reasons=r.reasons.filter(x=>x!==r.needImgReason);
+    }
+    r.valid=r.reasons.length===0;
+    matched++;
+  });
+  return matched;
 }
 
 async function parseBulkImportFile(file,L_BI){

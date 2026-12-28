@@ -438,6 +438,6 @@
     }
     return b;
   }
-  const storage={from(){return {upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'x'}})}}};
+  const storage={from(bkt){return {upload:async(p)=>({data:{path:p},error:null}),getPublicUrl:(p)=>({data:{publicUrl:`https://qoerwgbyjkhicsdugjec.supabase.co/storage/v1/object/public/${bkt||'product-images'}/${p||'img.jpg'}`}})}}};
   window.supabase={createClient(){return {auth,rpc,from,storage}}};
 })();

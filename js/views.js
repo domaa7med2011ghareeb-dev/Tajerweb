@@ -43,8 +43,7 @@ function accountNavHtml(){
   const demo=isAnonymousSession(state.session);
   const rawName=demo?L.demoUser:String((state.profile&&state.profile.full_name)||'').trim();
   const initial=rawName?Array.from(rawName)[0].toUpperCase():'';
-  const roleKey=(state.profile&&state.profile.role)||'merchant';
-  const roleText=demo?L.demoRole:((L.roles&&L.roles[roleKey])?L.roles[roleKey]:roleKey);
+  const roleText=typeof getDisplayRoleText==='function'?getDisplayRoleText(L,demo):'';
   return `<div class="acct">
     <button type="button" class="acct-btn ${initial?'is-in':''}" id="acctTrigger" data-act="acctToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu" aria-label="${esc(L.accountMenu)}">${initial?`<span>${esc(initial)}</span>`:personIcon()}</button>
     <div id="acctMenu" class="acct-menu" role="menu" aria-labelledby="acctTrigger" hidden>
@@ -465,6 +464,15 @@ function deleteStoreDangerSectionHtml(){
   </div>`;
 }
 
+function getDisplayRoleText(L,demo){
+  if(demo) return L.demoRole;
+  const roleKey=(state.profile&&state.profile.role)||'merchant';
+  if(roleKey==='admin') return (L.roles&&L.roles.admin)||'مدير النظام';
+  const planKey=String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  const planNames=(L.plansUi&&L.plansUi.names)||{};
+  return planNames[planKey]||(L.roles&&L.roles[roleKey])||planKey;
+}
+
 function renderDeleteStoreListItemsHtml(query){
   const L=T[state.lang];
   const DS=L.delStore||{};
@@ -701,8 +709,7 @@ function vDashboard(){const L=T[state.lang];
       <button class="btn" type="submit">${L.saveNameBtn}</button>
     </form></section>`;
   }
-  const roleKey=(state.profile&&state.profile.role)||'merchant';
-  const roleText=demo?L.demoRole:((L.roles&&L.roles[roleKey])?L.roles[roleKey]:roleKey);
+  const roleText=typeof getDisplayRoleText==='function'?getDisplayRoleText(L,demo):'';
   const tplList=getTemplatesList();
   const stores=Array.isArray(state.myStores)?state.myStores:[];
   const uid=state.session&&state.session.user?state.session.user.id:null;

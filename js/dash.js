@@ -348,15 +348,40 @@ function renderCreateStoreFormHtml(opts){
   const swatches=typeof TW_COLOR_SWATCHES!=='undefined'?TW_COLOR_SWATCHES:[];
   const introSwatches=typeof TW_INTRO_SWATCHES!=='undefined'?TW_INTRO_SWATCHES:['#000000','#111827','#1E3A8A','#3B0764','#7C2D12','#064E3B'];
   const activities=typeof TW_ACTIVITY_SUGGESTIONS!=='undefined'?TW_ACTIVITY_SUGGESTIONS:[];
-  const prodRows=(Array.isArray(wf.products)&&wf.products.length?wf.products:[]).map((p,i)=>`<div class="tw-wiz-prod-row">
+  const allProds=Array.isArray(wf.products)&&wf.products.length?wf.products:[];
+  const visibleProds=allProds.slice(0,8);
+  const prodRows=visibleProds.map((p,i)=>`<div class="tw-wiz-prod-row">
     <input type="text" data-wiz-form-prod="name" data-i="${i}" value="${esc(p.name)}" placeholder="اسم المنتج" maxlength="80">
     <input type="text" inputmode="decimal" dir="ltr" data-wiz-form-prod="price" data-i="${i}" value="${esc(p.price)}" placeholder="السعر (ج.م)">
     <label class="tw-wiz-file-lbl btn ghost sm">
       <span>${p.previewUrl?'✓ صورة':'صورة (اختياري)'}</span>
       <input type="file" accept="image/jpeg,image/png,image/webp" data-wiz-file="1" data-i="${i}" hidden>
     </label>
-    ${wf.products.length>1?`<button type="button" class="btn ghost tw-wiz-del-x" data-act="wizFormDelProd" data-i="${i}" aria-label="حذف المنتج">×</button>`:''}
-  </div>${p.imageError?`<p class="err" style="margin:0">${esc(p.imageError)}</p>`:''}`).join('');
+    ${allProds.length>1?`<button type="button" class="btn ghost tw-wiz-del-x" data-act="wizFormDelProd" data-i="${i}" aria-label="حذف المنتج">×</button>`:''}
+  </div>${p.imageError?`<p class="err" style="margin:0">${esc(p.imageError)}</p>`:''}`).join('')
+  +(allProds.length>8?`<p class="note" style="margin:0">+ ${allProds.length-8} منتج إضافي محمّل وجاهز للظهور في التصميم</p>`:'');
+
+  const BI=D.bulkImport||{};
+  const wbi=w&&w.bulkImport;
+  const wBulkRows=wbi&&Array.isArray(wbi.rows)?wbi.rows:[];
+  const wValidCnt=wBulkRows.filter(r=>r.valid).length;
+  const wErrCnt=wBulkRows.length-wValidCnt;
+  const wBulkPreviewHtml=wbi?`<div id="wizBulkPreview" class="stack" style="margin-top:6px">
+    <div class="dhead">
+      <strong>${esc(BI.previewTitle||'معاينة قبل الحفظ')} (${esc(wbi.fileName||'')})</strong>
+      <div class="bulk-import-stats">
+        <span class="bulk-badge">${esc(String(BI.totalLbl||'').replace('{n}',String(wBulkRows.length)))}</span>
+        <span class="bulk-badge is-ok">${esc(String(BI.validLbl||'').replace('{n}',String(wValidCnt)))}</span>
+        <span class="bulk-badge is-err">${esc(String(BI.invalidLbl||'').replace('{n}',String(wErrCnt)))}</span>
+      </div>
+    </div>
+    ${wbi.limitErr?`<p class="err" role="alert">${esc(wbi.limitErr)}</p>`:''}
+    ${wErrCnt>0?`<div class="table-wrap"><table class="bulk-import-table">
+      <thead><tr><th>${esc(BI.colRow||'#')}</th><th>${esc(BI.colName||'الاسم')}</th><th>${esc(BI.colImg||'رابط الصورة')}</th><th>${esc(BI.colStatus||'الحالة')}</th></tr></thead>
+      <tbody>${wBulkRows.filter(r=>!r.valid).slice(0,15).map(r=>`<tr class="bulk-row-err"><td dir="ltr">${r.rowNum}</td><td>${esc(r.display.name)}</td><td class="bulk-url-cell" dir="ltr">${esc(r.display.image_url||'—')}</td><td><span class="bulk-badge is-err">${esc(BI.statusErr||'خطأ')}</span> <span class="err">${esc(r.reasons.join(' • '))}</span></td></tr>`).join('')}</tbody>
+    </table></div>`:''}
+    <div class="row"><button type="button" class="btn ghost sm" data-act="wizClearBulk">${esc(BI.cancelBtn||'إلغاء')}</button></div>
+  </div>`:'';
 
   return `<form data-form="create-store" data-use-color="${useColor?'1':'0'}" class="stack panel" style="margin-top:20px" novalidate>
     <h2 style="font-size:calc(20px * var(--fz))">${L.createStoreTitle}</h2>
@@ -394,6 +419,22 @@ function renderCreateStoreFormHtml(opts){
         <button type="button" class="btn ghost sm" data-act="wizFormAddProd">+ منتج</button>
       </div>
       ${prodRows}
+    </div>
+    <div class="panel stack bulk-import-card" style="background:var(--bg);padding:12px">
+      <div class="stack" style="gap:3px">
+        <strong style="font-size:calc(15px * var(--fz))">${esc(BI.title||'استيراد منتجات مرة واحدة (Excel / CSV)')}</strong>
+        <span class="note">${esc(BI.wizSub||BI.sub||'')}</span>
+      </div>
+      <div class="bulk-import-actions">
+        <button type="button" class="btn ghost sm" data-act="downloadImportTpl">${esc(BI.tplBtn||'تحميل القالب')}</button>
+        <label for="wizBulkImgsInput" class="btn ghost sm bulk-import-file-lbl">${esc(BI.imgPickBtn||'رفع صور تلقائي (تحويل لروابط)')}</label>
+        <input type="file" id="wizBulkImgsInput" multiple accept="image/jpeg,image/png,image/webp" data-wiz-bulk-file="imgs" hidden>
+        <label for="wizBulkCsvInput" class="btn sm bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel أو CSV')}</label>
+        <input type="file" id="wizBulkCsvInput" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-wiz-bulk-file="csv" hidden>
+      </div>
+      ${w&&w.bulkErr?`<p class="err" role="alert" style="margin:0">${esc(w.bulkErr)}</p>`:''}
+      ${w&&w.bulkOk?`<p class="banner" aria-live="polite" style="margin:0">${esc(w.bulkOk)}</p>`:''}
+      ${wBulkPreviewHtml}
     </div>
     <div class="tw-wiz-cta-box">
       ${canDesign

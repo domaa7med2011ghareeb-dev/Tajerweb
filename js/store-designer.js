@@ -360,6 +360,10 @@ function createEmptyWizardState(){
     manualMode:false,
     manualSavedNotice:'',
     customColorOpen:{},
+    bulkImport:null,
+    bulkImgs:[],
+    bulkErr:'',
+    bulkOk:'',
     editPrompt:'',
     needContactBar:false,
     excludeThemes:[],
@@ -1286,34 +1290,50 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
     }
   }
 
+  const uploadedFileCache=new Map();
+  const newProdPayloads=[];
   for(let i=0;i<userProds.length;i++){
     const p=userProds[i];
     let imgUrl=(p.previewUrl&&!/^data:/i.test(p.previewUrl)&&safeUrl(p.previewUrl)!=='#')?safeUrl(p.previewUrl):null;
     if(p.file&&typeof uploadStoreImage==='function'){
-      try{
-        const upUrl=await uploadStoreImage(storeRow.id,p.file,'',T[state.lang].dash);
-        if(upUrl) imgUrl=upUrl;
-      }catch(_){}
+      if(uploadedFileCache.has(p.file)){
+        imgUrl=uploadedFileCache.get(p.file)||imgUrl;
+      }else{
+        try{
+          const upUrl=await uploadStoreImage(storeRow.id,p.file,'',T[state.lang].dash);
+          if(upUrl){imgUrl=upUrl;uploadedFileCache.set(p.file,upUrl);}
+        }catch(_){}
+      }
     }
     const pName=cleanPlainDesignerText(p.name,100);
     const pPrice=Math.max(0,parseMoneyInput(p.price)||0);
+    const pCost=Math.max(0,parseMoneyInput(p.cost_price)||0);
+    const pStock=Number.isInteger(Number(p.stock))&&Number(p.stock)>=0?Math.min(100000,Number(p.stock)):50;
     const catLabel=cleanPlainDesignerText(p.category,40)||cats[i%cats.length]||'';
     if(!isNewStore&&p.dbId){
       const upd={name:pName,sell_price:pPrice};
       if(imgUrl) upd.image_url=imgUrl;
       await sb.from('products').update(upd).eq('id',p.dbId).eq('store_id',storeRow.id);
     }else{
-      await sb.from('products').insert({
-        store_id:storeRow.id,
+      newProdPayloads.push({
         name:pName,
         category:catLabel||null,
-        description:catLabel,
-        cost_price:0,
+        cost_price:pCost,
         sell_price:pPrice,
-        stock:50,
-        image_url:imgUrl,
-        is_active:true
+        stock:pStock,
+        image_url:imgUrl
       });
+    }
+  }
+  if(newProdPayloads.length){
+    let rpcDone=false;
+    if(sb.rpc){
+      const {error:rpcErr}=await sb.rpc('bulk_import_products',{p_store_id:storeRow.id,p_items:newProdPayloads});
+      if(!rpcErr) rpcDone=true;
+    }
+    if(!rpcDone){
+      const insRows=newProdPayloads.map(x=>Object.assign({store_id:storeRow.id,description:x.category,is_active:true},x));
+      await sb.from('products').insert(insRows);
     }
   }
 
@@ -1786,4 +1806,97 @@ function renderWizardPreviewOverlay(){
     </div>
     ${confirmDialogHtml}
   </section>`;
+}
+
+function applyWizardBulkToProducts(w){
+  if(!w||!w.bulkImport||!Array.isArray(w.bulkImport.rows)) return 0;
+  const rows=w.bulkImport.rows;
+  if(w.bulkImport.limitErr||rows.some(r=>!r.valid)) return 0;
+  const BI=((T[state.lang]&&T[state.lang].dash&&T[state.lang].dash.bulkImport))||{};
+  w.form.products=rows.map((r,idx)=>({
+    tempId:'wb-'+Date.now().toString(36)+'-'+idx,
+    dbId:'',
+    name:r.item.name,
+    price:String(r.item.sell_price),
+    cost_price:r.item.cost_price,
+    stock:r.item.stock,
+    category:r.item.category||'',
+    file:r.file||null,
+    previewUrl:r.previewUrl||r.item.image_url||'',
+    imageError:''
+  }));
+  w.dirty=true;
+  w.bulkOk=String(BI.wizAppliedMsg||'تم تحميل {n} منتج في قائمة التصميم! اضغط «صمّملي متجري» الآن.').replace('{n}',String(w.form.products.length));
+  return w.form.products.length;
+}
+
+async function handleWizardBulkFileSelect(input){
+  const w=getWizardState();
+  const L=T[state.lang];
+  const BI=(L.dash&&L.dash.bulkImport)||{};
+  const file=input&&input.files&&input.files[0];
+  if(input) input.value='';
+  if(!file) return;
+  w.bulkErr='';
+  w.bulkOk='';
+  if(typeof parseBulkImportFile!=='function'){w.bulkErr=BI.errRead||'';render();return;}
+  const parsed=await parseBulkImportFile(file,BI);
+  if(parsed.error){w.bulkImport=null;w.bulkErr=parsed.error;render();return;}
+  const rows=parsed.rows||[];
+  if(Array.isArray(w.bulkImgs)&&w.bulkImgs.length&&typeof reconcileBulkImportImages==='function'){
+    reconcileBulkImportImages(rows,w.bulkImgs);
+  }
+  const plan=String((state.profile&&state.profile.plan)||'merchant').toLowerCase();
+  const cap=(typeof PLAN_LIMITS!=='undefined'&&PLAN_LIMITS.FREE_PRODUCT_LIMIT)||200;
+  let limitErr='';
+  if((isAnonymousSession(state.session)||plan==='merchant')&&rows.length>cap){
+    limitErr=String(BI.errLimit||'باقتك آخرها 200 منتج، ومتاح لك {avail} فقط').replace('{avail}',String(cap));
+  }
+  w.bulkImport={fileName:String(file.name||''),rows,limitErr};
+  applyWizardBulkToProducts(w);
+  render();
+}
+
+async function handleWizardBulkImgsSelect(input){
+  const w=getWizardState();
+  const L=T[state.lang];
+  const D=L.dash||{};
+  const BI=D.bulkImport||{};
+  const files=input&&input.files?Array.from(input.files):[];
+  if(input) input.value='';
+  if(!files.length) return;
+  w.bulkErr='';
+  w.bulkOk='';
+  const added=[];
+  for(const file of files){
+    await new Promise(res=>{
+      if(typeof validateImageSelection!=='function'){res();return;}
+      validateImageSelection(file,'',D,(f,prev,err)=>{
+        if(err&&err!=='read'){res();return;}
+        if(err==='read'){
+          if(f&&prev){
+            added.push({name:f.name,file:f,previewUrl:String(prev)});
+          }
+          res();
+        }
+      });
+    });
+  }
+  if(!Array.isArray(w.bulkImgs)) w.bulkImgs=[];
+  added.forEach(u=>{
+    const idx=w.bulkImgs.findIndex(x=>String(x.name||'').toLowerCase()===String(u.name||'').toLowerCase());
+    if(idx>=0) w.bulkImgs[idx]=u;
+    else w.bulkImgs.push(u);
+  });
+  let matched=0;
+  if(w.bulkImport&&Array.isArray(w.bulkImport.rows)&&typeof reconcileBulkImportImages==='function'){
+    matched=reconcileBulkImportImages(w.bulkImport.rows,w.bulkImgs);
+    applyWizardBulkToProducts(w);
+  }
+  if(added.length&&!w.bulkOk){
+    w.bulkOk=String(BI.imgMatchedMsg||'تم تجهيز {n} صورة وربط {m} صف تلقائيًا.').replace('{n}',String(added.length)).replace('{m}',String(matched));
+  }else if(!added.length){
+    w.bulkErr=D.errProdImgType||'';
+  }
+  render();
 }
