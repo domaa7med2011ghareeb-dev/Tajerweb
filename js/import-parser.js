@@ -296,16 +296,16 @@ function validateBulkImportRows(rawRows,L_BI,extra){
       reasons.push(L_BI.errName||'الاسم مطلوب (1 إلى 120 حرفًا)');
     }
     const sellPrice=parseMoneyInput(rawSell);
-    if(!rawSell||Number.isNaN(sellPrice)||sellPrice<0||sellPrice>10000000){
+    if(!rawSell||Number.isNaN(sellPrice)||sellPrice<0||sellPrice>100000000000){
       reasons.push(L_BI.errPrice||'سعر البيع غير صالح');
     }
     const costPrice=rawCost===''?0:parseMoneyInput(rawCost);
-    if(Number.isNaN(costPrice)||costPrice<0||costPrice>10000000){
+    if(Number.isNaN(costPrice)||costPrice<0||costPrice>100000000000){
       reasons.push(L_BI.errCost||'التكلفة غير صالحة');
     }
-    const stock=rawStock===''?0:parseIntInput(rawStock,0,100000);
-    if(!Number.isInteger(stock)||stock<0||stock>100000){
-      reasons.push(L_BI.errStock||'الكمية يجب أن تكون رقمًا صحيحًا (0-100000)');
+    const stock=rawStock===''?0:parseIntInput(rawStock,0,100000000);
+    if(!Number.isInteger(stock)||stock<0||stock>100000000){
+      reasons.push(L_BI.errStock||'الكمية يجب أن تكون رقمًا صحيحًا (0 أو أكثر)');
     }
     const category=rawCat.slice(0,40);
     let imageUrl='';

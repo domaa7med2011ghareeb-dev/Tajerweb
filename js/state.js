@@ -78,7 +78,7 @@ function parseMoneyInput(raw,max){
   const s=normalizeNumStr(raw);
   if(!s) return NaN;
   const n=Number(s);
-  const cap=max===undefined?10000000:max;
+  const cap=max===undefined?100000000000:max;
   if(!Number.isFinite(n)||n<0||n>cap) return NaN;
   return roundMoney(n);
 }

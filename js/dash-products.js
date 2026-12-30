@@ -98,18 +98,25 @@ function updateProdPreviewEl(src){
 }
 
 async function uploadStoreImage(storeId,file,errElId,D){
-  const ext=PROD_IMG_MIME[file.type];
-  if(!ext||/\.svgz?$/i.test(String(file.name||''))){showMsg(errElId,D.errProdImgType);return null}
+  if(/\.svgz?$/i.test(String(file.name||''))){showMsg(errElId,D.errProdImgType);return null}
   if(file.size>PROD_IMG_MAX){showMsg(errElId,D.errProdImgSize);return null}
   const detected=await detectImageMagicBytes(file);
-  if(!detected||detected!==file.type){showMsg(errElId,D.errProdImgType);return null}
+  const resolvedType=detected||(file.type==='image/jpg'?'image/jpeg':file.type);
+  const ext=PROD_IMG_MIME[resolvedType];
+  if(!ext||!detected){showMsg(errElId,D.errProdImgType);return null}
   if(!getDashStore()||getDashStore().id!==storeId) return null;
   if(!sb.storage||typeof sb.storage.from!=='function'){showMsg(errElId,D.errProdUpload);return null}
   const path=`${storeId}/${randomImgName(ext)}`;
-  const up=await sb.storage.from('product-images').upload(path,file,{contentType:file.type,upsert:false});
+  let up;
+  try{
+    const uploadOp=sb.storage.from('product-images').upload(path,file,{contentType:resolvedType,upsert:false});
+    up=typeof withTimeout==='function'?await withTimeout(uploadOp,20000,'upload timeout'):await uploadOp;
+  }catch(_){
+    showMsg(errElId,D.errProdUpload);return null;
+  }
   if(!getDashStore()||getDashStore().id!==storeId) return null;
-  if(up.error){
-    if(typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(up.error)){handleExpiredSession();return null}
+  if(!up||up.error){
+    if(up&&up.error&&typeof isSessionExpiredErr==='function'&&isSessionExpiredErr(up.error)){handleExpiredSession();return null}
     showMsg(errElId,D.errProdUpload);return null;
   }
   const pub=sb.storage.from('product-images').getPublicUrl(path);
@@ -121,14 +128,14 @@ async function uploadStoreImage(storeId,file,errElId,D){
 async function validateImageSelection(file,errElId,D,onPreview){
   if(!file){onPreview(null,'');return false}
   const fname=String(file.name||'').toLowerCase();
-  if(/\.svgz?$/i.test(fname)||!PROD_IMG_MIME[file.type]){
+  if(/\.svgz?$/i.test(fname)){
     onPreview(null,'',D.errProdImgType);return false;
   }
   if(file.size>PROD_IMG_MAX){
     onPreview(null,'',D.errProdImgSize);return false;
   }
   const detected=await detectImageMagicBytes(file);
-  if(!detected||detected!==file.type){
+  if(!detected||!PROD_IMG_MIME[detected]){
     onPreview(null,'',D.errProdImgType);return false;
   }
   onPreview(file,'');
@@ -191,7 +198,7 @@ async function handleDashProductSave(f){
   const description=String(d.get('description')||'').trim().slice(0,500);
   const cost_price=parseMoneyInput(d.get('cost_price'));
   const sell_price=parseMoneyInput(d.get('sell_price'));
-  const stock=parseIntInput(d.get('stock'),0,100000);
+  const stock=parseIntInput(d.get('stock'),0,100000000);
   const btn=f.querySelector('button[type="submit"]');
   const editId=state.dash.editingProdId||'';
   const idleLbl=editId?D.saveProdBtn:D.addProdBtn;
@@ -202,7 +209,7 @@ async function handleDashProductSave(f){
 
   if(name.length<1||name.length>120){showMsg('prodErr',D.errProdName);return}
   if(Number.isNaN(cost_price)||Number.isNaN(sell_price)){showMsg('prodErr',D.errProdPrice);return}
-  if(!Number.isInteger(stock)||stock<0||stock>100000){showMsg('prodErr',D.errProdStock);return}
+  if(!Number.isInteger(stock)||stock<0||stock>100000000){showMsg('prodErr',D.errProdStock);return}
   if(!sb||!sb.from){showMsg('prodErr',D.errProdSave);return}
 
   prodSaveBusy=true;
@@ -755,7 +762,7 @@ function renderBulkImportCardHtml(store){
       <label for="bulkImportImgsInput" class="btn ghost bulk-import-file-lbl">${esc(state.dash.bulkImgBusy?(BI.imgUploading||'جارٍ رفع الصور...'):(BI.imgPickBtn||'رفع صور تلقائي (تحويل لروابط)'))}</label>
       <input type="file" id="bulkImportImgsInput" multiple accept="image/jpeg,image/png,image/webp" data-dash-file="bulkImgs" hidden${busy||state.dash.bulkImgBusy?' disabled':''}>
       <label for="bulkImportFileInput" class="btn bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel أو CSV')}</label>
-      <input type="file" id="bulkImportFileInput" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/webp" data-dash-file="bulkImport" hidden${busy?' disabled':''}>
+      <input type="file" id="bulkImportFileInput" multiple data-dash-file="bulkImport" hidden${busy?' disabled':''}>
     </div>
     ${Array.isArray(state.dash.bulkUploadedImgs)&&state.dash.bulkUploadedImgs.length?`<div class="bulk-img-pills">${state.dash.bulkUploadedImgs.slice(0,8).map(u=>`<span class="bulk-img-pill" title="${esc(u.url)}"><img src="${esc(u.url)}" alt="" width="20" height="20"><span>${esc(u.name)}</span></span>`).join('')}${state.dash.bulkUploadedImgs.length>8?`<span class="note">+${state.dash.bulkUploadedImgs.length-8}</span>`:''}</div>`:''}
     ${state.dash.bulkImportErr?`<p id="bulkImportErr" class="err" role="alert">${esc(state.dash.bulkImportErr)}</p>`:''}

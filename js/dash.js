@@ -438,7 +438,7 @@ function renderCreateStoreFormHtml(opts){
         <label for="wizBulkImgsInput" class="btn ghost sm bulk-import-file-lbl">${esc(BI.imgPickBtn||'رفع صور تلقائي (تحويل لروابط)')}</label>
         <input type="file" id="wizBulkImgsInput" multiple accept="image/jpeg,image/png,image/webp" data-wiz-bulk-file="imgs" hidden>
         <label for="wizBulkCsvInput" class="btn sm bulk-import-file-lbl">${esc(BI.pickBtn||'رفع Excel/CSV (أو مع الصور)')}</label>
-        <input type="file" id="wizBulkCsvInput" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/webp" data-wiz-bulk-file="csv" hidden>
+        <input type="file" id="wizBulkCsvInput" multiple data-wiz-bulk-file="csv" hidden>
       </div>
       ${w&&w.bulkErr?`<p class="err" role="alert" style="margin:0">${esc(w.bulkErr)}</p>`:''}
       ${w&&w.bulkOk?`<p class="banner" aria-live="polite" style="margin:0">${esc(w.bulkOk)}</p>`:''}
