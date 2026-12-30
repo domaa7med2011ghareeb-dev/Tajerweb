@@ -226,6 +226,7 @@ a{color:inherit}
 .icon-btn:hover{transform:translateY(-1px);border-color:var(--tpl-accent)}
 .cart-pill{background:var(--tpl-accent);color:var(--tpl-accent-fg);border-color:var(--tpl-accent)}
 .btn.is-added{background:#334155!important;color:#fff!important;border-color:#1e293b!important}
+.btn.is-added:disabled{opacity:1;cursor:default}
 @keyframes cartShake{0%,100%{transform:translateX(0) scale(1)}20%{transform:translateX(-4px) rotate(-4deg) scale(1.06)}45%{transform:translateX(4px) rotate(4deg) scale(1.06)}70%{transform:translateX(-3px) rotate(-2deg) scale(1.03)}85%{transform:translateX(2px) rotate(1deg)}}
 .cart-pill.is-shaking{animation:cartShake .42s ease}
 @media(prefers-reduced-motion:reduce){.cart-pill.is-shaking{animation:none}}
@@ -412,7 +413,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
           \${p.description?\`<p class="card-desc">\${esc(p.description)}</p>\`:''}
           <div class="card-foot">
             <span class="price">\${esc(fmtMoney(p.sell_price))}</span>
-            <button type="button" class="btn sm\${p.stock>0&&saved.cart.some(c=>c.id===p.id)?' is-added':''}" data-add="\${esc(p.id)}" \${p.stock>0?'':'disabled'}>\${esc(p.stock>0?(saved.cart.some(c=>c.id===p.id)?TXT.added:TXT.add):TXT.out)}</button>
+            <button type="button" class="btn sm\${p.stock>0&&saved.cart.some(c=>c.id===p.id)?' is-added':''}" data-add="\${esc(p.id)}" \${p.stock>0&&!saved.cart.some(c=>c.id===p.id)?'':'disabled'}>\${esc(p.stock>0?(saved.cart.some(c=>c.id===p.id)?TXT.added:TXT.add):TXT.out)}</button>
           </div>
         </div>
       </article>\`;
@@ -535,8 +536,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--tpl-accent);outl
     if(add){
       const p=getProducts().find(x=>x.id===add.dataset.add);
       if(p&&p.stock>0){
-        const ex=saved.cart.find(c=>c.id===p.id);
-        if(ex){if(ex.qty<p.stock)ex.qty++}else saved.cart.push({id:p.id,name:p.name,sell_price:p.sell_price,stock:p.stock,qty:1});
+        if(saved.cart.some(c=>c.id===p.id)) return;
+        saved.cart.push({id:p.id,name:p.name,sell_price:p.sell_price,stock:p.stock,qty:1});
         persist();render();
         const cp=document.getElementById('openCartBtn');
         if(cp){cp.classList.remove('is-shaking');void cp.offsetWidth;cp.classList.add('is-shaking')}

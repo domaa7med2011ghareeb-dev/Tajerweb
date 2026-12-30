@@ -235,7 +235,7 @@ function autoDismissSuccessBanners(){
   if(successBannerTimer) clearTimeout(successBannerTimer);
   const mc=document.getElementById('mainContent');
   if(!mc) return;
-  const banners=[...mc.querySelectorAll('.banner:not(.demo-banner):not(.no-autohide)')];
+  const banners=[...mc.querySelectorAll('.banner:not(.demo-banner):not(.no-autohide):not(.err)')];
   if(!banners.length) return;
   successBannerTimer=setTimeout(()=>{
     banners.forEach((b)=>{ try{ b.remove(); }catch(_){} });
@@ -833,9 +833,8 @@ document.addEventListener('click',e=>{
   else if(a==='wizAddCart'&&typeof getWizardState==='function'){
     const w=getWizardState();const id=String(el.dataset.id||'');
     const name=String(el.dataset.name||'');const price=Number(el.dataset.price)||0;
-    const found=w.sfCart.find(x=>x.id===id);
-    if(found) found.qty++;
-    else w.sfCart.push({id,name,sell_price:price,qty:1});
+    if(w.sfCart.some(x=>x.id===id)) return;
+    w.sfCart.push({id,name,sell_price:price,qty:1});
     if(w.sfOrderDone){w.sfOrderDone=null;render();return}
     if(typeof updateDesignedCartUi==='function')updateDesignedCartUi(true,true);else render();
   }

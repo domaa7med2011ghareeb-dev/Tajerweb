@@ -917,6 +917,7 @@ html[data-motion="reduce"] .tw-sf-intro-media.is-img-float,html[data-motion="red
 .tw-sf-add-btn{padding:7px 12px;border-radius:var(--sf-btn-r,8px);border:1px solid var(--sf-accent);background:var(--sf-accent-bg,var(--sf-accent));color:var(--sf-accent-fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .3s ease,background-color .25s ease,border-color .25s ease,color .25s ease}
 .tw-sf-add-btn:disabled{opacity:.48;cursor:not-allowed}
 .tw-sf-add-btn.is-added,.btn.tw-add-btn-added{background:#334155!important;color:#fff!important;border-color:#1e293b!important}
+.tw-sf-add-btn.is-added:disabled,.btn.tw-add-btn-added:disabled{opacity:1;cursor:default}
 @keyframes twCartShake{0%,100%{transform:translateX(0) scale(1)}20%{transform:translateX(-4px) rotate(-4deg) scale(1.06)}45%{transform:translateX(4px) rotate(4deg) scale(1.06)}70%{transform:translateX(-3px) rotate(-2deg) scale(1.03)}85%{transform:translateX(2px) rotate(1deg)}}
 .tw-sf-cart-btn.is-shaking,.tw-cart-shake{animation:twCartShake .42s ease}
 @media(prefers-reduced-motion:reduce){.tw-sf-cart-btn.is-shaking,.tw-cart-shake{animation:none}}

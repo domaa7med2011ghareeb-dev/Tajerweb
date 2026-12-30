@@ -824,9 +824,15 @@ function vStore(slug){const L=T[state.lang];
     return `<section class="narrow center"><div class="panel stack"><h1>${L.storeNotFound}</h1><p class="muted">${esc(D.storeNotFoundBody||'')}</p><div><a class="btn" href="#">${L.goHome}</a></div></div></section>`;
   }
   if(sv.suspended){
-    return `<section class="narrow center"><div class="panel stack">
-      <h1>${esc(D.storeSuspendedTitle||'تم إيقاف هذا المتجر بواسطة الإدارة')}</h1>
+    const waTxt=(D.storeSuspendedWaMsg||'مرحباً، أستفسر عن سبب إيقاف المتجر: {slug}').replace('{slug}',slug);
+    const waSupport=safeUrl('https://wa.me/201008261916?text='+encodeURIComponent(waTxt));
+    return `<section class="narrow center" style="min-height:60vh;display:flex;align-items:center;justify-content:center"><div class="panel stack" style="width:100%;max-width:540px;padding:28px 22px">
+      <h1 style="margin:0">${esc(D.storeSuspendedTitle||'تم حظر أو إيقاف هذا الموقع والحساب من أدمن منصة تاجر ويب')}</h1>
+      ${sv.reason?`<p class="banner err no-autohide" style="margin:0">${esc((D.storeSuspendedReasonPrefix||'تم إيقاف هذا الموقع بسبب: ')+sv.reason)}</p>`:''}
       <p class="note" style="font-size:12px;opacity:.75;margin:0">${esc(D.storeSuspendedBrand||'تاجر ويب')}</p>
+      <div class="row" style="justify-content:center;margin-top:6px">
+        <a class="btn" href="${esc(waSupport)}" target="_blank" rel="noopener noreferrer">${esc(D.storeSuspendedContactBtn||'التواصل مع المطور والأدمن')}</a>
+      </div>
     </div></section>`;
   }
   if(sv.error||!sv.store){
@@ -1076,7 +1082,7 @@ function vSuspendedAccount(){
         <h1 style="margin:0">${esc(L.accountSuspendedTitle||'تم حظرك بواسطة الأدمن')}</h1>
         <span class="badge-st">${esc(L.accountSuspendedDev||'مطور الموقع: تاجر ويب')}</span>
       </div>
-      ${reason?`<p class="banner err" style="margin:0"><strong>${esc(L.accountSuspendedReasonLbl||'السبب')}:</strong> ${esc(reason)}</p>`:''}
+      ${reason?`<p class="banner err no-autohide" style="margin:0"><strong>${esc(L.accountSuspendedReasonLbl||'السبب')}:</strong> ${esc(reason)}</p>`:''}
       ${userEmail?`<p class="note" dir="ltr" style="margin:0">${esc(userEmail)}</p>`:''}
       <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px">
         <a class="btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(L.accountSuspendedSupportBtn||'للتفاصيل عن أي شكوى تواصل معنا')}</a>

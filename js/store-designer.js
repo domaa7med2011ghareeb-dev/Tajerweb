@@ -801,7 +801,7 @@ function renderDesignedGridHtml(isPreview,items,activeCat,themeId){
             ${it.description?`<p class="tw-sf-card-desc">${esc(it.description)}</p>`:''}
             <div class="tw-sf-card-foot">
               <strong class="tw-sf-price">${fmt(it.price)}</strong>
-              <button type="button" class="tw-sf-add-btn${inCart?' is-added':''}" data-act="${isPreview?'wizAddCart':'sfLiveAddCart'}" data-id="${esc(it.id)}" data-name="${esc(it.name)}" data-price="${Number(it.price)}" ${canAdd?'':'disabled'}>${esc(btnTxt)}</button>
+              <button type="button" class="tw-sf-add-btn${inCart?' is-added':''}" data-act="${isPreview?'wizAddCart':'sfLiveAddCart'}" data-id="${esc(it.id)}" data-name="${esc(it.name)}" data-price="${Number(it.price)}" data-can-add="${canAdd?'1':'0'}" ${canAdd&&!inCart?'':'disabled'}>${esc(btnTxt)}</button>
             </div>
           </div>
         </article>`;
@@ -870,8 +870,9 @@ function updateDesignedCartUi(isPreview,shakeCart){
     }
   }
   const inCartIds=new Set((cartItems||[]).map(c=>String(c.id)));
-  document.querySelectorAll('.tw-sf-add-btn[data-id]:not([disabled])').forEach(btn=>{
+  document.querySelectorAll('.tw-sf-add-btn[data-can-add="1"]').forEach(btn=>{
     const added=inCartIds.has(String(btn.dataset.id||''));
+    btn.disabled=added;
     btn.classList.toggle('is-added',added);
     btn.textContent=added?(L.addedToCart||'تمت الإضافة للسلة ✓'):(L.addToCart||'أضف للسلة');
   });
@@ -1447,20 +1448,35 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
   }
 
   const uploadedFileCache=new Map();
+  if(typeof uploadStoreImage==='function'){
+    const fileTasks=[];
+    for(const p of userProds){
+      if(p.file){
+        const fKey=`${p.file.name||''}:${p.file.size||0}`;
+        if(!uploadedFileCache.has(fKey)){
+          uploadedFileCache.set(fKey,null);
+          fileTasks.push({fKey,file:p.file});
+        }
+      }
+    }
+    for(let b=0;b<fileTasks.length;b+=4){
+      await Promise.all(fileTasks.slice(b,b+4).map(async t=>{
+        try{
+          const upUrl=await uploadStoreImage(storeRow.id,t.file,'',T[state.lang].dash);
+          if(upUrl) uploadedFileCache.set(t.fKey,upUrl);
+        }catch(_){}
+      }));
+    }
+  }
   const newProdPayloads=[];
+  const updateTasks=[];
   for(let i=0;i<userProds.length;i++){
     const p=userProds[i];
     let imgUrl=(p.previewUrl&&!/^data:/i.test(p.previewUrl)&&safeUrl(p.previewUrl)!=='#')?safeUrl(p.previewUrl):null;
-    if(p.file&&typeof uploadStoreImage==='function'){
+    if(p.file){
       const fKey=`${p.file.name||''}:${p.file.size||0}`;
-      if(uploadedFileCache.has(fKey)){
-        imgUrl=uploadedFileCache.get(fKey)||imgUrl;
-      }else{
-        try{
-          const upUrl=await uploadStoreImage(storeRow.id,p.file,'',T[state.lang].dash);
-          if(upUrl){imgUrl=upUrl;uploadedFileCache.set(fKey,upUrl);}
-        }catch(_){}
-      }
+      const upUrl=uploadedFileCache.get(fKey);
+      if(upUrl) imgUrl=upUrl;
     }
     const pName=cleanPlainDesignerText(p.name,100);
     const pPrice=Math.max(0,parseMoneyInput(p.price)||0);
@@ -1470,7 +1486,7 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
     if(!isNewStore&&p.dbId){
       const upd={name:pName,sell_price:pPrice};
       if(imgUrl) upd.image_url=imgUrl;
-      await sb.from('products').update(upd).eq('id',p.dbId).eq('store_id',storeRow.id);
+      updateTasks.push(sb.from('products').update(upd).eq('id',p.dbId).eq('store_id',storeRow.id));
     }else{
       newProdPayloads.push({
         name:pName,
@@ -1482,7 +1498,12 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
       });
     }
   }
-  if(newProdPayloads.length){
+  if(updateTasks.length) await Promise.all(updateTasks);
+  const rawMedia=(spec&&w&&w.form&&w.form.intro_media)?w.form.intro_media:(spec&&spec.intro_media);
+  const mediaPromise=(spec&&sb.rpc&&spec.intro_enabled&&rawMedia&&(rawMedia.file||rawMedia.url))
+    ?uploadWizardIntroMedia(storeRow.id,rawMedia).catch(()=>cleanIntroMediaSpec(rawMedia,false))
+    :Promise.resolve(null);
+  const prodsPromise=newProdPayloads.length?(async()=>{
     let rpcDone=false;
     if(sb.rpc){
       const {error:rpcErr}=await sb.rpc('bulk_import_products',{p_store_id:storeRow.id,p_items:newProdPayloads});
@@ -1492,14 +1513,10 @@ async function persistWizardStoreAssets(storeRow,w,isNewStore){
       const insRows=newProdPayloads.map(x=>Object.assign({store_id:storeRow.id,description:x.category,is_active:true},x));
       await sb.from('products').insert(insRows);
     }
-  }
+  })():Promise.resolve();
+  const [savedMedia]=await Promise.all([mediaPromise,prodsPromise]);
 
   if(spec&&sb.rpc){
-    let savedMedia=null;
-    const rawMedia=(w&&w.form&&w.form.intro_media)?w.form.intro_media:spec.intro_media;
-    if(spec.intro_enabled&&rawMedia&&(rawMedia.file||rawMedia.url)){
-      try{savedMedia=await uploadWizardIntroMedia(storeRow.id,rawMedia);}catch(_){savedMedia=cleanIntroMediaSpec(rawMedia,false);}
-    }
     const meOut=ensureManualEditsObj(spec);
     const savedSpec=Object.assign({},spec,{
       brand_name:cleanName,
@@ -1684,9 +1701,17 @@ async function approveWizardDesign(){
     const storeRow=(Array.isArray(state.myStores)?state.myStores:[]).find(s=>s.id===w.targetStoreId);
     if(!storeRow){w.targetStoreId='';return;}
     w.approving=true;
+    w.slowWait=false;
     w.error='';
     w.notice='';
     render();
+    const waitTimer=setTimeout(()=>{
+      if(w.approving){
+        w.slowWait=true;
+        const el=document.getElementById('wizSlowWaitMsg');
+        if(el) el.hidden=false;
+      }
+    },4000);
     try{
       if(cleanName&&cleanName!==storeRow.name){
         await sb.from('stores').update({name:cleanName}).eq('id',storeRow.id).eq('owner_id',state.session.user.id);
@@ -1698,8 +1723,11 @@ async function approveWizardDesign(){
       render();
     }catch(e){
       w.approving=false;
+      w.slowWait=false;
       w.error=storeErrMsg(e);
       render();
+    }finally{
+      clearTimeout(waitTimer);
     }
     return;
   }
@@ -1721,12 +1749,20 @@ async function approveWizardDesign(){
   }
 
   w.approving=true;
+  w.slowWait=false;
   w.error='';
   w.notice='';
   render();
 
   const tplId=getTemplatesList().some(t=>t.id===th.tplId)?th.tplId:'store';
   const storeType=w.form.store_type==='home_business'?'home_business':'shop';
+  const waitTimer2=setTimeout(()=>{
+    if(w.approving){
+      w.slowWait=true;
+      const el=document.getElementById('wizSlowWaitMsg');
+      if(el) el.hidden=false;
+    }
+  },4000);
 
   try{
     let finalSlug=slug;
@@ -1763,6 +1799,7 @@ async function approveWizardDesign(){
 
     if(!created){
       w.approving=false;
+      w.slowWait=false;
       w.error=storeErrMsg(insErr);
       render();
       return;
@@ -1774,8 +1811,11 @@ async function approveWizardDesign(){
     render();
   }catch(e){
     w.approving=false;
+    w.slowWait=false;
     w.error=storeErrMsg(e);
     render();
+  }finally{
+    clearTimeout(waitTimer2);
   }
 }
 
@@ -1955,6 +1995,7 @@ function renderWizardPreviewOverlay(){
       <button type="button" class="btn ghost sm" data-act="wizClosePreview">رجوع للنموذج</button>
     </div>
     ${contactBar}
+    <p id="wizSlowWaitMsg" class="note tw-wiz-msg" role="status"${w.slowWait?'':' hidden'}>${esc((T[state.lang]&&T[state.lang].wizApproveWait)||'جاري التحميل، برجاء الانتظار...')}</p>
     ${w.error?`<p class="err tw-wiz-msg" role="alert">${esc(w.error)}</p>`:''}
     ${w.notice?`<p class="banner tw-wiz-msg" role="status">${esc(w.notice)}</p>`:''}
     <div class="tw-wiz-body${w.editOpen?' has-edit':''}">

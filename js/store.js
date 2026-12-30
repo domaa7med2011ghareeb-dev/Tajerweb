@@ -479,11 +479,15 @@ async function loadPublicStore(slug,force){
     }
     if(!storeData){
       let isSuspended=false;
+      let suspReason='';
       try{
         const stRes=await sb.rpc('check_store_public_status',{p_slug:clean});
-        if(stRes&&!stRes.error&&stRes.data&&stRes.data.exists&&!stRes.data.is_active) isSuspended=true;
+        if(stRes&&!stRes.error&&stRes.data&&stRes.data.exists&&!stRes.data.is_active){
+          isSuspended=true;
+          suspReason=String(stRes.data.reason||'').trim();
+        }
       }catch(_){}
-      state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',dataSig:'',fetchedAt:Date.now(),loading:false,bgRefreshing:false,notFound:!isSuspended,suspended:isSuspended,error:false};
+      state.storeView={slug:clean,store:null,products:[],aiFiles:null,aiUpdatedAt:'',dataSig:'',fetchedAt:Date.now(),loading:false,bgRefreshing:false,notFound:!isSuspended,suspended:isSuspended,reason:suspReason,error:false};
       state.storeOrderLast=null;
       renderStoreIfHere(clean);
       return;
@@ -571,7 +575,7 @@ function renderClassicStoreGridHtml(prods,activeCat){
       ${p.description?`<p>${esc(p.description)}</p>`:''}
       <div class="price">${fmt(Number(p.sell_price)||0)}</div>
       <p class="note">${stock>0?`${L.inStock}: ${stock}`:L.outOfStock}</p>
-      <div class="row"><button type="button" class="btn sm${inCart?' tw-add-btn-added':''}" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0?'':'disabled'}>${stock>0?(inCart?(L.addedToCart||'تمت الإضافة للسلة ✓'):L.addToCart):L.outOfStock}</button></div>
+      <div class="row"><button type="button" class="btn sm${inCart?' tw-add-btn-added':''}" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0&&!inCart?'':'disabled'}>${stock>0?(inCart?(L.addedToCart||'تمت الإضافة للسلة ✓'):L.addToCart):L.outOfStock}</button></div>
     </article>`;
   }).join(''):`<div class="panel"><p class="muted">${L.storeEmpty}</p></div>`;
 }
@@ -606,8 +610,10 @@ function updateStoreCartDom(focusId,focusAct){
   }
   const L=T[state.lang];
   const inCartIds=new Set((state.cart||[]).map(c=>String(c.id)));
-  document.querySelectorAll('#classicStoreGrid [data-act="cartAdd"][data-id]:not([disabled])').forEach(btn=>{
+  document.querySelectorAll('#classicStoreGrid [data-act="cartAdd"][data-id]').forEach(btn=>{
     const added=inCartIds.has(String(btn.dataset.id||''));
+    if(!added&&btn.textContent===L.outOfStock) return;
+    btn.disabled=added;
     btn.classList.toggle('tw-add-btn-added',added);
     btn.textContent=added?(L.addedToCart||'تمت الإضافة للسلة ✓'):L.addToCart;
   });
@@ -653,12 +659,8 @@ function cartAdd(prodId){
   if(!p||Number(p.stock)<=0) return;
   syncCartStore(sv.store.id);
   const max=Number(p.stock);
-  const existing=state.cart.find(x=>String(x.id)===String(p.id));
-  if(existing){
-    if(existing.qty<max) existing.qty++;
-  }else{
-    state.cart.push({id:p.id,store_id:sv.store.id,name:p.name,sell_price:Number(p.sell_price),stock:max,qty:1});
-  }
+  if(state.cart.some(x=>String(x.id)===String(p.id))) return;
+  state.cart.push({id:p.id,store_id:sv.store.id,name:p.name,sell_price:Number(p.sell_price),stock:max,qty:1});
   state.storeOrderLast=null;
   updateStoreCartDom(prodId,'cartAdd');
 }
