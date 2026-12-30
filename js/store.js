@@ -561,6 +561,7 @@ function renderClassicStoreGridHtml(prods,activeCat){
     :prods.filter(p=>String(p.category||'').trim()===cleanCat);
   return shown.length?shown.map(p=>{
     const stock=Number(p.stock)||0;
+    const inCart=stock>0&&Array.isArray(state.cart)&&state.cart.some(c=>String(c.id)===String(p.id));
     const rawImg=p.image_url?safeUrl(p.image_url):'#';
     const imgHtml=rawImg!=='#'?`<img class="prod-img" src="${esc(rawImg)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="320" height="240">`:`<div class="prev prev-fallback" aria-hidden="true"><span></span><span></span><span></span></div>`;
     return `<article class="card">
@@ -570,7 +571,7 @@ function renderClassicStoreGridHtml(prods,activeCat){
       ${p.description?`<p>${esc(p.description)}</p>`:''}
       <div class="price">${fmt(Number(p.sell_price)||0)}</div>
       <p class="note">${stock>0?`${L.inStock}: ${stock}`:L.outOfStock}</p>
-      <div class="row"><button type="button" class="btn sm" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0?'':'disabled'}>${stock>0?L.addToCart:L.outOfStock}</button></div>
+      <div class="row"><button type="button" class="btn sm${inCart?' tw-add-btn-added':''}" data-act="cartAdd" data-id="${esc(p.id)}" ${stock>0?'':'disabled'}>${stock>0?(inCart?(L.addedToCart||'تمت الإضافة للسلة ✓'):L.addToCart):L.outOfStock}</button></div>
     </article>`;
   }).join(''):`<div class="panel"><p class="muted">${L.storeEmpty}</p></div>`;
 }
@@ -597,11 +598,23 @@ function updateStoreCartDom(focusId,focusAct){
   const box=document.getElementById('storeCartPanel');
   if(!box){
     if(typeof updateDesignedCartUi==='function'&&document.querySelector('.tw-sf-root:not(.is-preview)')){
-      updateDesignedCartUi(false);
+      updateDesignedCartUi(false,focusAct==='cartAdd');
       return;
     }
     render();
     return;
+  }
+  const L=T[state.lang];
+  const inCartIds=new Set((state.cart||[]).map(c=>String(c.id)));
+  document.querySelectorAll('#classicStoreGrid [data-act="cartAdd"][data-id]:not([disabled])').forEach(btn=>{
+    const added=inCartIds.has(String(btn.dataset.id||''));
+    btn.classList.toggle('tw-add-btn-added',added);
+    btn.textContent=added?(L.addedToCart||'تمت الإضافة للسلة ✓'):L.addToCart;
+  });
+  if(focusAct==='cartAdd'){
+    box.classList.remove('tw-cart-shake');
+    void box.offsetWidth;
+    box.classList.add('tw-cart-shake');
   }
   if(typeof renderStoreCartInnerHtml!=='function'){render();return;}
   if(focusId&&(focusAct==='cartInc'||focusAct==='cartDec')&&state.cart.length){

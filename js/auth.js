@@ -145,7 +145,7 @@ function startResendTimer(seconds){
 async function loadProfile(userId,seq){
   if(!sb||!userId){profileUserId=null;state.profile=null;state.profileError=false;return null}
   try{
-    const {data,error}=await sb.from('profiles').select('full_name,role,plan').eq('id',userId).maybeSingle();
+    const {data,error}=await sb.from('profiles').select('full_name,role,plan,is_suspended,suspended_reason').eq('id',userId).maybeSingle();
     if(error) throw error;
     if(seq!==undefined&&seq!==authSeq) return null;
     profileUserId=userId;

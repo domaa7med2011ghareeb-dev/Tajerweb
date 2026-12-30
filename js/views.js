@@ -1064,5 +1064,27 @@ function vPrivacy(){
   </section>`;
 }
 
+function vSuspendedAccount(){
+  const L=T[state.lang];
+  const userEmail=String((state.session&&state.session.user&&state.session.user.email)||'').trim();
+  const reason=String((state.profile&&state.profile.suspended_reason)||'').trim();
+  const waMsg=(L.accountSuspendedWaTemplate||'تم حظر إيميل ({email}) كنت بشتكي ليه يتحظر').replace('{email}',userEmail);
+  const waHref=safeUrl('https://wa.me/201008261916?text='+encodeURIComponent(waMsg));
+  return `<section class="narrow center" style="min-height:60vh;display:flex;align-items:center;justify-content:center">
+    <div class="panel stack" style="width:100%;max-width:560px;text-align:center;padding:28px 22px">
+      <div class="row" style="justify-content:center;align-items:center;gap:10px;flex-wrap:wrap">
+        <h1 style="margin:0">${esc(L.accountSuspendedTitle||'تم حظرك بواسطة الأدمن')}</h1>
+        <span class="badge-st">${esc(L.accountSuspendedDev||'مطور الموقع: تاجر ويب')}</span>
+      </div>
+      ${reason?`<p class="banner err" style="margin:0"><strong>${esc(L.accountSuspendedReasonLbl||'السبب')}:</strong> ${esc(reason)}</p>`:''}
+      ${userEmail?`<p class="note" dir="ltr" style="margin:0">${esc(userEmail)}</p>`:''}
+      <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <a class="btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(L.accountSuspendedSupportBtn||'للتفاصيل عن أي شكوى تواصل معنا')}</a>
+        <button type="button" class="btn ghost" data-act="logout">${esc(L.logout)}</button>
+      </div>
+    </div>
+  </section>`;
+}
+
 function vNotFound(){const L=T[state.lang];
   return `<section class="narrow center"><h1>404</h1><h2 style="font-size:calc(22px * var(--fz))">${L.notFoundTitle}</h2><p class="muted">${L.notFoundBody}</p><a class="btn" href="#">${L.goHome}</a></section>`}

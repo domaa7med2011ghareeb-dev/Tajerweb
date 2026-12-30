@@ -914,8 +914,13 @@ html[data-motion="reduce"] .tw-sf-intro-media.is-img-float,html[data-motion="red
 .tw-sf-card-desc{margin:0;font-size:13px;color:var(--sf-muted);line-height:1.45}
 .tw-sf-card-foot{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tw-sf-price{font-size:16px;font-weight:800;color:var(--sf-accent)}
-.tw-sf-add-btn{padding:7px 12px;border-radius:var(--sf-btn-r,8px);border:1px solid var(--sf-accent);background:var(--sf-accent-bg,var(--sf-accent));color:var(--sf-accent-fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .3s ease}
+.tw-sf-add-btn{padding:7px 12px;border-radius:var(--sf-btn-r,8px);border:1px solid var(--sf-accent);background:var(--sf-accent-bg,var(--sf-accent));color:var(--sf-accent-fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .3s ease,background-color .25s ease,border-color .25s ease,color .25s ease}
 .tw-sf-add-btn:disabled{opacity:.48;cursor:not-allowed}
+.tw-sf-add-btn.is-added,.btn.tw-add-btn-added{background:#334155!important;color:#fff!important;border-color:#1e293b!important}
+@keyframes twCartShake{0%,100%{transform:translateX(0) scale(1)}20%{transform:translateX(-4px) rotate(-4deg) scale(1.06)}45%{transform:translateX(4px) rotate(4deg) scale(1.06)}70%{transform:translateX(-3px) rotate(-2deg) scale(1.03)}85%{transform:translateX(2px) rotate(1deg)}}
+.tw-sf-cart-btn.is-shaking,.tw-cart-shake{animation:twCartShake .42s ease}
+@media(prefers-reduced-motion:reduce){.tw-sf-cart-btn.is-shaking,.tw-cart-shake{animation:none}}
+[data-motion="reduce"] .tw-sf-cart-btn.is-shaking,[data-motion="reduce"] .tw-cart-shake{animation:none}
 
 .tw-sf-backdrop{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.45)}
 .tw-sf-drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;z-index:140;width:min(400px,100vw);background:var(--sf-surface);color:var(--sf-fg);border-inline-start:1px solid var(--sf-border);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s ease;pointer-events:none}

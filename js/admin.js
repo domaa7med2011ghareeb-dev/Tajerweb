@@ -346,7 +346,7 @@ function vAdmin(){
           <th scope="col">${esc(A.colPlan)}</th>
         </tr></thead>
         <tbody>${rows.map(u=>`<tr>
-          <td><strong>${esc(u.full_name||'')}</strong>${u.role==='admin'?` <span class="badge-st">${esc(A.adminTag)}</span>`:''}</td>
+          <td><strong>${esc(u.full_name||'')}</strong>${u.role==='admin'?` <span class="badge-st">${esc(A.adminTag)}</span>`:''}${u.is_suspended?`<br><span class="badge-st badge-off" title="${esc(u.suspended_reason||'')}">${esc(A.statusSuspended||'موقوف')}</span>`:''}</td>
           <td dir="ltr">${esc(u.email||'—')}</td>
           <td>${Number(u.stores_count||0)}</td>
           <td><select data-act="adminUserPlan" data-id="${esc(u.id)}" aria-label="${esc(A.colPlan+': '+(u.full_name||''))}">
